@@ -99,5 +99,17 @@ routes), write the road layer as above, and clear removable decorations on
 every node of the road. While the player is still building, an open road
 (end 0xFFFE) linked only at the start flag is used for drawing.
 
+## Removing a road
+
+1. For a finished road, every intermediate node and both end flags (and the
+   node north-west of each) are processed for figures/wares on them (*open*,
+   part of the economy).
+2. The road's carrier is released (a boat carrier's boat first).
+3. Both flags' direction slots for the road are cleared.
+4. The road layer is rewritten along the road with type 0 by the same writer
+   (segments and node marks cleared, mountain bit recomputed, building quality
+   updated around every node), and the record is freed. Records are reused
+   lowest index first.
+
 *Open:* the meaning of mode 2 and of object kinds 2/3, the random choice
 between equal routes (needs the deterministic PRNG).

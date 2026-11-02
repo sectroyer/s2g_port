@@ -47,6 +47,10 @@ public:
     // itself; places a flag at the target when it has none and one is allowed.
     RoadError connect(u16 startFlag, NodePos target, RoadType type, u16* outRoad = nullptr);
 
+    // Removes a road: unlinks both flags, then rewrites the road layer with
+    // type 0 (clearing segments and node marks, updating building quality).
+    bool removeRoad(u16 id);
+
     const Flag* flag(u16 id) const { return id < flags_.size() && flags_[id].used ? &flags_[id] : nullptr; }
     const Road* road(u16 id) const { return id < roads_.size() && roads_[id].used ? &roads_[id] : nullptr; }
     std::optional<u16> flagAt(NodePos p) const;
@@ -58,6 +62,9 @@ private:
     World& world_;
     std::vector<Flag> flags_;
     std::vector<Road> roads_;
+
+    u16 allocRoad();
+    std::vector<Dir> stepsOf(const Road& r) const;
 };
 
 }  // namespace s2

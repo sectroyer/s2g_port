@@ -28,7 +28,9 @@ std::optional<u16> RoadNetwork::addFlag(NodePos p, int player) {
 RoadError RoadNetwork::addRoad(u16 startFlag, u16 endFlag, const std::vector<Dir>& steps, RoadType type, u16* outRoad) {
     if (startFlag == endFlag) return RoadError::SameFlag;
     if (!flag(startFlag) || !flag(endFlag) || steps.empty()) return RoadError::Invalid;
-    if (roads_.size() >= kMaxRoads) return RoadError::NoRoadSlot;
+    bool haveFree = false;
+    for (const Road& rr : roads_) haveFree = haveFree || !rr.used;
+    if (!haveFree && roads_.size() >= kMaxRoads) return RoadError::NoRoadSlot;
 
     // Walk the steps; they must end on the end flag.
     Road r;
@@ -48,21 +50,58 @@ RoadError RoadNetwork::addRoad(u16 startFlag, u16 endFlag, const std::vector<Dir
     if (flags_[startFlag].neighbourFlag[static_cast<std::size_t>(startDir)] != kNone) return RoadError::StartDirTaken;
     if (flags_[endFlag].neighbourFlag[static_cast<std::size_t>(endDir)] != kNone) return RoadError::EndDirTaken;
 
-    auto id = static_cast<u16>(roads_.size());
+    u16 id = allocRoad();
     flags_[startFlag].neighbourFlag[static_cast<std::size_t>(startDir)] = endFlag;
     flags_[startFlag].road[static_cast<std::size_t>(startDir)] = id;
     flags_[endFlag].neighbourFlag[static_cast<std::size_t>(endDir)] = startFlag;
     flags_[endFlag].road[static_cast<std::size_t>(endDir)] = id;
-    roads_.push_back(r);
+    roads_[id] = r;
 
     placeRoad(world_, flags_[startFlag].pos, steps, type);
     // Removable decorations on the road's nodes are cleared.
-    for (NodePos n : roads_.back().nodes) {
+    for (NodePos n : roads_[id].nodes) {
         u16 o = world_.object(n);
         if (decodeMapObject(static_cast<u8>(o & 0xFF), static_cast<u8>(o >> 8)).removable) world_.setObject(n, 0);
     }
     if (outRoad) *outRoad = id;
     return RoadError::None;
+}
+
+u16 RoadNetwork::allocRoad() {
+    // Lowest free record first, like the original's road table.
+    for (std::size_t i = 0; i < roads_.size(); ++i)
+        if (!roads_[i].used) return static_cast<u16>(i);
+    roads_.emplace_back();
+    return static_cast<u16>(roads_.size() - 1);
+}
+
+std::vector<Dir> RoadNetwork::stepsOf(const Road& r) const {
+    std::vector<NodePos> path;
+    path.push_back(flags_[r.startFlag].pos);
+    path.insert(path.end(), r.nodes.begin(), r.nodes.end());
+    path.push_back(flags_[r.endFlag].pos);
+    std::vector<Dir> steps;
+    for (std::size_t i = 0; i + 1 < path.size(); ++i)
+        for (int d = 0; d < kDirections; ++d)
+            if (world_.neighbour(path[i], static_cast<Dir>(d)) == path[i + 1]) {
+                steps.push_back(static_cast<Dir>(d));
+                break;
+            }
+    return steps;
+}
+
+bool RoadNetwork::removeRoad(u16 id) {
+    if (!road(id)) return false;
+    Road& r = roads_[id];
+    for (u16 f : {r.startFlag, r.endFlag})
+        for (int d = 0; d < kDirections; ++d)
+            if (flags_[f].road[static_cast<std::size_t>(d)] == id) {
+                flags_[f].road[static_cast<std::size_t>(d)] = kNone;
+                flags_[f].neighbourFlag[static_cast<std::size_t>(d)] = kNone;
+            }
+    placeRoad(world_, flags_[r.startFlag].pos, stepsOf(r), RoadType::None);
+    r = Road{};
+    return true;
 }
 
 RoadError RoadNetwork::connect(u16 startFlag, NodePos target, RoadType type, u16* outRoad) {

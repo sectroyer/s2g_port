@@ -68,3 +68,26 @@ TEST_CASE("network: removable decorations disappear under roads") {
     REQUIRE(net.addRoad(*a, *b, east, RoadType::Normal) == RoadError::None);
     CHECK(w.object({6, 8}) == 0);
 }
+
+TEST_CASE("network: remove a road and reuse its id") {
+    World w = meadow(20, 20);
+    RoadNetwork net(w);
+    auto a = net.addFlag({4, 8}, 0);
+    auto b = net.addFlag({8, 8}, 0);
+    REQUIRE(a);
+    REQUIRE(b);
+    u8 qualityBefore = w.quality({6, 8});
+    u16 id = kNone;
+    REQUIRE(net.addRoad(*a, *b, std::vector<Dir>(4, Dir::East), RoadType::Normal, &id) == RoadError::None);
+    CHECK(nodeHasRoad(w, {6, 8}));
+    REQUIRE(net.removeRoad(id));
+    CHECK_FALSE(net.road(id));
+    CHECK(w.roads({6, 8}) == 0);
+    CHECK(w.roads({5, 8}) == 0);
+    CHECK_FALSE(nodeHasRoad(w, {6, 8}));
+    CHECK(w.quality({6, 8}) == qualityBefore);
+    CHECK(net.flag(*a)->road[static_cast<int>(Dir::East)] == kNone);
+    u16 id2 = kNone;
+    REQUIRE(net.addRoad(*a, *b, std::vector<Dir>(4, Dir::East), RoadType::Normal, &id2) == RoadError::None);
+    CHECK(id2 == id);
+}
