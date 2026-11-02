@@ -17,8 +17,25 @@ add_library(s2formats STATIC
 target_include_directories(s2formats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2formats PUBLIC s2core PRIVATE s2_warnings)
 
+# Decoded assets and world model; no SDL.
+add_library(s2world STATIC
+  assets/rgba.cpp
+  assets/landscape.cpp
+  world/terrain.cpp
+  world/map_objects.cpp
+)
+target_include_directories(s2world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(s2world PUBLIC s2formats PRIVATE s2_warnings)
+
 if(S2_BUILD_GAME)
   find_package(SDL3 REQUIRED CONFIG)
+  add_library(s2render STATIC
+    render/sprite_cache.cpp
+    render/map_view.cpp
+  )
+  target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(s2render PUBLIC s2world SDL3::SDL3 PRIVATE s2_warnings)
+
   add_executable(s2g app/main.cpp)
-  target_link_libraries(s2g PRIVATE s2formats SDL3::SDL3 s2_warnings)
+  target_link_libraries(s2g PRIVATE s2render s2_warnings)
 endif()

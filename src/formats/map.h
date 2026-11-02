@@ -14,8 +14,8 @@ struct MapFile {
 
     enum Layer : int {
         Altitude = 0,
-        TerrainRightDown = 1,
-        TerrainDown = 2,
+        TerrainRsu = 1,  // triangle pointing up: node, bottom-left, bottom-right
+        TerrainUsd = 2,  // triangle pointing down: node, right, bottom-right
         Roads = 3,
         ObjectIndex = 4,
         ObjectType = 5,

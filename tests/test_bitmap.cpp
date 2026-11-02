@@ -57,12 +57,13 @@ TEST_CASE("player bitmap: overflow is an error") {
     CHECK_THROWS_AS(readBitmapPlayer(r), FormatError);
 }
 
-TEST_CASE("shadow bitmap: transparent/shadow pairs") {
+TEST_CASE("shadow bitmap: shadow/transparent pairs") {
     auto payload = bitmapPayload(0, 0, 7, 1, {{0, 4, 3, 0, 0xFF}});
     ByteReader r(payload);
     Bitmap bm = readBitmapShadow(r);
-    CHECK(bm.kindAt(3, 0) == PixelKind::Shadow);
-    CHECK(bm.kindAt(4, 0) == PixelKind::Transparent);
+    CHECK(bm.kindAt(3, 0) == PixelKind::Transparent);
+    CHECK(bm.kindAt(4, 0) == PixelKind::Shadow);
+    CHECK(bm.kindAt(6, 0) == PixelKind::Shadow);
 }
 
 TEST_CASE("LST: empty and used slots") {

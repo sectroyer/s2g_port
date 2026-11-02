@@ -66,9 +66,11 @@ Rows are pairs of counts, terminated by `0xFF`:
 
 ```
 repeat until x >= width:
-    u8 t        t transparent pixels
     u8 s        s shadow pixels (darken what is underneath)
+    u8 t        t transparent pixels
 u8 0xFF
 ```
 
-As with RLE, the pair is always complete.
+As with RLE, the pair is always complete, and it has the same shape as an RLE
+pair without the color bytes. (The reverse order decodes without errors too,
+but gives inverted shadows; the order was confirmed by rendering.)

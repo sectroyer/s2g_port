@@ -168,9 +168,9 @@ Bitmap readBitmapShadow(ByteReader& r) {
         RowCursor c(h.data, rowOffset(h, y), y);
         int x = 0;
         while (x < h.width) {
-            x += c.next();
             int n = c.next();
             for (int i = 0; i < n; ++i) put(b, x++, y, PixelKind::Shadow, 0);
+            x += c.next();
         }
         if (x != h.width) rowFail(y, "shadow row length mismatch");
         if (c.next() != 0xFF) rowFail(y, "shadow row not terminated");

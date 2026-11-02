@@ -226,7 +226,7 @@ void exportMapPreview(const fs::path& p, const MapFile& m) {
     std::vector<u8> rgba(static_cast<std::size_t>(m.width * m.height) * 4);
     for (int y = 0; y < m.height; ++y)
         for (int x = 0; x < m.width; ++x) {
-            int t = m.at(MapFile::TerrainRightDown, x, y) & 0x3F;
+            int t = m.at(MapFile::TerrainRsu, x, y) & 0x3F;
             Rgb c = kTerrain[t % 24];
             int alt = m.at(MapFile::Altitude, x, y);
             int light = 70 + alt * 6;

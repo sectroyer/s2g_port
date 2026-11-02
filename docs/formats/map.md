@@ -43,8 +43,8 @@ u8   data[size]              one byte per map node, row-major
 | # | meaning |
 |---|---|
 | 0 | altitude |
-| 1 | terrain of the "right-down" triangle of the node |
-| 2 | terrain of the "down" triangle of the node |
+| 1 | terrain of the upward triangle (node, bottom-left, bottom-right neighbours) |
+| 2 | terrain of the downward triangle (node, right, bottom-right neighbours) |
 | 3 | roads (editor/initial state) |
 | 4 | object index (sprite index within the map object archives) |
 | 5 | object type (tree / stone / decoration class) |

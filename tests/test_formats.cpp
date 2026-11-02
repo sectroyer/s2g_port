@@ -85,7 +85,7 @@ TEST_CASE("map: layers, header fields and animals") {
     CHECK(m.hqX[0] == 5);
     CHECK(m.hqY[0] == 6);
     CHECK(m.hqX[1] == 0xFFFF);
-    CHECK(m.at(MapFile::TerrainDown, 3, 1) == 27);
+    CHECK(m.at(MapFile::TerrainUsd, 3, 1) == 27);
     REQUIRE(m.animals.size() == 1);
     CHECK(m.animals[0].species == 3);
     CHECK(m.animals[0].y == 2);
