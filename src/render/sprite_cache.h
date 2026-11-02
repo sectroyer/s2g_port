@@ -24,13 +24,13 @@ public:
     SpriteCache& operator=(const SpriteCache&) = delete;
 
     // nullptr if the slot holds no bitmap.
-    const Sprite* get(int index);
+    const Sprite* get(int index, int playerColorBase = 128);
 
 private:
     SDL_Renderer* renderer_;
     const ItemArchive& archive_;
     Palette palette_;
-    std::unordered_map<int, Sprite> sprites_;
+    std::unordered_map<long long, Sprite> sprites_;
 };
 
 // Creates a static RGBA texture (nearest-neighbor sampling).

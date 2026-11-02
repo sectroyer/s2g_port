@@ -22,20 +22,21 @@ SpriteCache::~SpriteCache() {
         if (s.texture) SDL_DestroyTexture(s.texture);
 }
 
-const Sprite* SpriteCache::get(int index) {
+const Sprite* SpriteCache::get(int index, int playerColorBase) {
     if (index < 0) return nullptr;
-    auto it = sprites_.find(index);
+    long long key = static_cast<long long>(index) << 8 | (playerColorBase & 0xFF);
+    auto it = sprites_.find(key);
     if (it == sprites_.end()) {
         Sprite s;
         if (const Bitmap* b = archive_.bitmap(static_cast<std::size_t>(index))) {
-            s.texture = createRgbaTexture(renderer_, b->width, b->height, bitmapToRgba(*b, palette_));
+            s.texture = createRgbaTexture(renderer_, b->width, b->height, bitmapToRgba(*b, palette_, playerColorBase));
             s.width = b->width;
             s.height = b->height;
             s.nx = b->nx;
             s.ny = b->ny;
             s.shadow = b->source == ItemType::BitmapShadow;
         }
-        it = sprites_.emplace(index, s).first;
+        it = sprites_.emplace(key, s).first;
     }
     return it->second.texture ? &it->second : nullptr;
 }

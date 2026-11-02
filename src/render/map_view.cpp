@@ -1,6 +1,7 @@
 #include "render/map_view.h"
 
 #include "assets/rgba.h"
+#include "sim/build_quality.h"
 #include "world/map_objects.h"
 #include "world/terrain.h"
 
@@ -32,8 +33,13 @@ int floorDiv(int a, int b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0)
 
 }  // namespace
 
-MapView::MapView(SDL_Renderer* renderer, const MapFile& map, const LandscapeAssets& assets)
-    : renderer_(renderer), map_(map), textures_(assets.textures), landscape_(assets.landscape) {
+MapView::MapView(SDL_Renderer* renderer, const World& world, const LandscapeAssets& assets,
+                 const RoadNetwork* network, NationSprites nations)
+    : renderer_(renderer), world_(world), network_(network), nations_(nations), textures_(assets.textures),
+      landscape_(assets.landscape) {
+    spritePalette_ = assets.palette;
+    for (std::size_t i = 0; i < nations_.archives.size(); ++i)
+        if (nations_.archives[i]) nationCaches_[i] = std::make_unique<SpriteCache>(renderer, *nations_.archives[i], assets.palette);
     // The landscape palette carries the color-cycling ranges (water, lava).
     basePalette_ = assets.palette;
     colorRanges_ = assets.paletteRanges;
@@ -59,11 +65,11 @@ MapView::~MapView() {
     if (terrainTex_) SDL_DestroyTexture(terrainTex_);
 }
 
-int MapView::wrapX(int x) const { return ((x % map_.width) + map_.width) % map_.width; }
-int MapView::wrapY(int y) const { return ((y % map_.height) + map_.height) % map_.height; }
+int MapView::wrapX(int x) const { return ((x % world_.width()) + world_.width()) % world_.width(); }
+int MapView::wrapY(int y) const { return ((y % world_.height()) + world_.height()) % world_.height(); }
 
 SDL_FPoint MapView::nodePos(int x, int y) const {
-    int alt = map_.at(MapFile::Altitude, wrapX(x), wrapY(y));
+    int alt = world_.altitude({wrapX(x), wrapY(y)});
     float px = static_cast<float>(x * geom::kTriangleWidth + ((y & 1) ? geom::kTriangleWidth / 2 : 0));
     float py = static_cast<float>(y * geom::kTriangleHeight - alt * geom::kHeightFactor);
     return {px, py};
@@ -72,8 +78,8 @@ SDL_FPoint MapView::nodePos(int x, int y) const {
 void MapView::scrollBy(float dx, float dy) {
     camX_ += dx / zoom_;
     camY_ += dy / zoom_;
-    float worldW = static_cast<float>(map_.width * geom::kTriangleWidth);
-    float worldH = static_cast<float>(map_.height * geom::kTriangleHeight);
+    float worldW = static_cast<float>(world_.width() * geom::kTriangleWidth);
+    float worldH = static_cast<float>(world_.height() * geom::kTriangleHeight);
     camX_ = std::fmod(std::fmod(camX_, worldW) + worldW, worldW);
     camY_ = std::fmod(std::fmod(camY_, worldH) + worldH, worldH);
 }
@@ -114,12 +120,15 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     int y1 = floorDiv(static_cast<int>(camY_ + viewH), geom::kTriangleHeight) + kAltitudeMarginRows;
     updateTerrainTexture(timeMs);
     drawTerrain(x0, y0, x1, y1);
+    SDL_SetRenderColorScale(renderer_, kColorScale);
+    drawRoads(x0, y0, x1, y1);
+    SDL_SetRenderColorScale(renderer_, 1.0f);
     drawObjects(x0, y0, x1, y1, timeMs);
 }
 
 SDL_Vertex MapView::vertex(int nx, int ny, float u, float v, bool unlit) const {
     SDL_FPoint p = nodePos(nx, ny);
-    float shade = (unlit ? 1.0f : shadeBrightness(map_.at(MapFile::Shading, wrapX(nx), wrapY(ny)))) / kColorScale;
+    float shade = (unlit ? 1.0f : shadeBrightness(world_.shading({wrapX(nx), wrapY(ny)}))) / kColorScale;
     SDL_Vertex vx;
     vx.position = {(p.x - camX_) * zoom_, (p.y - camY_) * zoom_};
     vx.color = {shade, shade, shade, 1.0f};
@@ -158,10 +167,10 @@ void MapView::drawTerrain(int x0, int y0, int x1, int y1) {
         for (int x = x0; x <= x1; ++x) {
             NodeTriangles t = trianglesOf(x, y);
             int wx = wrapX(x), wy = wrapY(y);
-            const TerrainInfo& up = terrainInfo(map_.at(MapFile::TerrainRsu, wx, wy));
+            const TerrainInfo& up = terrainInfo(world_.terrainUp({wx, wy}));
             for (int i = 0; i < 3; ++i)
                 verts_.push_back(vertex(t.up[i].x, t.up[i].y, up.up[i].u / kFixed, up.up[i].v / kFixed, up.unlit));
-            const TerrainInfo& down = terrainInfo(map_.at(MapFile::TerrainUsd, wx, wy));
+            const TerrainInfo& down = terrainInfo(world_.terrainDown({wx, wy}));
             for (int i = 0; i < 3; ++i)
                 verts_.push_back(vertex(t.down[i].x, t.down[i].y, down.down[i].u / kFixed, down.down[i].v / kFixed, down.unlit));
         }
@@ -179,7 +188,7 @@ void MapView::drawTerrain(int x0, int y0, int x1, int y1) {
 // where the strip is solid, to this triangle's centre, where it fades out.
 void MapView::drawEdges(int x0, int y0, int x1, int y1) {
     verts_.clear();
-    auto terrainAt = [&](MapFile::Layer l, NodeRef n) { return map_.at(l, wrapX(n.x), wrapY(n.y)); };
+    auto terrainAt = [&](bool up, NodeRef n) { return up ? world_.terrainUp({wrapX(n.x), wrapY(n.y)}) : world_.terrainDown({wrapX(n.x), wrapY(n.y)}); };
     auto strip = [&](u8 self, u8 neighbour, NodeRef a, NodeRef b, const NodeRef (&tri)[3]) {
         if (!neighbourEdgeOverlays(landscape_, self, neighbour)) return;
         int style = terrainInfo(neighbour).edge[landscape_];
@@ -211,15 +220,15 @@ void MapView::drawEdges(int x0, int y0, int x1, int y1) {
         for (int x = x0; x <= x1; ++x) {
             NodeTriangles t = trianglesOf(x, y);
             NodeRef node{x, y};
-            u8 up = terrainAt(MapFile::TerrainRsu, node);
-            u8 down = terrainAt(MapFile::TerrainUsd, node);
+            u8 up = terrainAt(true, node);
+            u8 down = terrainAt(false, node);
             // Upward triangle: edges node-BR, BR-BL, BL-node.
             strip(up, down, t.up[0], t.up[1], t.up);
-            strip(up, terrainAt(MapFile::TerrainUsd, t.up[2]), t.up[1], t.up[2], t.up);
-            strip(up, terrainAt(MapFile::TerrainUsd, NodeRef{x - 1, y}), t.up[2], t.up[0], t.up);
+            strip(up, terrainAt(false, t.up[2]), t.up[1], t.up[2], t.up);
+            strip(up, terrainAt(false, NodeRef{x - 1, y}), t.up[2], t.up[0], t.up);
             // Downward triangle: edges node-R, R-BR, BR-node.
-            strip(down, terrainAt(MapFile::TerrainRsu, topRightOf(x, y)), t.down[0], t.down[1], t.down);
-            strip(down, terrainAt(MapFile::TerrainRsu, NodeRef{x + 1, y}), t.down[1], t.down[2], t.down);
+            strip(down, terrainAt(true, topRightOf(x, y)), t.down[0], t.down[1], t.down);
+            strip(down, terrainAt(true, NodeRef{x + 1, y}), t.down[1], t.down[2], t.down);
             strip(down, up, t.down[2], t.down[0], t.down);
         }
     }
@@ -238,7 +247,13 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
             int wx = wrapX(x), wy = wrapY(y);
-            MapObject obj = decodeMapObject(map_.at(MapFile::ObjectIndex, wx, wy), map_.at(MapFile::ObjectType, wx, wy));
+            u16 word = world_.object({wx, wy});
+            if ((word & 0xC000) == 0x8000) {
+                if (network_)
+                    if (auto f = network_->flagAt({wx, wy})) drawFlag(*f, nodePos(x, y), animFrame);
+                continue;
+            }
+            MapObject obj = decodeMapObject(static_cast<u8>(word & 0xFF), static_cast<u8>(word >> 8));
             if (obj.kind == MapObjectKind::None) continue;
             // Desynchronize trees a little so a forest doesn't sway in lockstep.
             MapObjectSprite ms = mapObjectSprite(obj, animFrame + wx * 3 + wy * 5);
@@ -250,6 +265,108 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             blit(sprites_->get(ms.sprite.index), p);
         }
     }
+}
+
+void MapView::drawRoads(int x0, int y0, int x1, int y1) {
+    // Road quads as the original draws them: from the node to its E/SE/SW
+    // neighbour, widened by a few pixels, using the atlas road strips (row
+    // 16 * (type - 1), or 160 when the node's mountain-road bit is set), plus a
+    // small patch on every node a road touches. Sea routes are drawn unlit.
+    verts_.clear();
+    constexpr float kU0 = 192.5f, kU1 = 239.5f, kPatchU0 = 240.5f, kPatchU1 = 254.5f;
+    auto light = [&](int nx, int ny, bool unlit) {
+        return (unlit ? 1.0f : shadeBrightness(world_.shading({wrapX(nx), wrapY(ny)}))) / kColorScale;
+    };
+    auto pushQuad = [&](const SDL_FPoint (&pts)[4], const float (&lit)[4], float v0, float u0, float u1, float vSpan) {
+        const float uv[4][2] = {{u0, v0 + 0.5f}, {u0, v0 + vSpan}, {u1, v0 + vSpan}, {u1, v0 + 0.5f}};
+        SDL_Vertex q[4];
+        for (int i = 0; i < 4; ++i) {
+            q[i].position = {(pts[i].x - camX_) * zoom_, (pts[i].y - camY_) * zoom_};
+            q[i].color = {lit[i], lit[i], lit[i], 1.0f};
+            q[i].tex_coord = {uv[i][0] / kAtlasSize, uv[i][1] / kAtlasSize};
+        }
+        for (int i : {0, 1, 2, 0, 2, 3}) verts_.push_back(q[i]);
+    };
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            NodePos w{wrapX(x), wrapY(y)};
+            u8 bits = world_.roads(w);
+            if (!bits) continue;
+            bool mountain = (world_.terrainDown(w) & 0x40) != 0;
+            auto row = [&](int type) { return static_cast<float>(16 * ((mountain ? 11 : type) - 1)); };
+            SDL_FPoint n = nodePos(x, y);
+            int blX = (y & 1) ? x : x - 1;
+            struct Seg {
+                int shift, tx, ty;
+            };
+            const Seg segs[3] = {{0, x + 1, y}, {2, blX + 1, y + 1}, {4, blX, y + 1}};
+            for (int k = 0; k < 3; ++k) {
+                int type = (bits >> segs[k].shift) & 3;
+                if (!type) continue;
+                bool unlit = type == 3;
+                SDL_FPoint t = nodePos(segs[k].tx, segs[k].ty);
+                float ln = light(x, y, unlit), lt = light(segs[k].tx, segs[k].ty, unlit);
+                const float lit[4] = {ln, ln, lt, lt};
+                if (k == 0) {
+                    const SDL_FPoint pts[4] = {{n.x - 3, n.y + 3}, {n.x - 3, n.y - 3}, {t.x + 3, t.y - 3}, {t.x + 3, t.y + 3}};
+                    pushQuad(pts, lit, row(type), kU0, kU1, 15.5f);
+                } else if (k == 1) {
+                    const SDL_FPoint pts[4] = {{n.x - 5, n.y}, {n.x, n.y - 5}, {t.x + 5, t.y}, {t.x, t.y + 5}};
+                    pushQuad(pts, lit, row(type), kU0, kU1, 15.5f);
+                } else {
+                    const SDL_FPoint pts[4] = {{n.x, n.y - 5}, {n.x + 5, n.y}, {t.x, t.y + 5}, {t.x - 5, t.y}};
+                    pushQuad(pts, lit, row(type), kU0, kU1, 15.5f);
+                }
+            }
+            int nodeType = bits >> 6;
+            if (nodeType) {
+                float ln = light(x, y, nodeType == 3);
+                const float lit[4] = {ln, ln, ln, ln};
+                const SDL_FPoint pts[4] = {{n.x - 3, n.y - 3}, {n.x - 3, n.y + 3}, {n.x + 3, n.y + 3}, {n.x + 3, n.y - 3}};
+                pushQuad(pts, lit, row(nodeType), kPatchU0, kPatchU1, 14.5f);
+            }
+        }
+    SDL_SetTextureBlendMode(terrainTex_, SDL_BLENDMODE_BLEND);
+    SDL_RenderGeometry(renderer_, terrainTex_, verts_.data(), static_cast<int>(verts_.size()), nullptr, 0);
+}
+
+void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
+    const Flag* f = network_ ? network_->flag(flagId) : nullptr;
+    if (!f) return;
+    int nation = playerNation_[static_cast<std::size_t>(f->player % 7)] & 3;
+    SpriteCache* cache = nationCaches_[static_cast<std::size_t>(nation)].get();
+    if (!cache) return;
+    // Flag sprites 100..107 (type 2: 120.., type 3: 140..), shadows 10 later;
+    // frame = (flag id + animation counter) & 7.
+    int frame = ((flagId & 7) + animFrame) & 7;
+    auto blit = [&](const Sprite* s) {
+        if (!s) return;
+        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+    };
+    const Sprite* shadow = cache->get(110 + frame);
+    if (shadow && shadow->shadow) blit(shadow);
+    blit(cache->get(100 + frame, kPlayerColorBase + 4 * (f->player % 7)));
+}
+
+std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, int screenH) const {
+    (void)screenW, (void)screenH;
+    float wx = camX_ + sx / zoom_, wy = camY_ + sy / zoom_;
+    int cy = static_cast<int>(std::floor(wy / geom::kTriangleHeight));
+    float best = 1e30f;
+    std::optional<NodePos> out;
+    // Altitude lifts nodes up to 127 * 5 px; search the rows that could cover the point.
+    for (int y = cy - 2; y <= cy + kAltitudeMarginRows + 12; ++y) {
+        int cx = static_cast<int>(std::floor(wx / geom::kTriangleWidth));
+        for (int x = cx - 2; x <= cx + 2; ++x) {
+            SDL_FPoint n = nodePos(x, y);
+            float d = (n.x - wx) * (n.x - wx) + (n.y - wy) * (n.y - wy);
+            if (d < best) best = d, out = NodePos{wrapX(x), wrapY(y)};
+        }
+    }
+    if (best > 40.0f * 40.0f) return std::nullopt;
+    return out;
 }
 
 }  // namespace s2

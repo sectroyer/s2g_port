@@ -9,6 +9,7 @@ World::World(int width, int height, int landscape) : w_(width), h_(height), land
     terrainDown_.assign(n, 0);
     roads_.assign(n, 0);
     quality_.assign(n, 0);
+    shading_.assign(n, 64);
     objects_.assign(n, 0);
 }
 
@@ -21,6 +22,7 @@ World::World(const MapFile& map) : World(map.width, map.height, map.landscape) {
     for (u8& t : terrainDown_) t &= 0x7F;
     roads_ = map.layers[MapFile::Roads];
     quality_ = map.layers[MapFile::BuildQuality];
+    shading_ = map.layers[MapFile::Shading];
     const Bytes& idx = map.layers[MapFile::ObjectIndex];
     const Bytes& type = map.layers[MapFile::ObjectType];
     constexpr u8 kHqMarker = 0x80;

@@ -23,4 +23,14 @@ LandscapeAssets loadLandscape(const Vfs& vfs, int landscape) {
     return a;
 }
 
+std::array<ItemArchive, kNations> loadNationSprites(const Vfs& vfs, int landscape) {
+    static constexpr const char* kNames[kNations] = {"ROM", "VIK", "JAP", "AFR"};
+    std::array<ItemArchive, kNations> out;
+    for (int i = 0; i < kNations; ++i) {
+        std::string file = std::string("DATA/MBOB/") + (landscape == 2 ? "W" : "") + kNames[i] + "_Z.LST";
+        out[static_cast<std::size_t>(i)] = parseLst(vfs.read(file));
+    }
+    return out;
+}
+
 }  // namespace s2

@@ -38,6 +38,7 @@ public:
     u8 roads(NodePos p) const { return roads_[idx(p)]; }               // 2 bits per direction: E, SE, SW
     u16 object(NodePos p) const { return objects_[idx(p)]; }           // type << 8 | index
     u8 quality(NodePos p) const { return quality_[idx(p)]; }           // building quality + flag bits
+    u8 shading(NodePos p) const { return shading_[idx(p)]; }           // 0..128, 64 = neutral
 
     void setAltitude(NodePos p, u8 v) { altitude_[idx(p)] = v; }
     void setTerrain(NodePos p, u8 up, u8 down) { terrainUp_[idx(p)] = up, terrainDown_[idx(p)] = down; }
@@ -63,7 +64,7 @@ private:
     }
 
     int w_ = 0, h_ = 0, landscape_ = 0;
-    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_;
+    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_, shading_;
     std::vector<u16> objects_;
     std::vector<StartPos> starts_;
 };

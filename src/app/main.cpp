@@ -8,6 +8,8 @@
 //       [--center X,Y] [--screenshot OUT.bmp]
 // Controls: drag (any mouse button / touch) to scroll, wheel or +/- to zoom,
 // arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits.
+// Click a node to place a flag (player 1); click a flag to select it, then
+// click another node to build a road there; right click cancels.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -16,10 +18,12 @@
 #include "formats/map.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
+#include "sim/game.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <optional>
@@ -41,6 +45,12 @@ struct App {
     std::unique_ptr<s2::Vfs> vfs;
     s2::MapFile map;
     s2::LandscapeAssets landscape;
+    std::unique_ptr<s2::Game> game;
+    s2::StepClock clock;
+    std::array<s2::ItemArchive, s2::kNations> nations;
+    std::optional<s2::NodePos> selectedFlag;
+    float pressX = 0, pressY = 0;
+    bool pressed = false;
     std::unique_ptr<s2::MapView> view;
     std::unique_ptr<s2::Minimap> minimap;
     bool showMinimap = true;
@@ -57,6 +67,7 @@ struct Options {
     float zoom = 0;  // 0 = pick from display density
     std::optional<std::pair<int, int>> center;
     std::optional<std::string> screenshot;
+    bool demo = false;
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -69,6 +80,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--demo") {
+            o.demo = true;
             continue;
         }
         auto v = next();
@@ -129,6 +144,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     try {
         app->map = s2::parseMap(app->vfs->read(opts->map));
         app->landscape = s2::loadLandscape(*app->vfs, app->map.landscape);
+        app->nations = s2::loadNationSprites(*app->vfs, app->map.landscape);
+        app->game = std::make_unique<s2::Game>(app->map, 1);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
     }
@@ -142,12 +159,27 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         return fail("window creation failed: %s", SDL_GetError());
     SDL_SetRenderVSync(app->renderer, 1);
 
-    app->view = std::make_unique<s2::MapView>(app->renderer, app->map, app->landscape);
+    s2::NationSprites ns;
+    for (int i = 0; i < s2::kNations; ++i) ns.archives[static_cast<std::size_t>(i)] = &app->nations[static_cast<std::size_t>(i)];
+    app->view = std::make_unique<s2::MapView>(app->renderer, app->game->world(), app->landscape, &app->game->network(), ns);
+    std::array<int, 7> nations{};
+    for (int i = 0; i < 7; ++i) nations[static_cast<std::size_t>(i)] = app->map.nation[static_cast<std::size_t>(i)] & 3;
+    app->view->setPlayerNations(nations);
     app->minimap = std::make_unique<s2::Minimap>(app->renderer, app->map, app->landscape);
     app->view->setZoom(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     int cx = app->map.width / 2, cy = app->map.height / 2;
     if (opts->center) cx = opts->center->first, cy = opts->center->second;
     else if (app->map.hqX[0] != 0xFFFF) cx = app->map.hqX[0], cy = app->map.hqY[0];
+    if (opts->demo) {
+        // A few flags and roads around the view centre, through the command queue.
+        using namespace s2::cmd;
+        s2::Game& g = *app->game;
+        g.submit(PlaceFlag{0, {cx - 4, cy}});
+        g.submit(BuildRoad{0, {cx - 4, cy}, {cx + 2, cy}});
+        g.submit(BuildRoad{0, {cx + 2, cy}, {cx + 4, cy + 5}});
+        g.submit(BuildRoad{0, {cx - 4, cy}, {cx - 3, cy - 6}});
+        for (int i = 0; i < 4; ++i) g.tick();
+    }
     app->view->centerOnNode(cx, cy);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
@@ -188,9 +220,37 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
             }
             app->dragging = true;
+            app->pressed = true;
+            app->pressX = sx, app->pressY = sy;
             break;
         }
-        case SDL_EVENT_MOUSE_BUTTON_UP: app->dragging = false; break;
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            app->dragging = false;
+            float sx = ev->button.x * density, sy = ev->button.y * density;
+            bool click = app->pressed && std::abs(sx - app->pressX) < 6 * density && std::abs(sy - app->pressY) < 6 * density;
+            app->pressed = false;
+            if (!click) break;
+            if (ev->button.button == SDL_BUTTON_RIGHT) {
+                app->selectedFlag.reset();
+                break;
+            }
+            int w = 0, h = 0;
+            SDL_GetRenderOutputSize(app->renderer, &w, &h);
+            auto node = app->view->nodeAtScreen(sx, sy, w, h);
+            if (!node) break;
+            constexpr int kPlayer = 0;
+            const s2::RoadNetwork& net = app->game->network();
+            if (app->selectedFlag) {
+                if (!(*node == *app->selectedFlag))
+                    app->game->submit(s2::cmd::BuildRoad{kPlayer, *app->selectedFlag, *node});
+                app->selectedFlag.reset();
+            } else if (net.flagAt(*node)) {
+                app->selectedFlag = *node;
+            } else {
+                app->game->submit(s2::cmd::PlaceFlag{kPlayer, *node});
+            }
+            break;
+        }
         case SDL_EVENT_MOUSE_MOTION:
             if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
             break;
@@ -210,6 +270,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
     SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
     SDL_RenderClear(app->renderer);
+    // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
+    int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
+    for (int i = 0; i < steps; ++i) app->game->tick();
     app->view->draw(w, h, SDL_GetTicks());
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);

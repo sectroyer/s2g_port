@@ -36,7 +36,7 @@ contain no roads. Building quality treats any non-zero byte as "road here".
 |---|---|
 | 0x10 | node impassable (left set by building quality's early exits: water, lava, snow, granite, fields, blocking decorations) |
 | 0x20 | no flag may be placed on the node |
-| 0x40 | a road is on the node |
+| 0x40 | no new road may pass: a road is on the node, or an object (tree, flag, building) is there |
 
 ## Flags
 
@@ -113,3 +113,32 @@ every node of the road. While the player is still building, an open road
 
 *Open:* the meaning of mode 2 and of object kinds 2/3, the random choice
 between equal routes (needs the deterministic PRNG).
+
+## Drawing
+
+Roads are drawn after the terrain, from each node's road byte:
+
+| segment | quad corners (node n, target t) |
+|---|---|
+| east | (n.x−3, n.y+3) (n.x−3, n.y−3) (t.x+3, t.y−3) (t.x+3, t.y+3) |
+| south-east | (n.x−5, n.y) (n.x, n.y−5) (t.x+5, t.y) (t.x, t.y+5) |
+| south-west | (n.x, n.y−5) (n.x+5, n.y) (t.x, t.y+5) (t.x−5, t.y) |
+| node patch (bits 6–7) | the square n ± 3 |
+
+Texture: u 192.5 to 239.5 along the segment (patch: 240.5 to 254.5), v from
+the top of the road strip row `16 · (type − 1)` (row 160 if the node's
+mountain-road bit is set) over 15 pixels; corners take the light of their
+node, sea routes (type 3) are unlit.
+
+## Flags
+
+Flag sprites come from the owner's nation archive (`MBOB/<NATION>_Z.LST`, in
+winter `W<NATION>_Z.LST`; nations in the order Roman, Viking, Japanese,
+African): sprites 100–107 (flag record type 2: 120–127, type 3: 140–147),
+shadows 10 slots later, drawn in the player's colour (`0x80 + 4 · player`).
+Frame = `((flag id & 7) + animation counter) & 7`. Wares waiting at a flag are
+drawn at eight fixed slot offsets around it.
+
+Building-site markers for the viewing player's land use map sprites 50 (flag),
+51 (hut), 52 (house), 53 (castle; 55 if the upward terrain byte has bit 0x40,
+a harbour site) and 54 (mine).

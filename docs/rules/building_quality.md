@@ -11,7 +11,7 @@ stored layer of all 179 shipped maps exactly (`tests/test_build_quality.cpp`).
 | 3 (0x08) | set unless the node is plain land with no obstacles around |
 | 4 (0x10) | node impassable: stays set only on the early exits (unbuildable terrain, granite, fields, blocking decorations) |
 | 5 (0x20) | set when no flag may be placed on the node |
-| 6 (0x40) | a road is on the node (cleared when the road byte is 0) |
+| 6 (0x40) | no new road may pass the node; cleared only when the node has no road and no blocking object |
 | 7 (0x80) | preserved; when set the node gets nothing |
 
 Typical stored values: 1, 2, 4 (plain land), 9, 10, 12, 13 (with 0x08),

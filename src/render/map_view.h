@@ -1,20 +1,33 @@
 #pragma once
 
 #include "assets/landscape.h"
-#include "formats/map.h"
+#include "sim/network.h"
 #include "render/sprite_cache.h"
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <memory>
+#include <optional>
 
 namespace s2 {
 
-// Draws a map: textured, shaded terrain triangles plus static objects.
-// The map wraps around in both directions.
+// Sprite archives of the four nations (MBOB/<NATION>_Z.LST, W<NATION>_Z in winter),
+// in the game's order: Roman, Viking, Japanese, African.
+struct NationSprites {
+    std::array<const ItemArchive*, 4> archives{};
+};
+
+// Draws the world: textured, shaded terrain triangles, roads, flags and
+// static objects. The map wraps around in both directions.
 class MapView {
 public:
-    MapView(SDL_Renderer* renderer, const MapFile& map, const LandscapeAssets& assets);
+    MapView(SDL_Renderer* renderer, const World& world, const LandscapeAssets& assets,
+            const RoadNetwork* network = nullptr, NationSprites nations = {});
+    // Nation of each player (index into NationSprites).
+    void setPlayerNations(const std::array<int, 7>& n) { playerNation_ = n; }
+    // Node closest to a screen point (accounts for altitude), or nullopt.
+    std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
     MapView(const MapView&) = delete;
     MapView& operator=(const MapView&) = delete;
@@ -40,11 +53,18 @@ private:
     void drawEdges(int x0, int y0, int x1, int y1);
     SDL_Vertex vertex(int nx, int ny, float u, float v, bool unlit) const;
     void drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs);
+    void drawRoads(int x0, int y0, int x1, int y1);
+    void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
     int wrapX(int x) const;
     int wrapY(int y) const;
 
     SDL_Renderer* renderer_;
-    const MapFile& map_;
+    const World& world_;
+    const RoadNetwork* network_;
+    NationSprites nations_;
+    std::array<std::unique_ptr<SpriteCache>, 4> nationCaches_;
+    std::array<int, 7> playerNation_{};
+    Palette spritePalette_;
     void updateTerrainTexture(std::uint64_t timeMs);
 
     const IffImage& textures_;
