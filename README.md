@@ -1,0 +1,45 @@
+# s2g_port
+
+A native reimplementation of The Settlers II (Gold Edition) in C++20 + SDL3.
+No emulator is needed. The original game data is **not** included: you need
+your own copy of the game, and the port reads its files directly.
+
+See [PLAN.md](PLAN.md) for architecture and milestones, and
+[docs/formats/](docs/formats/README.md) for the data file formats.
+
+## Building (macOS, MacPorts)
+
+```sh
+sudo port install SDL3 cmake
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/local
+cmake --build build -j
+```
+
+Debug builds enable AddressSanitizer and UBSan (`-DS2_SANITIZE=OFF` to disable).
+
+## Pointing the port at your game
+
+Any of (first match wins):
+
+1. `--game-dir /path/to/settlers2` (add `--save-game-dir` to remember it)
+2. environment variable `S2_GAME_DIR`
+3. `game_dir=/path` in `~/Library/Application Support/s2g_port/config.ini`
+
+The directory is the one containing `DATA/` and `GFX/`. File names are matched
+case-insensitively.
+
+## Tools
+
+```sh
+build/tools/s2dump verify                    # parse every asset file
+build/tools/s2dump info DATA/MAPBOBS.LST     # describe one file
+build/tools/s2dump export DATA/IO/IO.IDX out # export to PNG/WAV/TXT
+build/tools/s2dump export-all out
+```
+
+## Tests
+
+```sh
+build/tests/s2tests                          # format unit tests
+S2_GAME_DIR=/path/to/game build/tests/s2tests  # plus checks against real data
+```

@@ -1,0 +1,66 @@
+# Maps (WLD / SWD) — verified (layout), partial (layer semantics)
+
+Files: `DATA/MAPS*/*.WLD` (campaign, world campaign, extra maps), `WORLDS/*.SWD`
+(free play). Both use the same format. All 179 shipped maps parse with this
+description.
+
+## Header (2352 bytes)
+
+```
+off   size
+0     10    "WORLD_V1.0"
+10    20    title, NUL-padded                                     (*)
+30    2     width                                                  (*)
+32    2     height                                                 (*)
+34    1     landscape set (0 = greenland, 1 = wasteland, 2 = winter)
+35    1     player count
+36    20    author, NUL-padded
+56    14    u16 hqX[7]   (0xFFFF = no player)
+70    14    u16 hqY[7]
+84    1     unknown
+85    7     u8 nation per player
+92    2250  250 area records × 9 bytes: u8 kind, u16 x, u16 y, u32 size
+2342  10    u16 0x2711, u32 0, u16 width, u16 height
+```
+
+(*) Localized titles in this edition may be longer than 20 bytes and overwrite
+the width/height fields (e.g. `MISS201.WLD`, `MISS203.WLD`). The authoritative
+dimensions are the ones at offset 2342 (and in every layer header).
+
+## Layers
+
+14 layers follow, each:
+
+```
+u16  0x2710
+u32  0
+u16  width, height
+u16  1
+u32  size = width * height
+u8   data[size]              one byte per map node, row-major
+```
+
+| # | meaning |
+|---|---|
+| 0 | altitude |
+| 1 | terrain of the "right-down" triangle of the node |
+| 2 | terrain of the "down" triangle of the node |
+| 3 | roads (editor/initial state) |
+| 4 | object index (sprite index within the map object archives) |
+| 5 | object type (tree / stone / decoration class) |
+| 6 | animals |
+| 7 | unknown (editor helper) |
+| 8 | building quality (precomputed) |
+| 9 | unknown |
+| 10 | unknown |
+| 11 | resources (coal/iron/gold/granite/water/fish) |
+| 12 | gouraud shading |
+| 13 | unknown |
+
+Layer meanings marked unknown/precomputed will be pinned down when the map
+viewer is built (M2).
+
+## Trailer
+
+Either a single `0xFF`, or a list of 5-byte animal records
+`u8 species, u16 x, u16 y` terminated by `0xFF`.

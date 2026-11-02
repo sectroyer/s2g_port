@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.24)
+project(s2g_port VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Debug CACHE STRING "" FORCE)
+endif()
+
+option(S2_SANITIZE "Build with AddressSanitizer and UBSan" ON)
+option(S2_BUILD_TESTS "Build unit tests" ON)
+option(S2_BUILD_TOOLS "Build asset tools" ON)
+option(S2_BUILD_GAME "Build the game executable (needs SDL3)" ON)
+
+add_library(s2_warnings INTERFACE)
+if(MSVC)
+  target_compile_options(s2_warnings INTERFACE /W4)
+else()
+  target_compile_options(s2_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
+endif()
+
+if(S2_SANITIZE AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT EMSCRIPTEN AND NOT MSVC)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+add_subdirectory(src)
+if(S2_BUILD_TOOLS)
+  add_subdirectory(tools)
+endif()
+if(S2_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
