@@ -1,0 +1,63 @@
+#pragma once
+
+#include "sim/roads.h"
+
+#include <array>
+#include <optional>
+#include <vector>
+
+namespace s2 {
+
+constexpr u16 kNone = 0xFFFF;
+constexpr int kMaxRoads = 8000;
+
+struct Flag {
+    bool used = false;
+    int player = 0;
+    NodePos pos;
+    std::array<u16, kDirections> neighbourFlag{kNone, kNone, kNone, kNone, kNone, kNone};
+    std::array<u16, kDirections> road{kNone, kNone, kNone, kNone, kNone, kNone};
+};
+
+struct Road {
+    bool used = false;
+    RoadType type = RoadType::Normal;
+    u16 carrier = kNone;
+    u16 startFlag = kNone;
+    u16 endFlag = kNone;
+    std::vector<NodePos> nodes;  // intermediate nodes (without the two flags)
+};
+
+// Why creating a road failed (the game's error codes).
+enum class RoadError : u8 { None = 0, SameFlag = 1, NoRoadSlot = 2, StartDirTaken = 3, EndDirTaken = 4, Invalid = 5 };
+
+// Flags and roads of all players, linked like the original: every flag knows
+// its neighbouring flag and road in each of the six directions.
+class RoadNetwork {
+public:
+    explicit RoadNetwork(World& world) : world_(world) {}
+
+    // Places a flag; nullopt if no flag is allowed there.
+    std::optional<u16> addFlag(NodePos p, int player);
+
+    // Creates a road from `startFlag` along `steps` that must end on `endFlag`.
+    RoadError addRoad(u16 startFlag, u16 endFlag, const std::vector<Dir>& steps, RoadType type, u16* outRoad = nullptr);
+
+    // Builds a road from a flag to a target node: route search, then the road
+    // itself; places a flag at the target when it has none and one is allowed.
+    RoadError connect(u16 startFlag, NodePos target, RoadType type, u16* outRoad = nullptr);
+
+    const Flag* flag(u16 id) const { return id < flags_.size() && flags_[id].used ? &flags_[id] : nullptr; }
+    const Road* road(u16 id) const { return id < roads_.size() && roads_[id].used ? &roads_[id] : nullptr; }
+    std::optional<u16> flagAt(NodePos p) const;
+
+    std::size_t flagCount() const { return flags_.size(); }
+    std::size_t roadCount() const { return roads_.size(); }
+
+private:
+    World& world_;
+    std::vector<Flag> flags_;
+    std::vector<Road> roads_;
+};
+
+}  // namespace s2

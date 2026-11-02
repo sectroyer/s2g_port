@@ -103,6 +103,7 @@ MapObject decodeMapObject(u8 index, u8 type) {
         case kClassDecoration:
             o.kind = MapObjectKind::Decoration;
             o.blocksBuilding = index < kDecorationCount && kDecorations[index].blocksBuilding;
+            o.removable = index < kDecorationCount && kDecorations[index].removable;
             break;
         case kClassGranite: o.kind = MapObjectKind::Granite; break;
         case kClassField: o.kind = MapObjectKind::Field; break;

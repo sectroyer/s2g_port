@@ -14,6 +14,7 @@ struct MapObject {
     u8 type = 0;
     u8 index = 0;
     bool blocksBuilding = false;  // decorations only
+    bool removable = false;       // decorations only: cleared when a road is built over it
 };
 
 MapObject decodeMapObject(u8 index, u8 type);
