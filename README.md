@@ -4,7 +4,7 @@ A native reimplementation of The Settlers II (Gold Edition) in C++20 + SDL3.
 No emulator is needed. The original game data is **not** included: you need
 your own copy of the game, and the port reads its files directly.
 
-See [PLAN.md](PLAN.md) for architecture and milestones, and
+See [PLAN.md](PLAN.md) for architecture and milestones, [STATUS.md](STATUS.md) for current progress, and
 [docs/formats/](docs/formats/README.md) for the data file formats.
 
 ## Building (macOS, MacPorts)
