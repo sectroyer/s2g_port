@@ -12,6 +12,7 @@ struct Sprite {
     SDL_Texture* texture = nullptr;
     int width = 0, height = 0;
     int nx = 0, ny = 0;  // hotspot
+    bool shadow = false;  // decoded from a shadow bitmap
 };
 
 // Lazily uploads bitmaps of an archive to GPU textures.

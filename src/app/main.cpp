@@ -7,7 +7,7 @@
 //   s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z]
 //       [--center X,Y] [--screenshot OUT.bmp]
 // Controls: drag (any mouse button / touch) to scroll, wheel or +/- to zoom,
-// arrow keys to scroll, Esc to quit.
+// arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -15,6 +15,7 @@
 #include "core/vfs.h"
 #include "formats/map.h"
 #include "render/map_view.h"
+#include "render/minimap.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -33,12 +34,16 @@ constexpr int kDefaultWindowW = 1280;
 constexpr int kDefaultWindowH = 800;
 constexpr float kKeyScrollPx = 24.0f;
 constexpr float kZoomStep = 1.25f;
+constexpr float kMinimapFraction = 0.25f;  // of the window width
+constexpr float kMinimapMargin = 8.0f;     // points
 
 struct App {
     std::unique_ptr<s2::Vfs> vfs;
     s2::MapFile map;
     s2::LandscapeAssets landscape;
     std::unique_ptr<s2::MapView> view;
+    std::unique_ptr<s2::Minimap> minimap;
+    bool showMinimap = true;
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     bool dragging = false;
@@ -138,6 +143,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     SDL_SetRenderVSync(app->renderer, 1);
 
     app->view = std::make_unique<s2::MapView>(app->renderer, app->map, app->landscape);
+    app->minimap = std::make_unique<s2::Minimap>(app->renderer, app->map, app->landscape);
     app->view->setZoom(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     int cx = app->map.width / 2, cy = app->map.height / 2;
     if (opts->center) cx = opts->center->first, cy = opts->center->second;
@@ -167,10 +173,23 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 case SDLK_KP_PLUS: app->view->setZoom(app->view->zoom() * kZoomStep); break;
                 case SDLK_MINUS:
                 case SDLK_KP_MINUS: app->view->setZoom(app->view->zoom() / kZoomStep); break;
+                case SDLK_M: app->showMinimap = !app->showMinimap; break;
                 default: break;
             }
             break;
-        case SDL_EVENT_MOUSE_BUTTON_DOWN: app->dragging = true; break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+            float sx = ev->button.x * density, sy = ev->button.y * density;
+            if (app->showMinimap) {
+                if (auto node = app->minimap->nodeAt(sx, sy)) {
+                    int w = 0, h = 0;
+                    SDL_GetRenderOutputSize(app->renderer, &w, &h);
+                    app->view->centerScreenOn(node->x, node->y, w, h);
+                    break;
+                }
+            }
+            app->dragging = true;
+            break;
+        }
         case SDL_EVENT_MOUSE_BUTTON_UP: app->dragging = false; break;
         case SDL_EVENT_MOUSE_MOTION:
             if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
@@ -192,6 +211,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
     SDL_RenderClear(app->renderer);
     app->view->draw(w, h, SDL_GetTicks());
+    if (app->showMinimap) {
+        float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
+        float mw = static_cast<float>(w) * kMinimapFraction;
+        app->minimap->draw({static_cast<float>(w) - mw - m, m, mw, static_cast<float>(h) / 2}, app->view->viewInNodes(w, h));
+    }
     if (app->screenshotPath) {
         bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
         if (!ok) std::fprintf(stderr, "screenshot failed: %s\n", SDL_GetError());
@@ -204,6 +228,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
 void SDL_AppQuit(void* appstate, SDL_AppResult) {
     auto* app = static_cast<App*>(appstate);
     if (!app) return;
+    app->minimap.reset();
     app->view.reset();
     if (app->renderer) SDL_DestroyRenderer(app->renderer);
     if (app->window) SDL_DestroyWindow(app->window);

@@ -84,6 +84,18 @@ void MapView::centerOnNode(int x, int y) {
     camY_ = p.y;
 }
 
+void MapView::centerScreenOn(float nodeX, float nodeY, int screenW, int screenH) {
+    camX_ = nodeX * geom::kTriangleWidth - static_cast<float>(screenW) / 2 / zoom_;
+    camY_ = nodeY * geom::kTriangleHeight - static_cast<float>(screenH) / 2 / zoom_;
+    scrollBy(0, 0);
+}
+
+SDL_FRect MapView::viewInNodes(int screenW, int screenH) const {
+    return {camX_ / geom::kTriangleWidth, camY_ / geom::kTriangleHeight,
+            static_cast<float>(screenW) / zoom_ / geom::kTriangleWidth,
+            static_cast<float>(screenH) / zoom_ / geom::kTriangleHeight};
+}
+
 void MapView::setZoom(float z) { zoom_ = std::clamp(z, kMinZoom, kMaxZoom); }
 
 void MapView::zoomAt(float factor, float sx, float sy) {
@@ -235,7 +247,9 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             MapObjectSprite ms = mapObjectSprite(obj, animFrame + wx * 3 + wy * 5);
             if (ms.sprite < 0) continue;
             SDL_FPoint p = nodePos(x, y);
-            blit(sprites_->get(ms.shadow), p);
+            // Shadow slots are a convention, not a rule: some hold ordinary sprites.
+            const Sprite* shadow = sprites_->get(ms.shadow);
+            if (shadow && shadow->shadow) blit(shadow, p);
             blit(sprites_->get(ms.sprite), p);
         }
     }

@@ -72,5 +72,5 @@ u8 0xFF
 ```
 
 As with RLE, the pair is always complete, and it has the same shape as an RLE
-pair without the color bytes. (The reverse order decodes without errors too,
+pair without the color bytes. (The opposite order decodes without errors too,
 but gives inverted shadows; the order was confirmed by rendering.)

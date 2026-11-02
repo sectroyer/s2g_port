@@ -105,5 +105,9 @@ Each step shifts the colours one place up within the range.
 | 0xCC–0xCD | granite | kind = `type - 0xCC`; size = index (1..6) | `516 + kind * 6 + size - 1` | sprite + 50 |
 | 0x80 | player HQ marker (*open*) | index = player | | |
 
+The shadow offsets are a convention: decoration 0x0B (sprite 511) has no
+shadow, and slot 561 holds an unrelated picture (a gate), so a renderer must
+check that the shadow slot really is a shadow bitmap.
+
 Each tree species has 15 sprites: 8 swaying frames of the grown tree, 4 growth
 stages, 3 falling frames.

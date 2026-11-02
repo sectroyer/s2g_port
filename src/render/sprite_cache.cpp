@@ -33,6 +33,7 @@ const Sprite* SpriteCache::get(int index) {
             s.height = b->height;
             s.nx = b->nx;
             s.ny = b->ny;
+            s.shadow = b->source == ItemType::BitmapShadow;
         }
         it = sprites_.emplace(index, s).first;
     }

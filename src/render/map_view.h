@@ -22,6 +22,10 @@ public:
     // Camera: world position (original pixels) of the screen's top-left corner.
     void scrollBy(float screenDx, float screenDy);
     void centerOnNode(int x, int y);
+    // Centers the screen (of the given size) on a fractional node position.
+    void centerScreenOn(float nodeX, float nodeY, int screenW, int screenH);
+    // Visible area in node units (x = columns, y = rows).
+    SDL_FRect viewInNodes(int screenW, int screenH) const;
     void zoomAt(float factor, float screenX, float screenY);
     float zoom() const { return zoom_; }
     void setZoom(float z);

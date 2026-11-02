@@ -32,6 +32,7 @@ if(S2_BUILD_GAME)
   add_library(s2render STATIC
     render/sprite_cache.cpp
     render/map_view.cpp
+    render/minimap.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2world SDL3::SDL3 PRIVATE s2_warnings)
