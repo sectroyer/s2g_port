@@ -10,6 +10,8 @@ World::World(int width, int height, int landscape) : w_(width), h_(height), land
     roads_.assign(n, 0);
     quality_.assign(n, 0);
     shading_.assign(n, 64);
+    owner_.assign(n, 7);
+    influence_.assign(n, 0);
     objects_.assign(n, 0);
 }
 

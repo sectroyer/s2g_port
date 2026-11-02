@@ -5,6 +5,8 @@
 
 using namespace s2;
 
+constexpr int kNoOwnerForTest = 7;
+
 namespace {
 
 MapFile flatMap(int w, int h) {
@@ -15,14 +17,18 @@ MapFile flatMap(int w, int h) {
     for (auto& b : m.layers[MapFile::TerrainRsu]) b = 0x08;
     for (auto& b : m.layers[MapFile::TerrainUsd]) b = 0x08;
     for (auto& b : m.layers[MapFile::Altitude]) b = 10;
+    // headquarters marker of player 0 in the middle
+    std::size_t hq = static_cast<std::size_t>((h / 2) * w + w / 2);
+    m.layers[MapFile::ObjectType][hq] = 0x80;
+    m.layers[MapFile::ObjectIndex][hq] = 0;
     return m;
 }
 
 void script(Game& g) {
-    g.submit(cmd::PlaceFlag{0, {4, 8}}, 0);
-    g.submit(cmd::BuildRoad{0, {4, 8}, {10, 8}}, 3);
-    g.submit(cmd::BuildRoad{0, {10, 8}, {10, 14}}, 5);
-    g.submit(cmd::RemoveRoad{0, {7, 8}}, 9);
+    g.submit(cmd::PlaceFlag{0, {12, 14}}, 0);
+    g.submit(cmd::BuildRoad{0, {12, 14}, {18, 14}}, 3);
+    g.submit(cmd::BuildRoad{0, {18, 14}, {18, 10}}, 5);
+    g.submit(cmd::RemoveRoad{0, {15, 14}}, 9);
 }
 
 }  // namespace
@@ -42,20 +48,20 @@ TEST_CASE("step clock: 8 steps per second from a 60 Hz clock") {
 }
 
 TEST_CASE("game: commands execute at their tick") {
-    Game g(flatMap(24, 24), 1234);
+    Game g(flatMap(32, 32), 1234);
     script(g);
     g.tick();
-    CHECK(g.network().flagAt({4, 8}));
+    CHECK(g.network().flagAt({12, 14}));
     for (int i = 0; i < 4; ++i) g.tick();
-    CHECK(g.network().flagAt({10, 8}));
-    CHECK(g.world().roads({7, 8}) != 0);
+    CHECK(g.network().flagAt({18, 14}));
+    CHECK(g.world().roads({15, 14}) != 0);
     for (int i = 0; i < 10; ++i) g.tick();
-    CHECK(g.world().roads({7, 8}) == 0);       // removed at tick 9
-    CHECK(g.network().flagAt({10, 14}));       // second road still there
+    CHECK(g.world().roads({15, 14}) == 0);     // removed at tick 9
+    CHECK(g.network().flagAt({18, 10}));       // second road still there
 }
 
 TEST_CASE("game: same seed and commands give the same state") {
-    Game a(flatMap(24, 24), 42), b(flatMap(24, 24), 42), c(flatMap(24, 24), 43);
+    Game a(flatMap(32, 32), 42), b(flatMap(32, 32), 42), c(flatMap(32, 32), 43);
     script(a);
     script(b);
     script(c);
@@ -65,4 +71,16 @@ TEST_CASE("game: same seed and commands give the same state") {
         CHECK(a.stateHash() == b.stateHash());
     }
     CHECK(a.stateHash() != c.stateHash());  // the seed is part of the state
+}
+
+TEST_CASE("game: headquarters claim land, commands need own land") {
+    Game g(flatMap(40, 40), 7);
+    CHECK(g.world().owner({20, 20}) == 0);
+    CHECK(g.world().owner({2, 2}) == kNoOwnerForTest);
+    REQUIRE(g.network().flagAt(g.world().neighbour({20, 20}, Dir::SouthEast)));
+    g.submit(cmd::PlaceFlag{0, {2, 2}});   // outside: ignored
+    g.submit(cmd::PlaceFlag{0, {16, 20}});  // inside: placed
+    g.tick();
+    CHECK_FALSE(g.network().flagAt({2, 2}));
+    CHECK(g.network().flagAt({16, 20}));
 }

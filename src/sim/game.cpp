@@ -1,6 +1,8 @@
 #include "sim/game.h"
 
 #include "sim/build_quality.h"
+#include "sim/building_types.h"
+#include "sim/territory.h"
 
 #include <algorithm>
 
@@ -22,6 +24,21 @@ struct Fnv {
 }  // namespace
 
 Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world_), rng_(seed) {
+    // Each start position holds a headquarters: it claims land and has its
+    // flag on the south-east node.
+    std::vector<TerritorySource> sources;
+    for (const auto& s : world_.startPositions()) {
+        if (s.player < 0 || s.player >= MapFile::kMaxPlayers) continue;
+        sources.push_back({s.pos, s.player, buildingType(kBuildingHeadquarters).territoryRadius(), s.player});
+        headquarters_.push_back({s.player, s.pos});
+    }
+    recomputeTerritory(world_, sources);
+    updateBuildQualityAll(world_);
+    // The headquarters and its flag are placed together: flag first, then the
+    // building occupies its node (building ids are not wired up yet; the top id
+    // marks "a building").
+    for (const auto& hq : headquarters_) network_.addFlag(world_.neighbour(hq.pos, Dir::SouthEast), hq.player);
+    for (const auto& hq : headquarters_) world_.setObject(hq.pos, static_cast<u16>(kObjectFlagOrBuilding | 0x3FFF));
     updateBuildQualityAll(world_);
 }
 
@@ -45,10 +62,21 @@ void Game::tick() {
 void Game::execute(const Command& c) {
     struct Visitor {
         Game& g;
-        void operator()(const cmd::PlaceFlag& f) { g.network_.addFlag(f.pos, f.player); }
+        void operator()(const cmd::PlaceFlag& f) {
+            if (g.world_.owner(f.pos) != f.player) return;
+            g.network_.addFlag(f.pos, f.player);
+        }
         void operator()(const cmd::BuildRoad& r) {
             auto from = g.network_.flagAt(r.from);
             if (!from || g.network_.flag(*from)->player != r.player) return;
+            auto route = findRoadRoute(g.world_, g.network_.flag(*from)->pos, r.to, r.type);
+            if (!route) return;
+            // Roads may only be built on the player's own land.
+            NodePos p = g.network_.flag(*from)->pos;
+            for (Dir d : *route) {
+                p = g.world_.neighbour(p, d);
+                if (g.world_.owner(p) != r.player) return;
+            }
             g.network_.connect(*from, r.to, r.type);
         }
         void operator()(const cmd::RemoveRoad& r) {
@@ -81,6 +109,8 @@ std::uint64_t Game::stateHash() const {
             h.byte(world_.roads(p));
             h.u16v(world_.object(p));
             h.byte(world_.quality(p));
+            h.byte(world_.owner(p));
+            h.byte(world_.influence(p));
         }
     for (std::size_t i = 0; i < network_.flagCount(); ++i)
         if (const Flag* f = network_.flag(static_cast<u16>(i))) {

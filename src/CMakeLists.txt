@@ -34,6 +34,8 @@ add_library(s2sim STATIC
   sim/roads.cpp
   sim/network.cpp
   sim/game.cpp
+  sim/building_types.cpp
+  sim/territory.cpp
 )
 target_include_directories(s2sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2sim PUBLIC s2world PRIVATE s2_warnings)

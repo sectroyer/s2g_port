@@ -9,3 +9,4 @@ building-quality layer of every map), the tests compare against all of it.
 | [building_quality.md](building_quality.md) | what may be built on a node |
 | [roads.md](roads.md) | flags, road layer, road building |
 | [timing.md](timing.md) | game clock and steps per frame |
+| [territory.md](territory.md) | owner and influence layers, building radii, spreading |

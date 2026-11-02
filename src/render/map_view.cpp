@@ -123,6 +123,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     SDL_SetRenderColorScale(renderer_, kColorScale);
     drawRoads(x0, y0, x1, y1);
     SDL_SetRenderColorScale(renderer_, 1.0f);
+    drawBorders(x0, y0, x1, y1);
     drawObjects(x0, y0, x1, y1, timeMs);
 }
 
@@ -367,6 +368,35 @@ std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, in
     }
     if (best > 40.0f * 40.0f) return std::nullopt;
     return out;
+}
+
+void MapView::drawBorders(int x0, int y0, int x1, int y1) {
+    // Influence bits 4..6 mark border edges towards E, SE, SW. The original
+    // draws three markers per edge in the owner's colour (0x80 + 4 * player);
+    // here small squares at 1/4, 1/2 and 3/4 of the edge.
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            NodePos w{wrapX(x), wrapY(y)};
+            u8 bits = world_.influence(w) & 0x70;
+            if (!bits) continue;
+            u8 owner = world_.owner(w);
+            if (owner >= 7) continue;
+            const Rgb& c = spritePalette_.colors[static_cast<std::size_t>(kPlayerColorBase + 4 * owner + 1)];
+            SDL_SetRenderDrawColor(renderer_, c.r, c.g, c.b, 255);
+            int blX = (y & 1) ? x : x - 1;
+            const NodePos targets[3] = {{x + 1, y}, {blX + 1, y + 1}, {blX, y + 1}};
+            SDL_FPoint a = nodePos(x, y);
+            for (int k = 0; k < 3; ++k) {
+                if (!(bits & (0x10 << k))) continue;
+                SDL_FPoint b = nodePos(targets[k].x, targets[k].y);
+                for (int i = 1; i <= 3; ++i) {
+                    float t = static_cast<float>(i) / 4.0f;
+                    float px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
+                    SDL_FRect r{(px - 1.5f - camX_) * zoom_, (py - 1.5f - camY_) * zoom_, 3 * zoom_, 3 * zoom_};
+                    SDL_RenderFillRect(renderer_, &r);
+                }
+            }
+        }
 }
 
 }  // namespace s2

@@ -9,6 +9,7 @@ add_executable(s2tests
   test_roads.cpp
   test_network.cpp
   test_game.cpp
+  test_territory.cpp
 )
 target_include_directories(s2tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_link_libraries(s2tests PRIVATE s2sim)

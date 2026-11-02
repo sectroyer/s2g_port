@@ -54,6 +54,7 @@ private:
     SDL_Vertex vertex(int nx, int ny, float u, float v, bool unlit) const;
     void drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs);
     void drawRoads(int x0, int y0, int x1, int y1);
+    void drawBorders(int x0, int y0, int x1, int y1);
     void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
     int wrapX(int x) const;
     int wrapY(int y) const;
