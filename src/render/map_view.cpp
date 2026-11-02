@@ -242,12 +242,12 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             if (obj.kind == MapObjectKind::None) continue;
             // Desynchronize trees a little so a forest doesn't sway in lockstep.
             MapObjectSprite ms = mapObjectSprite(obj, animFrame + wx * 3 + wy * 5);
-            if (ms.sprite < 0) continue;
+            if (ms.sprite.archive != SpriteArchive::Map) continue;  // mission sprites not loaded yet
             SDL_FPoint p = nodePos(x, y);
-            // Shadow slots are a convention, not a rule: some hold ordinary sprites.
-            const Sprite* shadow = sprites_->get(ms.shadow);
+            // Shadow slots are a convention, not a rule: check it really is a shadow.
+            const Sprite* shadow = sprites_->get(ms.shadow.index);
             if (shadow && shadow->shadow) blit(shadow, p);
-            blit(sprites_->get(ms.sprite), p);
+            blit(sprites_->get(ms.sprite.index), p);
         }
     }
 }

@@ -2,31 +2,36 @@
 
 #include "core/types.h"
 
-#include <optional>
-
 namespace s2 {
 
-// Static map objects from map layers 4 (index) and 5 (type), resolved to sprite
-// indices in the landscape object archive (DATA/MAP0?.LST). See docs/formats/map.md.
-struct MapObjectSprite {
-    int sprite = -1;  // -1 = nothing to draw
-    int shadow = -1;
-};
-
-enum class MapObjectKind : u8 { None, Tree, Granite, Decoration, Other };
+// Static map objects from map layers 4 (index) and 5 (type). The game keeps
+// them as one 16-bit value (type << 8 | index); bits 2..5 of the type select
+// the class. See docs/formats/terrain.md.
+enum class MapObjectKind : u8 { None, Tree, Decoration, Granite, Field, Landscape, Other };
 
 struct MapObject {
     MapObjectKind kind = MapObjectKind::None;
-    int variant = 0;  // tree species / granite kind / decoration id
-    int stage = 0;    // tree animation frame / granite size (1..6)
+    u8 type = 0;
+    u8 index = 0;
+    bool blocksBuilding = false;  // decorations only
 };
 
 MapObject decodeMapObject(u8 index, u8 type);
 
-constexpr int kTreeSpecies = 9;
-constexpr int kTreeSwayFrames = 8;
+// Which sprite archive a sprite index refers to.
+enum class SpriteArchive : u8 { None, Map, Mission };
 
-// Sprite for a tree swaying at `frame` (0..7), granite of a size, etc.
+struct SpriteRef {
+    SpriteArchive archive = SpriteArchive::None;
+    int index = -1;
+};
+
+struct MapObjectSprite {
+    SpriteRef sprite;
+    SpriteRef shadow;
+};
+
+// Sprite and shadow for an object; `animFrame` drives tree swaying (0..7).
 MapObjectSprite mapObjectSprite(const MapObject& obj, int animFrame);
 
 }  // namespace s2

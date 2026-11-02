@@ -117,17 +117,75 @@ Each step shifts the colours one place up within the range.
 
 ## Map objects (layers 4 = index, 5 = type)
 
-| type | meaning | decoding | sprite in `MAP_?_Z.LST` | shadow |
-|---|---|---|---|---|
-| 0x00 | nothing | | | |
-| 0xC4–0xC6 | tree | species = `((index >> 6) & 3) + 4 * (type - 0xC4)` (0..8); frame = `index & 7` | `200 + species * 15 + frame` | sprite + 150 |
-| 0xC8 | decoration | id = index | 0x00–0x0F → `500 + id`; 0x22–0x29 → `539 + id - 0x22`; others *open* (0x13, 0x14 occur) | sprite + 50 |
-| 0xCC–0xCD | granite | kind = `type - 0xCC`; size = index (1..6) | `516 + kind * 6 + size - 1` | sprite + 50 |
-| 0x80 | player HQ marker (*open*) | index = player | | |
+The game treats an object as one 16-bit value `type << 8 | index`. Bits 2..5 of
+the type (`type & 0x3C`) select the class, the low 2 bits (`type & 3`) are a
+sub-kind. Sprite numbers refer to `DATA/MAP_<set>_Z.LST`, where shadows are
+stored 100 slots after their sprite (150 for trees).
 
-The shadow offsets are a convention: decoration 0x0B (sprite 511) has no
-shadow, and slot 561 holds an unrelated picture (a gate), so a renderer must
-check that the shadow slot really is a shadow bitmap.
+| `type & 0x3C` | class | sprite | shadow |
+|---|---|---|---|
+| 0x04 (0xC4–0xC7) | tree: species = `(type & 3) << 2 \| index >> 6`, stage = `(index >> 4) & 3`, bit 3 = falling | grown (stage 3): `200 + 15·species + frame`, frame = `(index + clock) & 7`; growing: `208 + 15·species + stage`; falling: `211 + 15·species + stage` | sprite + 150 |
+| 0x08 (0xC8–0xCB) | decoration, see table below | | |
+| 0x0C (0xCC–0xCF) | granite: kind = `type & 3`, size = `index & 7` (1..6) | `515 + 6·kind + size` | sprite + 100 |
+| 0x10 (0xD0–0xD3) | field (crops) | `532 + 5·(type & 3) + (index & 7)` | sprite + 100 |
+| 0x14 (0xD4–0xD7) | landscape object | `500 + (index & 0x7F)` | sprite + 100 |
+| 0x18, 0x1C, 0x20, 0x24 | animated/special objects (sprites 680+, 2500+, 2524+, another archive) | *open* | |
+| 0x80 marker | player HQ position in map files (*open*) | | |
 
-Each tree species has 15 sprites: 8 swaying frames of the grown tree, 4 growth
-stages, 3 falling frames.
+Each tree species has 15 sprites: 8 swaying frames, 3 growth stages, 4 falling
+frames. In low-memory mode (the `_Y` archives) the sway frame is `& 6`.
+
+### Decorations (`type & 0x3C == 0x08`)
+
+Per index: the archive (map sprites, or the mission's own sprite archive), a
+sprite and a shadow number (map archive: + 500), whether it blocks building,
+and whether it may be removed (the game clears removable decorations when the
+node is needed).
+
+| index | archive | sprite | shadow | blocks building | removable |
+|---|---|---|---|---|---|
+| 0x00 | map | 500 | 600 |  |  |
+| 0x01 | map | 501 | 601 |  |  |
+| 0x02 | map | 502 | 602 |  |  |
+| 0x03 | map | 503 | 603 |  |  |
+| 0x04 | map | 504 | 604 |  | yes |
+| 0x05 | map | 505 | 605 |  | yes |
+| 0x06 | map | 506 | 606 |  | yes |
+| 0x07 | map | 507 | 607 |  | yes |
+| 0x08 | map | 508 | 608 |  | yes |
+| 0x09 | map | 509 | 609 |  | yes |
+| 0x0A | map | 510 | 610 |  | yes |
+| 0x0B | map | 511 | 611 | yes | yes |
+| 0x0C | map | 512 | 612 |  | yes |
+| 0x0D | map | 513 | 613 |  | yes |
+| 0x0E | map | 514 | 614 |  | yes |
+| 0x0F | map | 515 | 615 |  | yes |
+| 0x10 | map | 542 | 642 |  | yes |
+| 0x11 | map | 543 | 643 |  | yes |
+| 0x12 | map | 544 | 644 |  | yes |
+| 0x13 | map | 545 | 645 |  | yes |
+| 0x14 | map | 546 | 646 |  | yes |
+| 0x15 | mission | 0 | 1 | yes |  |
+| 0x16 | map | 560 | 660 | yes |  |
+| 0x17 | map | 561 | 661 | yes |  |
+| 0x18 | mission | 0 | 1 | yes |  |
+| 0x19 | mission | 2 | 3 | yes |  |
+| 0x1A | mission | 4 | 5 | yes |  |
+| 0x1B | mission | 6 | 7 | yes |  |
+| 0x1C | mission | 8 | 9 | yes |  |
+| 0x1D | mission | 10 | 11 | yes |  |
+| 0x1E | mission | 12 | 13 | yes |  |
+| 0x1F | mission | 20 | 21 | yes |  |
+| 0x20 | mission | 22 | 23 | yes |  |
+| 0x21 | mission | 30 | 31 | yes |  |
+| 0x22 | map | 550 | 650 |  |  |
+| 0x23 | map | 551 | 651 |  |  |
+| 0x24 | map | 552 | 652 |  |  |
+| 0x25 | map | 553 | 653 |  |  |
+| 0x26 | map | 554 | 654 |  |  |
+| 0x27 | map | 555 | 655 |  |  |
+| 0x28 | map | 556 | 656 |  |  |
+| 0x29 | map | 557 | 657 |  |  |
+
+Decoration 0x17 is the gate picture (sprite 561) and 0x0B the large mossy rock;
+both block building.
