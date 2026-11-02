@@ -54,13 +54,30 @@ Node updates:
 - taking a node from another player destroys what stands there: a road, a
   flag or a building.
 
+Border edges: for a node's downward triangle (N, E, SE) and upward
+triangle (N, SE, SW), when exactly two corners share an owner (not nobody)
+and the third corner differs, the edge between the equal corners is an outer
+edge of the territory:
+
+| triangle | equal pair | effect |
+|---|---|---|
+| downward | N, E | bit 0x10 on N (edge N–E), N marked |
+| downward | N, SE | bit 0x20 on N (edge N–SE), N marked |
+| downward | E, SE | E and SE marked |
+| upward | N, SE | bit 0x20 on N, N marked |
+| upward | N, SW | bit 0x40 on N (edge N–SW), N and SW marked |
+| upward | SE, SW | SW marked |
+
+"Marked" sets the runtime border-node bit 0x80 of the node's downward terrain
+byte (building quality refuses such nodes).
+
 Border recompute around a building of radius r: rings 1..r+1 get their
 influence rewritten and the border-node bit 0x80 of the downward terrain byte
 cleared; rings 1..r+3 then set that bit where three owners meet; rings 1..r+2
 get building quality recomputed (node and south-east neighbour).
 
-Border edges are drawn with sprite 0 of the owner's nation archive (a border
-stone) three times along the edge, in the owner's colour. The per-player
+Each outer edge is drawn with sprite 0 of the owner's nation archive (a
+border stone) at its start, middle and end, in the owner's colour. The per-player
 sprite table holds each player's nation archive.
 
 ## In the port
@@ -70,6 +87,5 @@ start position of a map is a headquarters (radius 10) with its flag on the
 south-east node. Flags and roads may only be placed on the player's own land.
 
 *Open:* the building footprint marking around a building's node (nine nodes
-from a direction table), the rule that sets the border-node bit where owners
-meet, the building field used for sorting, the exact marker positions along
-an edge, and destroying objects when land changes hands (not yet in the port).
+from a direction table), the building field used for sorting, and destroying
+objects when land changes hands (not yet in the port).

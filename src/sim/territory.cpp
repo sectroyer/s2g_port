@@ -35,21 +35,53 @@ void forRing(const World& w, NodePos p, int r, F&& f) {
         }
 }
 
-// Border bits 4..6 of the influence layer: the edge to the E, SE, SW
-// neighbour separates different owners.
+constexpr u8 kBorderNodeBit = 0x80;  // in the downward terrain byte
+
+// Border bits 4..6 of the influence layer, as the game computes them. For the
+// node's downward triangle (N, E, SE) and upward triangle (N, SE, SW): when
+// exactly two corners share an owner (not "nobody") and the third differs,
+// the edge between the two equal corners lies on the territory's edge. Bits on
+// N: 0x10 edge N-E, 0x20 edge N-SE, 0x40 edge N-SW. Nodes of such pairs get the
+// runtime "border node" bit 0x80 in their downward terrain byte.
+void markBorders(World& w, NodePos n) {
+    NodePos e = w.neighbour(n, Dir::East);
+    NodePos se = w.neighbour(n, Dir::SouthEast);
+    NodePos sw = w.neighbour(n, Dir::SouthWest);
+    u8 on = w.owner(n), oe = w.owner(e), ose = w.owner(se), osw = w.owner(sw);
+    auto pairOf = [](u8 a, u8 b, u8 c) {
+        // Index of the equal pair among (a,b), (a,c), (b,c) when exactly two match.
+        if (a == b && a != kNoOwner && c != a) return 0;
+        if (a == c && a != kNoOwner && b != a) return 1;
+        if (b == c && b != kNoOwner && a != b) return 2;
+        return -1;
+    };
+    auto mark = [&](NodePos p) { w.setTerrain(p, w.terrainUp(p), static_cast<u8>(w.terrainDown(p) | kBorderNodeBit)); };
+    u8 bits = 0;
+    switch (pairOf(on, oe, ose)) {  // downward triangle
+        case 0: bits |= 0x10; break;
+        case 1: bits |= 0x20; break;
+        case 2: mark(e), mark(se); break;
+        default: break;
+    }
+    switch (pairOf(on, ose, osw)) {  // upward triangle
+        case 0: bits |= 0x20; break;
+        case 1: bits |= 0x40, mark(sw); break;
+        case 2: mark(sw); break;
+        default: break;
+    }
+    w.setInfluence(n, static_cast<u8>((w.influence(n) & 0x8F) | bits));
+    if (bits) mark(n);
+}
+
 void updateBorders(World& w) {
-    const Dir dirs[3] = {Dir::East, Dir::SouthEast, Dir::SouthWest};
     for (int y = 0; y < w.height(); ++y)
         for (int x = 0; x < w.width(); ++x) {
             NodePos p{x, y};
-            u8 bits = 0;
-            u8 o = w.owner(p);
-            for (int k = 0; k < 3; ++k) {
-                u8 on = w.owner(w.neighbour(p, dirs[k]));
-                if (o != kNoOwner && on != o) bits |= static_cast<u8>(0x10 << k);
-            }
-            w.setInfluence(p, static_cast<u8>((w.influence(p) & 0x8F) | bits));
+            w.setInfluence(p, static_cast<u8>(w.influence(p) & 0x8F));
+            w.setTerrain(p, w.terrainUp(p), static_cast<u8>(w.terrainDown(p) & ~kBorderNodeBit));
         }
+    for (int y = 0; y < w.height(); ++y)
+        for (int x = 0; x < w.width(); ++x) markBorders(w, {x, y});
 }
 
 }  // namespace

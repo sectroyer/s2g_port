@@ -371,9 +371,10 @@ std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, in
 }
 
 void MapView::drawBorders(int x0, int y0, int x1, int y1) {
-    // Influence bits 4..6 mark border edges towards E, SE, SW. The original
-    // draws sprite 0 of the owner's nation archive (a border stone) three
-    // times along each such edge, in the owner's colour.
+    // Influence bits 4..6 mark the outer edges of a territory, from the node
+    // towards E, SE, SW. The original draws sprite 0 of the owner's nation
+    // archive (a border stone) at the start, middle and end of each such edge,
+    // in the owner's colour.
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             NodePos w{wrapX(x), wrapY(y)};
@@ -390,8 +391,8 @@ void MapView::drawBorders(int x0, int y0, int x1, int y1) {
             for (int k = 0; k < 3; ++k) {
                 if (!(bits & (0x10 << k))) continue;
                 SDL_FPoint b = nodePos(targets[k].x, targets[k].y);
-                for (int i = 1; i <= 3; ++i) {
-                    float t = static_cast<float>(i) / 4.0f;
+                for (int i = 0; i <= 2; ++i) {
+                    float t = static_cast<float>(i) / 2.0f;
                     float px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
                     SDL_FRect dst{(px - static_cast<float>(stone->nx) - camX_) * zoom_,
                                   (py - static_cast<float>(stone->ny) - camY_) * zoom_,
