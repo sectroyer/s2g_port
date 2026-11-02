@@ -1,0 +1,116 @@
+#pragma once
+
+#include "sim/network.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <deque>
+#include <variant>
+
+namespace s2 {
+
+// Deterministic pseudo-random generator for the simulation (never seeded from
+// the clock; the seed is part of the game state).
+class Rng {
+public:
+    explicit Rng(std::uint32_t seed = 1) : state_(seed ? seed : 1) {}
+    std::uint32_t next() {
+        // xorshift32
+        state_ ^= state_ << 13;
+        state_ ^= state_ >> 17;
+        state_ ^= state_ << 5;
+        return state_;
+    }
+    // Uniform in [0, n).
+    std::uint32_t below(std::uint32_t n) { return n ? next() % n : 0; }
+    std::uint32_t state() const { return state_; }
+
+private:
+    std::uint32_t state_;
+};
+
+// Player commands. Everything a player can do goes through these, so a game is
+// fully described by its initial state, the seed and the command list.
+namespace cmd {
+struct PlaceFlag {
+    int player;
+    NodePos pos;
+};
+struct BuildRoad {
+    int player;
+    NodePos from;  // a flag of the player
+    NodePos to;    // target node (a flag is placed there if needed)
+    RoadType type = RoadType::Normal;
+};
+struct RemoveRoad {
+    int player;
+    NodePos node;  // any node of the road (not a flag)
+};
+}  // namespace cmd
+
+using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::RemoveRoad>;
+
+struct ScheduledCommand {
+    std::uint64_t tick;
+    Command command;
+};
+
+// Converts wall-clock time into simulation steps exactly like the original:
+// a 60 Hz clock; each frame steps = (clock - last) * 8 / 60, at most 8, and
+// `last` only moves when at least one step is taken (the remainder is dropped).
+// That is about 8 steps per second. With more than 5 players the original
+// takes exactly one step per frame instead.
+class StepClock {
+public:
+    static constexpr int kClockHz = 60;
+    static constexpr int kStepsPerClockSecond = 8;
+    static constexpr int kMaxStepsPerFrame = 8;
+
+    // `clockTicks`: the 60 Hz clock now. Returns steps to run this frame.
+    int stepsFor(std::uint64_t clockTicks) {
+        if (!started_) {
+            started_ = true;
+            last_ = clockTicks;
+            return 1;
+        }
+        std::uint64_t steps = (clockTicks - last_) * kStepsPerClockSecond / kClockHz;
+        if (steps == 0) return 0;
+        last_ = clockTicks;
+        return static_cast<int>(std::min<std::uint64_t>(steps, kMaxStepsPerFrame));
+    }
+
+private:
+    bool started_ = false;
+    std::uint64_t last_ = 0;
+};
+
+// The simulation: world, road network, tick counter, RNG and pending commands.
+// Advances only through tick(); StepClock decides how many ticks a frame runs.
+class Game {
+public:
+
+    Game(const MapFile& map, std::uint32_t seed);
+
+    // Queues a command for the next tick (or a later one).
+    void submit(Command c, std::uint64_t atTick = 0);
+    void tick();
+
+    std::uint64_t currentTick() const { return tick_; }
+    const World& world() const { return world_; }
+    const RoadNetwork& network() const { return network_; }
+    Rng& rng() { return rng_; }
+
+    // Hash of the complete simulation state (for replays/lockstep checks).
+    std::uint64_t stateHash() const;
+
+private:
+    void execute(const Command& c);
+
+    World world_;
+    RoadNetwork network_;
+    Rng rng_;
+    std::uint64_t tick_ = 0;
+    std::deque<ScheduledCommand> pending_;
+};
+
+}  // namespace s2

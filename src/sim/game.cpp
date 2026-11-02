@@ -1,0 +1,101 @@
+#include "sim/game.h"
+
+#include "sim/build_quality.h"
+
+#include <algorithm>
+
+namespace s2 {
+
+namespace {
+
+struct Fnv {
+    std::uint64_t h = 1469598103934665603ULL;
+    void byte(u8 b) {
+        h ^= b;
+        h *= 1099511628211ULL;
+    }
+    void u16v(u16 v) { byte(static_cast<u8>(v)), byte(static_cast<u8>(v >> 8)); }
+    void u32v(std::uint32_t v) { u16v(static_cast<u16>(v)), u16v(static_cast<u16>(v >> 16)); }
+    void u64v(std::uint64_t v) { u32v(static_cast<std::uint32_t>(v)), u32v(static_cast<std::uint32_t>(v >> 32)); }
+};
+
+}  // namespace
+
+Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world_), rng_(seed) {
+    updateBuildQualityAll(world_);
+}
+
+void Game::submit(Command c, std::uint64_t atTick) {
+    ScheduledCommand s{std::max(atTick, tick_), std::move(c)};
+    // Keep the queue ordered by tick; equal ticks keep submission order.
+    auto it = std::upper_bound(pending_.begin(), pending_.end(), s.tick,
+                               [](std::uint64_t t, const ScheduledCommand& x) { return t < x.tick; });
+    pending_.insert(it, std::move(s));
+}
+
+void Game::tick() {
+    while (!pending_.empty() && pending_.front().tick <= tick_) {
+        Command c = std::move(pending_.front().command);
+        pending_.pop_front();
+        execute(c);
+    }
+    ++tick_;
+}
+
+void Game::execute(const Command& c) {
+    struct Visitor {
+        Game& g;
+        void operator()(const cmd::PlaceFlag& f) { g.network_.addFlag(f.pos, f.player); }
+        void operator()(const cmd::BuildRoad& r) {
+            auto from = g.network_.flagAt(r.from);
+            if (!from || g.network_.flag(*from)->player != r.player) return;
+            g.network_.connect(*from, r.to, r.type);
+        }
+        void operator()(const cmd::RemoveRoad& r) {
+            NodePos p = g.world_.wrap(r.node.x, r.node.y);
+            for (std::size_t i = 0; i < g.network_.roadCount(); ++i) {
+                const Road* road = g.network_.road(static_cast<u16>(i));
+                if (!road) continue;
+                const Flag* f = g.network_.flag(road->startFlag);
+                if (!f || f->player != r.player) continue;
+                if (std::find(road->nodes.begin(), road->nodes.end(), p) != road->nodes.end()) {
+                    g.network_.removeRoad(static_cast<u16>(i));
+                    return;
+                }
+            }
+        }
+    };
+    std::visit(Visitor{*this}, c);
+}
+
+std::uint64_t Game::stateHash() const {
+    Fnv h;
+    h.u64v(tick_);
+    h.u32v(rng_.state());
+    for (int y = 0; y < world_.height(); ++y)
+        for (int x = 0; x < world_.width(); ++x) {
+            NodePos p{x, y};
+            h.byte(world_.altitude(p));
+            h.byte(world_.terrainUp(p));
+            h.byte(world_.terrainDown(p));
+            h.byte(world_.roads(p));
+            h.u16v(world_.object(p));
+            h.byte(world_.quality(p));
+        }
+    for (std::size_t i = 0; i < network_.flagCount(); ++i)
+        if (const Flag* f = network_.flag(static_cast<u16>(i))) {
+            h.u16v(static_cast<u16>(i));
+            h.byte(static_cast<u8>(f->player));
+            for (u16 r : f->road) h.u16v(r);
+        }
+    for (std::size_t i = 0; i < network_.roadCount(); ++i)
+        if (const Road* r = network_.road(static_cast<u16>(i))) {
+            h.u16v(static_cast<u16>(i));
+            h.u16v(r->startFlag);
+            h.u16v(r->endFlag);
+            h.byte(static_cast<u8>(r->type));
+        }
+    return h.h;
+}
+
+}  // namespace s2
