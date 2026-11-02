@@ -46,7 +46,22 @@ After a change the game:
 5. destroys flags, buildings and road segments that are no longer on
    their owner's land.
 
-Border edges are drawn with three markers each in the owner's colour.
+Node updates:
+
+- strength: `influence = (influence & 0xF0) | value` (border and exclusion
+  bits kept);
+- owner: `owner = player | (owner & 0xF8)`;
+- taking a node from another player destroys what stands there: a road, a
+  flag or a building.
+
+Border recompute around a building of radius r: rings 1..r+1 get their
+influence rewritten and the border-node bit 0x80 of the downward terrain byte
+cleared; rings 1..r+3 then set that bit where three owners meet; rings 1..r+2
+get building quality recomputed (node and south-east neighbour).
+
+Border edges are drawn with sprite 0 of the owner's nation archive (a border
+stone) three times along the edge, in the owner's colour. The per-player
+sprite table holds each player's nation archive.
 
 ## In the port
 
@@ -54,6 +69,7 @@ Border edges are drawn with three markers each in the owner's colour.
 start position of a map is a headquarters (radius 10) with its flag on the
 south-east node. Flags and roads may only be placed on the player's own land.
 
-*Open:* the exact clearing and centre helpers, the per-node re-marking when
-land is taken from another player, the border-node runtime bit, the building
-field used for sorting, and the exact border marker drawing.
+*Open:* the building footprint marking around a building's node (nine nodes
+from a direction table), the rule that sets the border-node bit where owners
+meet, the building field used for sorting, the exact marker positions along
+an edge, and destroying objects when land changes hands (not yet in the port).

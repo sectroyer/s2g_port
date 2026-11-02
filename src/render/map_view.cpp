@@ -372,8 +372,8 @@ std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, in
 
 void MapView::drawBorders(int x0, int y0, int x1, int y1) {
     // Influence bits 4..6 mark border edges towards E, SE, SW. The original
-    // draws three markers per edge in the owner's colour (0x80 + 4 * player);
-    // here small squares at 1/4, 1/2 and 3/4 of the edge.
+    // draws sprite 0 of the owner's nation archive (a border stone) three
+    // times along each such edge, in the owner's colour.
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             NodePos w{wrapX(x), wrapY(y)};
@@ -381,8 +381,9 @@ void MapView::drawBorders(int x0, int y0, int x1, int y1) {
             if (!bits) continue;
             u8 owner = world_.owner(w);
             if (owner >= 7) continue;
-            const Rgb& c = spritePalette_.colors[static_cast<std::size_t>(kPlayerColorBase + 4 * owner + 1)];
-            SDL_SetRenderDrawColor(renderer_, c.r, c.g, c.b, 255);
+            SpriteCache* cache = nationCaches_[static_cast<std::size_t>(playerNation_[owner] & 3)].get();
+            const Sprite* stone = cache ? cache->get(0, kPlayerColorBase + 4 * owner) : nullptr;
+            if (!stone) continue;
             int blX = (y & 1) ? x : x - 1;
             const NodePos targets[3] = {{x + 1, y}, {blX + 1, y + 1}, {blX, y + 1}};
             SDL_FPoint a = nodePos(x, y);
@@ -392,8 +393,10 @@ void MapView::drawBorders(int x0, int y0, int x1, int y1) {
                 for (int i = 1; i <= 3; ++i) {
                     float t = static_cast<float>(i) / 4.0f;
                     float px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
-                    SDL_FRect r{(px - 1.5f - camX_) * zoom_, (py - 1.5f - camY_) * zoom_, 3 * zoom_, 3 * zoom_};
-                    SDL_RenderFillRect(renderer_, &r);
+                    SDL_FRect dst{(px - static_cast<float>(stone->nx) - camX_) * zoom_,
+                                  (py - static_cast<float>(stone->ny) - camY_) * zoom_,
+                                  static_cast<float>(stone->width) * zoom_, static_cast<float>(stone->height) * zoom_};
+                    SDL_RenderTexture(renderer_, stone->texture, nullptr, &dst);
                 }
             }
         }
