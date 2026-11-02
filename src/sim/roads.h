@@ -7,6 +7,9 @@
 
 namespace s2 {
 
+// A road holds at most this many nodes.
+constexpr int kMaxRoadNodes = 100;
+
 // Road types as stored in the road layer (2 bits each).
 enum class RoadType : u8 { None = 0, Normal = 1, Donkey = 2, Sea = 3 };
 

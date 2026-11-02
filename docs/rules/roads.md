@@ -47,6 +47,10 @@ ships").
 
 ## Building a road
 
+The builder keeps the route as a list of node positions (at most 100). While
+building, a temporary road is rebuilt from the list after every step so it is
+drawn; finishing replaces it with the final road (all nodes but the cursor).
+
 1. **Route search** (when the player points at a target): breadth-first search
    from the start flag over at most 20 steps; each frontier is capped at 1000
    nodes. Land roads expand through nodes that are passable (0x10 clear) and
@@ -54,15 +58,16 @@ ships").
    flag or building, or surrounded by water without a road. The target itself
    ends the search. Among equally short routes the original picks randomly.
 2. **Following the route** one step at a time, each step is checked:
-   - sea route: sea step possible, fewer than 4 segments so far, and the next
+   - sea route: sea step possible, fewer than 4 nodes in the route so far, and the next
      node holds a flag, or has no road, belongs to the player and its downward
      terrain has no runtime bit 0x80;
    - land road: the next node has walkable terrain or the land step is
      possible; in mode 2 also an altitude change of at most 1 and no sharp turn
      back next to the previous direction; a node that already has a road may
      only be entered at a flag/building (in mode 1 always, otherwise only at
-     objects of kind 2 or 3 and after more than 2 segments).
-   - stepping back along the last segment removes it.
+     objects of kind 2 or 3 and with more than 2 nodes in the route).
+   - stepping back along the last segment removes it;
+   - a road holds at most 100 nodes.
 3. Reaching one of the player's own flags finishes the road; another player's
    flag cancels the step. If the route ends on a free node where a flag is
    allowed, a flag is placed and the road ends there.

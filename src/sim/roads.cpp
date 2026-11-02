@@ -96,6 +96,7 @@ std::optional<std::vector<Dir>> findRoadRoute(const World& w, NodePos from, Node
         frontier.swap(next);
     }
     if (!found) return std::nullopt;
+    if (at(to) > kMaxRoadNodes) return std::nullopt;
 
     // Walk back from the target, always to a neighbour one step closer.
     std::vector<Dir> rev;
