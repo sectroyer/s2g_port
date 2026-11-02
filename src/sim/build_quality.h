@@ -24,6 +24,10 @@ constexpr u32 kAllPlainLand = 0x100000, kAnyNoShipWater = 0x200000;
 
 u32 terrainMaskAround(const World& w, NodePos p);
 
+// Flags and buildings occupy the object layer as 0x8000 | id (class 0x80..0xBF).
+constexpr u16 kObjectFlagOrBuilding = 0x8000;
+inline bool isFlagOrBuildingAt(const World& w, NodePos p) { return (w.object(p) & 0xC000) == 0x8000; }
+
 // Recomputes the quality byte of one node from the current world state
 // (reads the stored quality of its south-east neighbour).
 void updateBuildQuality(World& w, NodePos p);
