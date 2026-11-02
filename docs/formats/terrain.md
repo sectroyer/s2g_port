@@ -36,62 +36,77 @@ Layer 12 holds one shade value per node, 0..128 with 64 = neutral (row 64 of
 `[shade][color] -> color`; its average brightness ratio is 0.485 at shade 0,
 1.0 at 64 and 1.366 at 128, almost linear on each side.
 
-## Atlas layout (256×256, same grid in all three sets)
+## Terrain table
 
-Square tiles are 48×48 at the positions below. Upward triangles use the tile's
-top-centre, bottom-left and bottom-right corners; downward triangles use top-left,
-top-right and bottom-centre. Water and lava are 56×56 diamonds: the upper half
-maps onto upward triangles, the lower half onto downward ones.
+Every terrain id has a fixed entry (same for all landscape sets): a terrain
+*group*, an edge style per landscape set, an "unlit" flag and texture
+coordinates for both triangle orientations, in atlas pixels (stored as 8.8
+fixed point). Square textures use a 32×32 region at the top-left of their
+48×48 atlas slot; water and lava map onto 56×56 diamonds, rotated so the
+node's corner samples the diamond's left (upward triangle) or bottom
+(downward triangle) corner. Unlit terrains are drawn at neutral light
+regardless of the shading layer.
 
-| id | greenland name | atlas pos | kind | edge style |
-|---|---|---|---|---|
-| 0x00 | savannah | 0,96 | land | desert |
-| 0x01 | mountain 1 | 0,48 | mountain | mountain |
-| 0x02 | snow | 0,0 | snow (impassable) | snow |
-| 0x03 | swamp | 96,0 | swamp | meadow |
-| 0x04 | desert 1 | 48,0 | desert | desert |
-| 0x05 | water | 192,48 diamond | water | water |
-| 0x06 | water (buildable) | 192,48 diamond | water | water |
-| 0x07 | desert 2 | 48,0 | desert | desert |
-| 0x08 | meadow 1 | 48,96 | land | meadow |
-| 0x09 | meadow 2 | 96,96 | land | meadow |
-| 0x0A | meadow 3 | 144,96 | land | meadow |
-| 0x0B | mountain 2 | 48,48 | mountain | mountain |
-| 0x0C | mountain 3 | 96,48 | mountain | mountain |
-| 0x0D | mountain 4 | 144,48 | mountain | mountain |
-| 0x0E | steppe | 0,144 | land | desert |
-| 0x0F | flower meadow | 144,0 | land | meadow |
-| 0x10 | lava | 192,104 diamond | lava | — |
-| 0x12 | mountain meadow | 48,144 | land | meadow |
-| 0x13 | water (no ships) | 192,48 diamond | water | water |
-| 0x14–0x16 | lava 2–4 | 192,104 diamond | lava | — |
-| 0x22 | mountain (buildable) | 0,48 | mountain | mountain |
+| id | greenland name | group | edge style (G/W/S) | unlit | upward triangle (node, BR, BL) | downward triangle (node, R, BR) |
+|---|---|---|---|---|---|---|
+| 0x00 | savannah | 1 | 3/3/3 |  | (16,96.1) (31.9,127.9) (0.1,127.9) | (0.1,96.1) (31.9,96.1) (16,127.9) |
+| 0x01 | mountain 1 | 2 | 1/3/1 |  | (16,48.1) (31.9,79.9) (0.1,79.9) | (0.1,48.1) (31.9,48.1) (16,79.9) |
+| 0x02 | snow | 4 | 0/0/4 |  | (16,0.1) (31.9,31.9) (0.1,31.9) | (0.1,0.1) (31.9,0.1) (16,31.9) |
+| 0x03 | swamp | 5 | 3/0/4 |  | (112,0.1) (127.9,31.9) (96.1,31.9) | (96.1,0.1) (127.9,0.1) (112,31.9) |
+| 0x04 | desert 1 | 6 | 2/2/2 |  | (64,0.1) (79.9,31.9) (48.1,31.9) | (48.1,0.1) (79.9,0.1) (64,31.9) |
+| 0x05 | water | 7 | 4/1/4 | yes | (193.5,75.5) (219.5,49.5) (245.5,75.5) | (219.5,102.5) (193.5,76.5) (245.5,76.5) |
+| 0x06 | water (buildable) | 8 | 4/4/4 | yes | (193.5,75.5) (219.5,49.5) (245.5,75.5) | (219.5,102.5) (193.5,76.5) (245.5,76.5) |
+| 0x07 | desert 2 | 9 | 2/2/2 |  | (64,0.1) (79.9,31.9) (48.1,31.9) | (48.1,0.1) (79.9,0.1) (64,31.9) |
+| 0x08 | meadow 1 | 0 | 3/3/3 |  | (64,96.1) (79.9,127.9) (48.1,127.9) | (48.1,96.1) (79.9,96.1) (64,127.9) |
+| 0x09 | meadow 2 | 0 | 3/3/3 |  | (112,96.1) (127.9,127.9) (96.1,127.9) | (96.1,96.1) (127.9,96.1) (112,127.9) |
+| 0x0A | meadow 3 | 0 | 3/3/3 |  | (160,96.1) (175.9,127.9) (144.1,127.9) | (144.1,96.1) (175.9,96.1) (160,127.9) |
+| 0x0B | mountain 2 | 3 | 1/3/1 |  | (64,48.1) (79.9,79.9) (48.1,79.9) | (48.1,48.1) (79.9,48.1) (64,79.9) |
+| 0x0C | mountain 3 | 2 | 1/3/1 |  | (112,48.1) (127.9,79.9) (96.1,79.9) | (96.1,48.1) (127.9,48.1) (112,79.9) |
+| 0x0D | mountain 4 | 3 | 1/3/1 |  | (160,48.1) (175.9,79.9) (144.1,79.9) | (144.1,48.1) (175.9,48.1) (160,79.9) |
+| 0x0E | steppe | 10 | 2/2/3 |  | (16,144.1) (31.9,175.9) (0.1,175.9) | (0.1,144.1) (31.9,144.1) (16,175.9) |
+| 0x0F | flower meadow | 0 | 3/3/3 |  | (160,0.1) (175.9,31.9) (144.1,31.9) | (144.1,0.1) (175.9,0.1) (160,31.9) |
+| 0x10 | lava | 11 | 2/4/0 | yes | (193.5,131.5) (219.5,105.5) (245.5,131.5) | (219.5,158.5) (193.5,132.5) (245.5,132.5) |
+| 0x11 | none | 12 | 2/2/2 |  | (1,254) (0,254) (0,255) | (1,254) (0,254) (0,255) |
+| 0x12 | mountain meadow | 8 | 1/0/0 |  | (64,144.1) (79.9,175.9) (48.1,175.9) | (48.1,144.1) (79.9,144.1) (64,175.9) |
+| 0x13 | water (no ships) | 13 | 4/4/4 | yes | (193.5,75.5) (219.5,49.5) (245.5,75.5) | (219.5,102.5) (193.5,76.5) (245.5,76.5) |
+| 0x14 | lava 2 | 11 | 2/2/0 | yes | (81,223.1) (95.9,237.9) (66.1,237.9) | (66.1,239.1) (95.9,239.1) (81,253.9) |
+| 0x15 | lava 3 | 11 | 2/2/0 | yes | (114,223.1) (128.9,237.9) (99.1,237.9) | (99.1,239.1) (128.9,239.1) (114,253.9) |
+| 0x16 | lava 4 | 11 | 2/2/0 | yes | (147,223.1) (161.9,237.9) (132.1,237.9) | (132.1,239.1) (161.9,239.1) (147,253.9) |
 
-Terrain byte: low 6 bits = id, bit 0x40 = harbour. The other sets keep the same
-ids and atlas positions but different artwork (e.g. id 2 is pack ice in winter).
+Terrain byte: low 6 bits = id. Id 0x11 maps to a single texel and draws
+nothing useful. The other landscape sets keep the same ids, groups and texture
+coordinates but have different artwork (e.g. id 2 is pack ice in winter).
 
-Tiles smaller than 48×48 (the rest of the slot is background and must not be
-sampled): wasteland 96,0 and 48,144 are 37×37; winter 0,0 and 96,0 are 37×37,
-144,0 is 45×42, 0,144 is 44×41.
-
-### Strips at x = 192, 64×16 each (index 0 = transparent)
+## Atlas strips at x = 192 (index 0 = transparent)
 
 | y | use |
 |---|---|
-| 0 | road: normal |
-| 16 | road: stone (paved) |
-| 32 | road: sea route (*open*) |
-| 160 | road: mountain (*open*) |
-| 176 | edge: snow |
-| 192 | edge: mountain |
-| 208 | edge: desert/steppe |
-| 224 | edge: meadow |
-| 240 | edge: water |
+| 0 | road type 1 (normal) |
+| 16 | road type 2 |
+| 32 | road type 3 (drawn unlit) |
+| 160 | road on nodes whose downward-triangle terrain byte has bit 0x40 |
+| 176 + 16·s | terrain edge style s = 0..4 (64×16 each) |
 
-Edges: where two triangles with different edge styles meet, the style with the
-higher priority (snow > mountain > desert > meadow > water) draws its strip into
-the neighbouring triangle, solid side on the shared edge. Priority order is
-*open*; the current order gives results matching the original's look.
+Edge style 4 is drawn unlit. In greenland the styles are 0 snow, 1 mountain,
+2 desert, 3 meadow, 4 water.
+
+## Terrain edges
+
+For each triangle T and each of its three edges, with N the triangle on the
+other side:
+
+- if T and N have the same terrain id, nothing is drawn;
+- if `blocked[group(T)][landscape][group(N)]` is 1, nothing is drawn;
+- otherwise N's edge strip (style `edge[landscape]` of N) is drawn inside T: a
+  triangle whose two edge corners take the strip's top row (u = 192 at the
+  first corner, 255 at the second) and whose third corner is T's centre,
+  taking the strip's bottom centre (224, top + 15). Its light is interpolated
+  like the terrain (centre = average of T's corners).
+
+So both sides of a border can carry the other terrain's fade. Edge order: the
+upward triangle's edges are node→bottom-right, bottom-right→bottom-left,
+bottom-left→node; the downward triangle's are node→right, right→bottom-right,
+bottom-right→node. The 14×3×14 `blocked` table is in `src/world/terrain.cpp`.
 
 ## Colour cycling
 

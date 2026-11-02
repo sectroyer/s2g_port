@@ -11,45 +11,49 @@ constexpr int kTriangleHeight = 28;  // vertical distance between node rows
 constexpr int kHeightFactor = 5;     // pixels per altitude unit
 }  // namespace geom
 
+// Gameplay class of a terrain (same for every landscape set).
 enum class TerrainKind : u8 { Land, Mountain, Water, Lava, Snow, Swamp, Desert, Unknown };
 
-// Edge blend style drawn where two terrains meet. The value is also the draw
-// priority: the terrain with the higher edge draws its strip over the other.
-enum class TerrainEdge : u8 { None = 0, Water = 1, Meadow = 2, Desert = 3, Mountain = 4, Snow = 5 };
+constexpr int kLandscapeSets = 3;  // greenland, wasteland, winter
 
-// Edge strips in the atlas: 64x16 at x=192, solid at the top (the shared edge),
-// fading out toward the bottom. Index 0 is transparent.
+// Edge strips in the atlas: 64x16 at x=192, y = 176 + 16 * style, solid at the
+// top (the shared edge), fading toward the bottom. Index 0 is transparent.
+// Style 4 (water) is drawn unlit.
 constexpr int kEdgeStripX = 192;
 constexpr int kEdgeStripW = 64;
 constexpr int kEdgeStripH = 16;
-int edgeStripY(TerrainEdge e);
+constexpr int kEdgeStripY0 = 176;
+constexpr int kEdgeStyles = 5;
+constexpr int kEdgeStyleUnlit = 4;
 
-// One terrain type: where its texture lives in the landscape atlas (TEX?.LBM)
-// and what it is. Square textures are 48x48 tiles; water and lava are 56x56
-// diamonds whose upper/lower halves map onto the two triangle orientations.
+// Texture coordinate in 8.8 fixed point (atlas pixels * 256).
+struct TexCoord {
+    u16 u, v;
+};
+
+// One terrain id. See docs/formats/terrain.md.
 struct TerrainInfo {
     const char* name;
     TerrainKind kind;
-    int texX, texY;
-    bool diamond;
-    TerrainEdge edge;
+    u8 group;                       // terrain class byte used when terrains meet
+    u8 edge[kLandscapeSets];        // edge strip style per landscape set (0..4)
+    bool unlit;                     // drawn at neutral light, ignoring shading (water, lava)
+    // Upward triangle: node, bottom-right, bottom-left.
+    // Downward triangle: node, right, bottom-right.
+    TexCoord up[3];
+    TexCoord down[3];
 };
 
-constexpr int kTerrainTileSize = 48;
-constexpr int kTerrainDiamondSize = 56;
-
-// Terrain byte from the map: low 6 bits = terrain id, 0x40 = harbor flag.
+// Terrain byte from the map: low 6 bits = terrain id, 0x40 = flag (see docs).
 constexpr u8 kTerrainIdMask = 0x3F;
-constexpr u8 kTerrainHarborFlag = 0x40;
+constexpr int kTerrainIds = 23;
 
 const TerrainInfo& terrainInfo(u8 terrainByte);
 
-// Texture region actually covered by a square tile in a landscape's atlas.
-// Most tiles fill 48x48; a few in the wasteland and winter atlases are smaller
-// and surrounded by background that must not be sampled.
-struct TexRect {
-    int x, y, w, h;
-};
-TexRect terrainTexRect(int landscape, const TerrainInfo& t);
+constexpr int kTerrainGroups = 14;
+
+// True if, where triangle `self` borders triangle `neighbour`, the neighbour's
+// edge strip is drawn into `self`.
+bool neighbourEdgeOverlays(int landscape, u8 selfTerrain, u8 neighbourTerrain);
 
 }  // namespace s2

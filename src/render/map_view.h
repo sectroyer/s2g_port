@@ -38,7 +38,7 @@ public:
 private:
     void drawTerrain(int x0, int y0, int x1, int y1);
     void drawEdges(int x0, int y0, int x1, int y1);
-    SDL_Vertex vertex(int nx, int ny, float u, float v) const;
+    SDL_Vertex vertex(int nx, int ny, float u, float v, bool unlit) const;
     void drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs);
     int wrapX(int x) const;
     int wrapY(int y) const;

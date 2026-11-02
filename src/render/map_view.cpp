@@ -117,9 +117,9 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     drawObjects(x0, y0, x1, y1, timeMs);
 }
 
-SDL_Vertex MapView::vertex(int nx, int ny, float u, float v) const {
+SDL_Vertex MapView::vertex(int nx, int ny, float u, float v, bool unlit) const {
     SDL_FPoint p = nodePos(nx, ny);
-    float shade = shadeBrightness(map_.at(MapFile::Shading, wrapX(nx), wrapY(ny))) / kColorScale;
+    float shade = (unlit ? 1.0f : shadeBrightness(map_.at(MapFile::Shading, wrapX(nx), wrapY(ny)))) / kColorScale;
     SDL_Vertex vx;
     vx.position = {(p.x - camX_) * zoom_, (p.y - camY_) * zoom_};
     vx.color = {shade, shade, shade, 1.0f};
@@ -129,50 +129,41 @@ SDL_Vertex MapView::vertex(int nx, int ny, float u, float v) const {
 
 namespace {
 
-// Node coordinates of a triangle's corners (unwrapped).
-struct Tri {
-    int x[3], y[3];
+constexpr float kFixed = 256.0f;  // texture coordinates are 8.8 fixed point
+
+struct NodeRef {
+    int x, y;
 };
+
+// Corners of the two triangles owned by node (x, y), in the order the terrain
+// table's texture coordinates use. Odd rows are shifted right by half a triangle.
+struct NodeTriangles {
+    NodeRef up[3];    // node, bottom-right, bottom-left
+    NodeRef down[3];  // node, right, bottom-right
+};
+
+NodeTriangles trianglesOf(int x, int y) {
+    int blX = (y & 1) ? x : x - 1;
+    return {{{x, y}, {blX + 1, y + 1}, {blX, y + 1}}, {{x, y}, {x + 1, y}, {blX + 1, y + 1}}};
+}
+
+// Node whose upward triangle has (x, y) as its bottom-left corner.
+NodeRef topRightOf(int x, int y) { return {(y & 1) ? x + 1 : x, y - 1}; }
 
 }  // namespace
 
 void MapView::drawTerrain(int x0, int y0, int x1, int y1) {
     verts_.clear();
-    auto emit = [&](int nx, int ny, float u, float v) { verts_.push_back(vertex(nx, ny, u, v)); };
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            // Neighbours below: odd rows are shifted right by half a triangle.
-            int blX = (y & 1) ? x : x - 1;
-            int brX = blX + 1;
+            NodeTriangles t = trianglesOf(x, y);
             int wx = wrapX(x), wy = wrapY(y);
-
-            const TerrainInfo& rsu = terrainInfo(map_.at(MapFile::TerrainRsu, wx, wy));
-            TexRect r = terrainTexRect(landscape_, rsu);
-            auto tx = static_cast<float>(r.x), ty = static_cast<float>(r.y);
-            auto tw = static_cast<float>(r.w), th = static_cast<float>(r.h);
-            if (rsu.diamond) {
-                emit(x, y, tx + tw / 2, ty);
-                emit(blX, y + 1, tx, ty + th / 2);
-                emit(brX, y + 1, tx + tw, ty + th / 2);
-            } else {
-                emit(x, y, tx + tw / 2, ty);
-                emit(blX, y + 1, tx, ty + th);
-                emit(brX, y + 1, tx + tw, ty + th);
-            }
-
-            const TerrainInfo& usd = terrainInfo(map_.at(MapFile::TerrainUsd, wx, wy));
-            r = terrainTexRect(landscape_, usd);
-            tx = static_cast<float>(r.x), ty = static_cast<float>(r.y);
-            tw = static_cast<float>(r.w), th = static_cast<float>(r.h);
-            if (usd.diamond) {
-                emit(x, y, tx, ty + th / 2);
-                emit(x + 1, y, tx + tw, ty + th / 2);
-                emit(brX, y + 1, tx + tw / 2, ty + th);
-            } else {
-                emit(x, y, tx, ty);
-                emit(x + 1, y, tx + tw, ty);
-                emit(brX, y + 1, tx + tw / 2, ty + th);
-            }
+            const TerrainInfo& up = terrainInfo(map_.at(MapFile::TerrainRsu, wx, wy));
+            for (int i = 0; i < 3; ++i)
+                verts_.push_back(vertex(t.up[i].x, t.up[i].y, up.up[i].u / kFixed, up.up[i].v / kFixed, up.unlit));
+            const TerrainInfo& down = terrainInfo(map_.at(MapFile::TerrainUsd, wx, wy));
+            for (int i = 0; i < 3; ++i)
+                verts_.push_back(vertex(t.down[i].x, t.down[i].y, down.down[i].u / kFixed, down.down[i].v / kFixed, down.unlit));
         }
     }
     SDL_SetRenderColorScale(renderer_, kColorScale);
@@ -182,48 +173,54 @@ void MapView::drawTerrain(int x0, int y0, int x1, int y1) {
     SDL_SetRenderColorScale(renderer_, 1.0f);
 }
 
-// Where two triangles with different edge styles meet, the one with the higher
-// priority draws its edge strip into the other: a triangle from the shared edge
-// to the centre of the lower-priority triangle, the strip's solid top on the edge.
+// Each triangle looks at its three neighbours. A neighbour with a different
+// terrain draws its edge strip into this triangle (unless the terrain groups
+// rule it out, see neighbourEdgeOverlays): a triangle from the shared edge,
+// where the strip is solid, to this triangle's centre, where it fades out.
 void MapView::drawEdges(int x0, int y0, int x1, int y1) {
     verts_.clear();
-    auto edgeOf = [&](MapFile::Layer l, int x, int y) { return terrainInfo(map_.at(l, wrapX(x), wrapY(y))).edge; };
-    auto blend = [&](int ax, int ay, int bx, int by, int ox, int oy, TerrainEdge e) {
-        // (a, b) = shared edge, o = opposite corner of the covered triangle.
-        int sy = edgeStripY(e);
-        if (sy < 0) return;
-        SDL_Vertex va = vertex(ax, ay, kEdgeStripX, static_cast<float>(sy));
-        SDL_Vertex vb = vertex(bx, by, kEdgeStripX + kEdgeStripW, static_cast<float>(sy));
-        SDL_Vertex vo = vertex(ox, oy, 0, 0);
+    auto terrainAt = [&](MapFile::Layer l, NodeRef n) { return map_.at(l, wrapX(n.x), wrapY(n.y)); };
+    auto strip = [&](u8 self, u8 neighbour, NodeRef a, NodeRef b, const NodeRef (&tri)[3]) {
+        if (!neighbourEdgeOverlays(landscape_, self, neighbour)) return;
+        int style = terrainInfo(neighbour).edge[landscape_];
+        if (style < 0 || style >= kEdgeStyles) return;
+        bool unlit = style == kEdgeStyleUnlit;
+        auto top = static_cast<float>(kEdgeStripY0 + kEdgeStripH * style);
+        SDL_Vertex va = vertex(a.x, a.y, kEdgeStripX, top, unlit);
+        SDL_Vertex vb = vertex(b.x, b.y, kEdgeStripX + kEdgeStripW - 1, top, unlit);
+        SDL_Vertex corners[3];
+        for (int i = 0; i < 3; ++i) corners[i] = vertex(tri[i].x, tri[i].y, 0, 0, unlit);
         SDL_Vertex vc;
-        vc.position = {(va.position.x + vb.position.x + vo.position.x) / 3, (va.position.y + vb.position.y + vo.position.y) / 3};
-        float c = (va.color.r + vb.color.r + vo.color.r) / 3;
+        vc.position = {(corners[0].position.x + corners[1].position.x + corners[2].position.x) / 3,
+                       (corners[0].position.y + corners[1].position.y + corners[2].position.y) / 3};
+        float c = (corners[0].color.r + corners[1].color.r + corners[2].color.r) / 3;
         vc.color = {c, c, c, 1.0f};
-        vc.tex_coord = {(kEdgeStripX + kEdgeStripW / 2.0f) / kAtlasSize, static_cast<float>(sy + kEdgeStripH) / kAtlasSize};
+        vc.tex_coord = {(kEdgeStripX + kEdgeStripW / 2.0f) / kAtlasSize, (top + kEdgeStripH - 1) / kAtlasSize};
+        // Widen by one original pixel across the shared edge so no gap shows
+        // between the strip and the neighbouring triangle.
+        for (SDL_Vertex* v : {&va, &vb}) {
+            float dx = v->position.x - vc.position.x, dy = v->position.y - vc.position.y;
+            float len = std::sqrt(dx * dx + dy * dy);
+            if (len > 0) v->position.x += dx / len * zoom_, v->position.y += dy / len * zoom_;
+        }
         verts_.push_back(va);
         verts_.push_back(vb);
         verts_.push_back(vc);
     };
-    auto pair = [&](TerrainEdge ea, TerrainEdge eb, const Tri& edgeAndA, int obx, int oby) {
-        // edgeAndA: x/y[0..1] = shared edge, x/y[2] = opposite corner in triangle A.
-        if (ea == eb) return;
-        if (ea > eb) blend(edgeAndA.x[0], edgeAndA.y[0], edgeAndA.x[1], edgeAndA.y[1], obx, oby, ea);
-        else blend(edgeAndA.x[0], edgeAndA.y[0], edgeAndA.x[1], edgeAndA.y[1], edgeAndA.x[2], edgeAndA.y[2], eb);
-    };
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            int blX = (y & 1) ? x : x - 1;
-            int brX = blX + 1;
-            TerrainEdge rsu = edgeOf(MapFile::TerrainRsu, x, y);
-            TerrainEdge usd = edgeOf(MapFile::TerrainUsd, x, y);
-            // RSU(x,y) | USD(x,y), shared edge node-BR.
-            pair(rsu, usd, Tri{{x, brX, blX}, {y, y + 1, y + 1}}, x + 1, y);
-            // USD(x,y) | RSU(x+1,y), shared edge R-BR.
-            int brX2 = brX + 1;  // bottom-right of (x+1, y)
-            pair(usd, edgeOf(MapFile::TerrainRsu, x + 1, y), Tri{{x + 1, brX, x}, {y, y + 1, y}}, brX2, y + 1);
-            // RSU(x,y) | USD(BL), shared edge BL-BR.
-            int blbrX = ((y + 1) & 1) ? blX + 1 : blX;  // bottom-right of BL
-            pair(rsu, edgeOf(MapFile::TerrainUsd, blX, y + 1), Tri{{blX, brX, x}, {y + 1, y + 1, y}}, blbrX, y + 2);
+            NodeTriangles t = trianglesOf(x, y);
+            NodeRef node{x, y};
+            u8 up = terrainAt(MapFile::TerrainRsu, node);
+            u8 down = terrainAt(MapFile::TerrainUsd, node);
+            // Upward triangle: edges node-BR, BR-BL, BL-node.
+            strip(up, down, t.up[0], t.up[1], t.up);
+            strip(up, terrainAt(MapFile::TerrainUsd, t.up[2]), t.up[1], t.up[2], t.up);
+            strip(up, terrainAt(MapFile::TerrainUsd, NodeRef{x - 1, y}), t.up[2], t.up[0], t.up);
+            // Downward triangle: edges node-R, R-BR, BR-node.
+            strip(down, terrainAt(MapFile::TerrainRsu, topRightOf(x, y)), t.down[0], t.down[1], t.down);
+            strip(down, terrainAt(MapFile::TerrainRsu, NodeRef{x + 1, y}), t.down[1], t.down[2], t.down);
+            strip(down, up, t.down[2], t.down[0], t.down);
         }
     }
     SDL_SetTextureBlendMode(terrainTex_, SDL_BLENDMODE_BLEND);

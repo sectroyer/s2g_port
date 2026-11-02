@@ -11,16 +11,20 @@ namespace s2 {
 
 namespace {
 
-// Average colour of a terrain's tile in the atlas.
+// Average colour of the texture region a terrain's upward triangle uses.
 Rgb averageTileColor(const LandscapeAssets& a, const TerrainInfo& t) {
-    TexRect r = terrainTexRect(a.landscape, t);
+    int u0 = 255, v0 = 255, u1 = 0, v1 = 0;
+    for (const TexCoord& c : t.up) {
+        u0 = std::min(u0, c.u >> 8), v0 = std::min(v0, c.v >> 8);
+        u1 = std::max(u1, c.u >> 8), v1 = std::max(v1, c.v >> 8);
+    }
     const IffImage& img = a.textures;
     long sum[3] = {0, 0, 0}, n = 0;
-    for (int y = r.y; y < r.y + r.h && y < img.height; ++y)
-        for (int x = r.x; x < r.x + r.w && x < img.width; ++x) {
-            u8 idx = img.pixels[static_cast<std::size_t>(y * img.width + x)];
-            if (t.diamond && idx == img.pixels[static_cast<std::size_t>(r.y * img.width + r.x)]) continue;  // diamond background
-            const Rgb& c = a.palette.colors[idx];
+    // Sample the middle half of the bounding box, which lies inside the triangle.
+    int du = (u1 - u0) / 4, dv = (v1 - v0) / 4;
+    for (int y = v0 + dv; y <= v1 - dv && y < img.height; ++y)
+        for (int x = u0 + du; x <= u1 - du && x < img.width; ++x) {
+            const Rgb& c = a.palette.colors[img.pixels[static_cast<std::size_t>(y * img.width + x)]];
             sum[0] += c.r, sum[1] += c.g, sum[2] += c.b, ++n;
         }
     if (n == 0) return {};
