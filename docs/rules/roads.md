@@ -14,8 +14,20 @@ One byte per node:
 | 6–7 | a road touches this node (drawn as a small patch on the node) |
 
 Each segment is stored once, at its west/north end; segments going W, NW or
-NE are found at the neighbour in that direction. Road types: 1 normal, 2
-second type (upgraded road), 3 sea route (drawn unlit). The shipped maps
+NE are found at the neighbour in that direction.
+
+Writing a road (start flag → nodes → end flag), for each step:
+
+1. mark the current node: bits 6–7 = road type; clear bit 0x40 of its
+   downward terrain byte and set it again if any of the six triangles around
+   it is mountain (the renderer then uses the mountain road strip);
+2. E/SE/SW: set the segment bits at the current node; W/NW/NE: move first and
+   set the opposite direction's bits at the new node;
+3. mark the new node the same way;
+4. recompute building quality of the new node and its six neighbours (order:
+   node, NW, NE, E, SE, SW, W). Road types: 1 normal, 2
+second type (upgraded road), 3 sea route (drawn unlit). The type is also
+byte 1 of the road record. The shipped maps
 contain no roads. Building quality treats any non-zero byte as "road here".
 
 ## Quality-layer status bits used by roads
@@ -72,6 +84,20 @@ drawn; finishing replaces it with the final road (all nodes but the cursor).
    flag cancels the step. If the route ends on a free node where a flag is
    allowed, a flag is placed and the road ends there.
 
+## Road network records
+
+| record | layout |
+|---|---|
+| road (18 bytes, at most 8000) | +0 in use, +1 type, +4 carrier, +6 start flag, +8 end flag (0xFFFE = open, while building), +10 number of intermediate nodes, +12 node list (x, y words) |
+| flag | +2 x, +4 y, +6 neighbouring flag per direction (6 words, 0xFFFF none), +0x12 road per direction (6 words) |
+
+Creating a road from a node list: fail if both ends are the same flag (1),
+no free road record (2), or either flag already has a road in the direction
+of the road's first/last node (3, 4). Otherwise link both flags' direction
+slots (neighbour flag + road), request a carrier (a boat carrier for sea
+routes), write the road layer as above, and clear removable decorations on
+every node of the road. While the player is still building, an open road
+(end 0xFFFE) linked only at the start flag is used for drawing.
+
 *Open:* the meaning of mode 2 and of object kinds 2/3, the random choice
-between equal routes (needs the deterministic PRNG), and what happens after a
-road is finished (carrier assignment, a per-player update).
+between equal routes (needs the deterministic PRNG).

@@ -118,27 +118,43 @@ std::optional<std::vector<Dir>> findRoadRoute(const World& w, NodePos from, Node
     return std::vector<Dir>(rev.rbegin(), rev.rend());
 }
 
+namespace {
+
+// Marks a node as carrying a road of `type` (bits 6-7) and sets the
+// mountain-road bit 0x40 of its downward terrain byte if any surrounding
+// triangle is mountain.
+void markRoadNode(World& w, NodePos p, u8 type) {
+    w.setRoads(p, static_cast<u8>((w.roads(p) & 0x3F) | type << road_bits::kNodeShift));
+    u8 down = static_cast<u8>(w.terrainDown(p) & ~kTerrainMountainRoad);
+    if (terrainMaskAround(w, p) & terrain_mask::kAnyMountain) down |= kTerrainMountainRoad;
+    w.setTerrain(p, w.terrainUp(p), down);
+}
+
+}  // namespace
+
+void updateBuildQualityNeighbourhood(World& w, NodePos p) {
+    // Node first, then NW, NE, E, SE, SW, W (the order the game uses).
+    updateBuildQuality(w, p);
+    NodePos c = w.neighbour(p, Dir::NorthWest);
+    for (int d = 0; d < kDirections; ++d) {
+        updateBuildQuality(w, c);
+        c = w.neighbour(c, static_cast<Dir>(d));
+    }
+}
+
 void placeRoad(World& w, NodePos from, const std::vector<Dir>& steps, RoadType type) {
     const auto t = static_cast<u8>(type);
-    auto mark = [&](NodePos p) {
-        w.setRoads(p, static_cast<u8>((w.roads(p) & 0x3F) | t << road_bits::kNodeShift));
-    };
     NodePos p = w.wrap(from.x, from.y);
-    mark(p);
     for (Dir d : steps) {
+        markRoadNode(w, p, t);
         NodePos n = w.neighbour(p, d);
         NodePos owner = storedAtNeighbour(d) ? n : p;
         Dir stored = storedAtNeighbour(d) ? opposite(d) : d;
         int shift = road_bits::shiftFor(stored);
         w.setRoads(owner, static_cast<u8>((w.roads(owner) & ~(3 << shift)) | t << shift));
-        mark(n);
+        markRoadNode(w, n, t);
+        updateBuildQualityNeighbourhood(w, n);
         p = n;
-    }
-    NodePos q = w.wrap(from.x, from.y);
-    updateBuildQualityAround(w, q, 2);
-    for (Dir d : steps) {
-        q = w.neighbour(q, d);
-        updateBuildQualityAround(w, q, 2);
     }
 }
 

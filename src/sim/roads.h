@@ -48,6 +48,14 @@ void placeRoad(World& w, NodePos from, const std::vector<Dir>& steps, RoadType t
 // building quality around it. Returns false if no flag is allowed there.
 bool placeFlag(World& w, NodePos p, u16 id);
 
+// Recomputes the building quality of a node and its six neighbours, in the
+// game's order (done after every road segment).
+void updateBuildQualityNeighbourhood(World& w, NodePos p);
+
+// Bit 0x40 of the downward terrain byte: a road on this node runs over
+// mountain terrain (drawn with the mountain road strip).
+constexpr u8 kTerrainMountainRoad = 0x40;
+
 // Recomputes building quality of every node within `radius` steps of `p`
 // (rows top to bottom, as the full-map computation does).
 void updateBuildQualityAround(World& w, NodePos p, int radius);
