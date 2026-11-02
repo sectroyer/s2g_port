@@ -12,7 +12,7 @@ namespace s2 {
 const std::vector<std::string>& requiredGameFiles() {
     static const std::vector<std::string> files = {
         "DATA/RESOURCE.IDX",       "DATA/RESOURCE.DAT", "DATA/IO/IO.IDX",      "DATA/IO/IO.DAT",
-        "DATA/MAPBOBS.LST",        "DATA/MAP00.LST",    "DATA/CBOB/ROM_BOBS.LST",
+        "DATA/MAPBOBS.LST",        "DATA/MAP_0_Z.LST",    "DATA/CBOB/ROM_BOBS.LST",
         "DATA/BOBS/CARRIER.BOB",   "DATA/BOBS/JOBS.BOB", "DATA/TXT/NAMES.ENG",
         "GFX/PALETTE/PAL5.BBM",    "GFX/TEXTURES/TEX5.LBM",
     };

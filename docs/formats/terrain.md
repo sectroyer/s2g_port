@@ -8,9 +8,14 @@ still need confirmation against the original's behaviour.
 
 | map header byte 34 | set | palette | atlas | object sprites |
 |---|---|---|---|---|
-| 0 | greenland | `GFX/PALETTE/PAL5.BBM` | `GFX/TEXTURES/TEX5.LBM` | `DATA/MAP00.LST` |
-| 1 | wasteland | `PAL6.BBM` | `TEX6.LBM` | `DATA/MAP01.LST` |
-| 2 | winter | `PAL7.BBM` | `TEX7.LBM` | `DATA/MAP02.LST` |
+| 0 | greenland | `GFX/PALETTE/PAL5.BBM` | `GFX/TEXTURES/TEX5.LBM` | `DATA/MAP_0_Z.LST` |
+| 1 | wasteland | `PAL6.BBM` | `TEX6.LBM` | `DATA/MAP_1_Z.LST` |
+| 2 | winter | `PAL7.BBM` | `TEX7.LBM` | `DATA/MAP_2_Z.LST` |
+
+The game loads `DATA/MAP_<set>_<Y|Z>.LST`. `Z` is the full sprite set; `Y` is a
+reduced set for low-memory machines (every other tree animation frame is
+missing, 340 sprites fewer). `MAP0?.LST` and `MAPBOBS*.LST` are older copies
+(`MAP_0_Z` differs from `MAP00` in 17 slots).
 
 ## Geometry
 
@@ -97,7 +102,7 @@ Each step shifts the colours one place up within the range.
 
 ## Map objects (layers 4 = index, 5 = type)
 
-| type | meaning | decoding | sprite in `MAP0?.LST` | shadow |
+| type | meaning | decoding | sprite in `MAP_?_Z.LST` | shadow |
 |---|---|---|---|---|
 | 0x00 | nothing | | | |
 | 0xC4–0xC6 | tree | species = `((index >> 6) & 3) + 4 * (type - 0xC4)` (0..8); frame = `index & 7` | `200 + species * 15 + frame` | sprite + 150 |

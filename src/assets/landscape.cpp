@@ -4,9 +4,9 @@ namespace s2 {
 
 LandscapeFiles landscapeFiles(int landscape) {
     switch (landscape) {
-        case 1: return {"GFX/PALETTE/PAL6.BBM", "GFX/TEXTURES/TEX6.LBM", "DATA/MAP01.LST"};
-        case 2: return {"GFX/PALETTE/PAL7.BBM", "GFX/TEXTURES/TEX7.LBM", "DATA/MAP02.LST"};
-        default: return {"GFX/PALETTE/PAL5.BBM", "GFX/TEXTURES/TEX5.LBM", "DATA/MAP00.LST"};
+        case 1: return {"GFX/PALETTE/PAL6.BBM", "GFX/TEXTURES/TEX6.LBM", "DATA/MAP_1_Z.LST"};
+        case 2: return {"GFX/PALETTE/PAL7.BBM", "GFX/TEXTURES/TEX7.LBM", "DATA/MAP_2_Z.LST"};
+        default: return {"GFX/PALETTE/PAL5.BBM", "GFX/TEXTURES/TEX5.LBM", "DATA/MAP_0_Z.LST"};
     }
 }
 
