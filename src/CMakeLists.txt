@@ -27,6 +27,14 @@ add_library(s2world STATIC
 target_include_directories(s2world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2world PUBLIC s2formats PRIVATE s2_warnings)
 
+# Deterministic game simulation; no SDL.
+add_library(s2sim STATIC
+  sim/world.cpp
+  sim/build_quality.cpp
+)
+target_include_directories(s2sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(s2sim PUBLIC s2world PRIVATE s2_warnings)
+
 if(S2_BUILD_GAME)
   find_package(SDL3 REQUIRED CONFIG)
   add_library(s2render STATIC

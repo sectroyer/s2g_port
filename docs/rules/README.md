@@ -1,0 +1,9 @@
+# Game rules
+
+How the original game behaves, as implemented in `src/sim/`. Each rule is
+checked by tests; where shipped data contains precomputed results (e.g. the
+building-quality layer of every map), the tests compare against all of it.
+
+| Document | Topic |
+|---|---|
+| [building_quality.md](building_quality.md) | what may be built on a node |

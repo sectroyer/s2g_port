@@ -137,7 +137,8 @@ frames. In low-memory mode (the `_Y` archives) the sway frame is `& 6`.
 
 ### Decorations (`type & 0x3C == 0x08`)
 
-Per index: the archive (map sprites, or the mission's own sprite archive), a
+Per index (0x00–0x32): the archive (map sprites, or one of the mission sprite
+sets `DATA/MIS<n>BOBS.LST`), a
 sprite and a shadow number (map archive: + 500), whether it blocks building,
 and whether it may be removed (the game clears removable decorations when the
 node is needed).
@@ -165,19 +166,19 @@ node is needed).
 | 0x12 | map | 544 | 644 |  | yes |
 | 0x13 | map | 545 | 645 |  | yes |
 | 0x14 | map | 546 | 646 |  | yes |
-| 0x15 | mission | 0 | 1 | yes |  |
+| 0x15 | MIS0BOBS | 0 | 1 | yes |  |
 | 0x16 | map | 560 | 660 | yes |  |
 | 0x17 | map | 561 | 661 | yes |  |
-| 0x18 | mission | 0 | 1 | yes |  |
-| 0x19 | mission | 2 | 3 | yes |  |
-| 0x1A | mission | 4 | 5 | yes |  |
-| 0x1B | mission | 6 | 7 | yes |  |
-| 0x1C | mission | 8 | 9 | yes |  |
-| 0x1D | mission | 10 | 11 | yes |  |
-| 0x1E | mission | 12 | 13 | yes |  |
-| 0x1F | mission | 20 | 21 | yes |  |
-| 0x20 | mission | 22 | 23 | yes |  |
-| 0x21 | mission | 30 | 31 | yes |  |
+| 0x18 | MIS1BOBS | 0 | 1 | yes |  |
+| 0x19 | MIS1BOBS | 2 | 3 | yes |  |
+| 0x1A | MIS1BOBS | 4 | 5 | yes |  |
+| 0x1B | MIS1BOBS | 6 | 7 | yes |  |
+| 0x1C | MIS1BOBS | 8 | 9 | yes |  |
+| 0x1D | MIS1BOBS | 10 | 11 | yes |  |
+| 0x1E | MIS1BOBS | 12 | 13 | yes |  |
+| 0x1F | MIS1BOBS | 20 | 21 | yes |  |
+| 0x20 | MIS1BOBS | 22 | 23 | yes |  |
+| 0x21 | MIS1BOBS | 30 | 31 | yes |  |
 | 0x22 | map | 550 | 650 |  |  |
 | 0x23 | map | 551 | 651 |  |  |
 | 0x24 | map | 552 | 652 |  |  |
@@ -186,6 +187,15 @@ node is needed).
 | 0x27 | map | 555 | 655 |  |  |
 | 0x28 | map | 556 | 656 |  |  |
 | 0x29 | map | 557 | 657 |  |  |
+| 0x2A | map | 558 | 658 |  |  |
+| 0x2B | map | 559 | 659 | yes |  |
+| 0x2C | MIS2BOBS | 0 | 1 | yes |  |
+| 0x2D | MIS2BOBS | 2 | 3 | yes |  |
+| 0x2E | MIS2BOBS | 4 | 5 | yes |  |
+| 0x2F | MIS2BOBS | 6 | 7 | yes |  |
+| 0x30 | MIS2BOBS | 8 | 9 | yes |  |
+| 0x31 | MIS3BOBS | 0 | 1 | yes |  |
+| 0x32 | MIS4BOBS | 0 | 1 | yes |  |
 
 Decoration 0x17 is the gate picture (sprite 561) and 0x0B the large mossy rock;
 both block building.

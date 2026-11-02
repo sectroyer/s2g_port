@@ -5,7 +5,8 @@ No emulator is needed. The original game data is **not** included: you need
 your own copy of the game, and the port reads its files directly.
 
 See [PLAN.md](PLAN.md) for architecture and milestones, [STATUS.md](STATUS.md) for current progress, and
-[docs/formats/](docs/formats/README.md) for the data file formats.
+[docs/formats/](docs/formats/README.md) for the data file formats and
+[docs/rules/](docs/rules/README.md) for the game rules.
 
 ## Building (macOS, MacPorts)
 

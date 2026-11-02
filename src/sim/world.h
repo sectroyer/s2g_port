@@ -1,0 +1,71 @@
+#pragma once
+
+#include "formats/map.h"
+
+#include <array>
+
+namespace s2 {
+
+// Six neighbour directions, in the game's order.
+enum class Dir : u8 { East = 0, SouthEast = 1, SouthWest = 2, West = 3, NorthWest = 4, NorthEast = 5 };
+constexpr int kDirections = 6;
+
+struct NodePos {
+    int x = 0, y = 0;
+    bool operator==(const NodePos&) const = default;
+};
+
+// Building quality: what may be placed on a node (low 3 bits of the quality layer).
+enum class BuildQuality : u8 { Nothing = 0, Flag = 1, Hut = 2, House = 3, Castle = 4, Mine = 5 };
+
+// The world map as the simulation sees it: one byte (or word) per node in
+// several layers, wrapping in both directions. Mirrors the original's layout.
+class World {
+public:
+    explicit World(const MapFile& map);
+    World(int width, int height, int landscape);
+
+    int width() const { return w_; }
+    int height() const { return h_; }
+    int landscape() const { return landscape_; }
+
+    NodePos wrap(int x, int y) const;
+    NodePos neighbour(NodePos p, Dir d) const;
+
+    u8 altitude(NodePos p) const { return altitude_[idx(p)]; }
+    u8 terrainUp(NodePos p) const { return terrainUp_[idx(p)]; }      // raw byte, id = & 0x3F
+    u8 terrainDown(NodePos p) const { return terrainDown_[idx(p)]; }  // raw byte, id = & 0x3F
+    u8 roads(NodePos p) const { return roads_[idx(p)]; }               // 2 bits per direction: E, SE, SW
+    u16 object(NodePos p) const { return objects_[idx(p)]; }           // type << 8 | index
+    u8 quality(NodePos p) const { return quality_[idx(p)]; }           // building quality + flag bits
+
+    void setAltitude(NodePos p, u8 v) { altitude_[idx(p)] = v; }
+    void setTerrain(NodePos p, u8 up, u8 down) { terrainUp_[idx(p)] = up, terrainDown_[idx(p)] = down; }
+    void setRoads(NodePos p, u8 v) { roads_[idx(p)] = v; }
+    void setObject(NodePos p, u16 v) { objects_[idx(p)] = v; }
+    void setQuality(NodePos p, u8 v) { quality_[idx(p)] = v; }
+
+    // Player start positions taken from the map's HQ markers (object type 0x80,
+    // index = player), which are removed from the object layer.
+    struct StartPos {
+        int player;
+        NodePos pos;
+    };
+    const std::vector<StartPos>& startPositions() const { return starts_; }
+
+    // Terrain ids of the six triangles around a node, in the game's order.
+    std::array<u8, 6> trianglesAround(NodePos p) const;
+
+private:
+    std::size_t idx(NodePos p) const {
+        NodePos q = wrap(p.x, p.y);
+        return static_cast<std::size_t>(q.y) * static_cast<std::size_t>(w_) + static_cast<std::size_t>(q.x);
+    }
+
+    int w_ = 0, h_ = 0, landscape_ = 0;
+    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_;
+    std::vector<u16> objects_;
+    std::vector<StartPos> starts_;
+};
+
+}  // namespace s2

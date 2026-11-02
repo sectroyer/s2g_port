@@ -24,6 +24,7 @@ enum class SpriteArchive : u8 { None, Map, Mission };
 struct SpriteRef {
     SpriteArchive archive = SpriteArchive::None;
     int index = -1;
+    int missionSet = -1;  // MIS<n>BOBS.LST for SpriteArchive::Mission
 };
 
 struct MapObjectSprite {

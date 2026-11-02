@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-02. Overall: about 6–8% of the full port.
+Last updated: 2026-11-02. Overall: about 9–11% of the full port.
 
 Milestone definitions are in [PLAN.md](PLAN.md).
 
@@ -9,7 +9,7 @@ Milestone definitions are in [PLAN.md](PLAN.md).
 | M0 Skeleton | 100% | Builds cleanly (C++20, SDL3, sanitizers), game-folder setting works (`--game-dir`, `S2_GAME_DIR`, config file), tests run. The app uses SDL's callback main loop (one step per frame, platform owns the loop), as the browser and iOS builds need. |
 | M1 Formats | ~75% | Graphics, fonts, maps, text and archives all load: 370 asset files parse completely, including all 179 maps; 24,289 assets exported and checked visually. Formats documented in `docs/formats/`. Still to do: music conversion (XMIDI), the sound sample rate, mission scripts (`.RTX`), a few small lookup tables (`GOURAUD*.DAT`, `REMAP.DAT`, `ROM_ANIM.DAT`, `MASKS000.DAT`), and the meaning of some map layers. |
 | M2 Map viewer | ~90% | `s2g` renders any map in all three landscape sets (greenland, wasteland, winter): original terrain textures (56×28 triangles, altitude), lighting curve taken from `GOURAUD.DAT`, terrain textures and edge blending use the game's own terrain table and edge rules, water and lava animation from the palettes' colour-cycling ranges, trees (animated), granite, decorations, fields and landscape objects with the game's own sprite selection and decoration table; map wraps around; drag/wheel/keys to scroll and zoom; `--screenshot` for automated image checks. Minimap (M toggles, click to jump). Layouts documented in `docs/formats/terrain.md`. Still to do: animated special objects (classes 0x18–0x24), mission-specific decoration sprites, animals placed on the map. |
-| M3 Simulation core | 0% | Not started. |
+| M3 Simulation core | ~10% | World model with the original node layers and 6-direction neighbourhood; player start positions from the maps' HQ markers; building quality (flag/hut/house/castle/mine) implemented from the original rule and matching the stored layer of all 179 maps exactly; documented in `docs/rules/`. Still to do: flags and roads (placement, road network), construction sites, territory and borders, fixed-tick deterministic loop with a command queue, save/load. |
 | M4 Economy | 0% | Not started. |
 | M5 Military | 0% | Not started. |
 | M6 UI | 0% | Not started. |
