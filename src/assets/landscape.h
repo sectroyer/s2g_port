@@ -10,6 +10,7 @@ namespace s2 {
 struct LandscapeAssets {
     int landscape = 0;
     Palette palette;
+    std::vector<ColorRange> paletteRanges;  // color cycling (water, lava)
     IffImage textures;     // 256x256 terrain atlas
     ItemArchive objects;   // trees, granite, decorations, flags...
 };

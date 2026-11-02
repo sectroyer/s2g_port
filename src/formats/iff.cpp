@@ -64,6 +64,15 @@ IffImage parseIff(ByteSpan data) {
             for (std::size_t i = 0; i < 256 && i * 3 + 2 < chunk.size(); ++i)
                 p.colors[i] = {chunk[i * 3], chunk[i * 3 + 1], chunk[i * 3 + 2]};
             img.palette = p;
+        } else if (tagIs(tag, "CRNG")) {
+            ByteReader c(chunk);
+            c.skip(2);
+            ColorRange cr;
+            cr.rate = c.u16be();
+            cr.flags = c.u16be();
+            cr.low = c.u8_();
+            cr.high = c.u8_();
+            img.colorRanges.push_back(cr);
         } else if (tagIs(tag, "BODY")) {
             if (!haveHeader) r.fail("IFF: BODY before BMHD");
             auto w = static_cast<std::size_t>(img.width), h = static_cast<std::size_t>(img.height);
@@ -90,6 +99,22 @@ IffImage parseIff(ByteSpan data) {
     }
     if (!haveBody) r.fail("IFF: no BODY chunk");
     return img;
+}
+
+Palette cyclePalette(const Palette& base, const std::vector<ColorRange>& ranges, std::uint64_t ms) {
+    Palette p = base;
+    for (const ColorRange& r : ranges) {
+        if (r.rate <= 0 || r.high <= r.low) continue;
+        auto n = static_cast<std::uint64_t>(r.high - r.low + 1);
+        // steps = ms * rate * 60 / (16384 * 1000)
+        std::uint64_t steps = ms * static_cast<std::uint64_t>(r.rate) * 60 / 16384000;
+        auto shift = static_cast<int>(steps % n);
+        for (int i = r.low; i <= r.high; ++i) {
+            int src = r.low + ((i - r.low - shift) % static_cast<int>(n) + static_cast<int>(n)) % static_cast<int>(n);
+            p.colors[static_cast<std::size_t>(i)] = base.colors[static_cast<std::size_t>(src)];
+        }
+    }
+    return p;
 }
 
 }  // namespace s2

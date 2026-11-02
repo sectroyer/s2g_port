@@ -41,11 +41,20 @@ private:
 
     SDL_Renderer* renderer_;
     const MapFile& map_;
+    void updateTerrainTexture(std::uint64_t timeMs);
+
+    const IffImage& textures_;
+    int landscape_ = 0;
+    Palette basePalette_;
+    std::vector<ColorRange> colorRanges_;
+    Palette lastPalette_;
+    bool terrainUploaded_ = false;
     SDL_Texture* terrainTex_ = nullptr;
     std::unique_ptr<SpriteCache> sprites_;
     float camX_ = 0, camY_ = 0;
     float zoom_ = 1;
     std::vector<SDL_Vertex> verts_;
+    Bytes rgba_;
 };
 
 }  // namespace s2

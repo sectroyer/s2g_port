@@ -99,3 +99,15 @@ TEST_CASE("map: dimensions come from the extended header") {
     CHECK(m.width == 4);
     CHECK(m.title == "ABCDEFGHIJKLMNOPQRSTX");
 }
+
+TEST_CASE("palette cycling advances ranges with a rate") {
+    Palette base;
+    for (int i = 0; i < 256; ++i) base.colors[static_cast<std::size_t>(i)] = {static_cast<u8>(i), 0, 0};
+    std::vector<ColorRange> ranges = {{10, 13, 16384, 0}, {20, 23, 0, 0}};  // 60 steps/s; static
+    Palette p0 = cyclePalette(base, ranges, 0);
+    CHECK(p0.colors[10].r == 10);
+    Palette p1 = cyclePalette(base, ranges, 1000 / 60 + 1);  // one step
+    CHECK(p1.colors[11].r == 10);
+    CHECK(p1.colors[10].r == 13);
+    CHECK(p1.colors[21].r == 21);
+}

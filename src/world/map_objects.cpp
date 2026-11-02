@@ -15,6 +15,15 @@ constexpr int kGraniteSpriteBase = 516;
 constexpr int kGraniteSizes = 6;
 constexpr int kShadowOffset = 150;         // trees: shadow = sprite + 150
 constexpr int kGraniteShadowOffset = 50;   // granite: shadow = sprite + 50
+constexpr int kDecorShadowOffset = 50;
+
+// Decoration index -> sprite. Ranges matched by sprite content; indices outside
+// them (e.g. 0x13, 0x14 seen in maps) are not mapped yet.
+int decorationSprite(int index) {
+    if (index >= 0x00 && index <= 0x0F) return 500 + index;
+    if (index >= 0x22 && index <= 0x29) return 539 + (index - 0x22);
+    return -1;
+}
 }  // namespace
 
 MapObject decodeMapObject(u8 index, u8 type) {
@@ -51,6 +60,10 @@ MapObjectSprite mapObjectSprite(const MapObject& obj, int animFrame) {
         case MapObjectKind::Granite:
             s.sprite = kGraniteSpriteBase + obj.variant * kGraniteSizes + (obj.stage - 1);
             s.shadow = s.sprite + kGraniteShadowOffset;
+            break;
+        case MapObjectKind::Decoration:
+            s.sprite = decorationSprite(obj.variant);
+            if (s.sprite >= 0) s.shadow = s.sprite + kDecorShadowOffset;
             break;
         default: break;
     }

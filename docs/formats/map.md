@@ -46,15 +46,15 @@ u8   data[size]              one byte per map node, row-major
 | 1 | terrain of the upward triangle (node, bottom-left, bottom-right neighbours) |
 | 2 | terrain of the downward triangle (node, right, bottom-right neighbours) |
 | 3 | roads (editor/initial state) |
-| 4 | object index (sprite index within the map object archives) |
-| 5 | object type (tree / stone / decoration class) |
+| 4 | object index (meaning depends on layer 5, see [terrain.md](terrain.md)) |
+| 5 | object type: trees, granite, decorations (see [terrain.md](terrain.md)) |
 | 6 | animals |
 | 7 | unknown (editor helper) |
 | 8 | building quality (precomputed) |
 | 9 | unknown |
 | 10 | unknown |
 | 11 | resources (coal/iron/gold/granite/water/fish) |
-| 12 | gouraud shading |
+| 12 | shading, 0..128, 64 = neutral (see [terrain.md](terrain.md)) |
 | 13 | unknown |
 
 Layer meanings marked unknown/precomputed will be pinned down when the map

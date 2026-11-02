@@ -33,14 +33,26 @@ int floorDiv(int a, int b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0)
 }  // namespace
 
 MapView::MapView(SDL_Renderer* renderer, const MapFile& map, const LandscapeAssets& assets)
-    : renderer_(renderer), map_(map) {
+    : renderer_(renderer), map_(map), textures_(assets.textures), landscape_(assets.landscape) {
+    // The landscape palette carries the color-cycling ranges (water, lava).
+    basePalette_ = assets.palette;
+    colorRanges_ = assets.paletteRanges;
     const IffImage& t = assets.textures;
-    const Palette& pal = t.palette ? *t.palette : assets.palette;
-    Bytes rgba = indexedToRgba(t.pixels, pal);
-    for (std::size_t i = 0; i < t.pixels.size(); ++i)
-        if (t.pixels[i] == 0) rgba[i * 4 + 3] = 0;  // transparent in edge/road strips
-    terrainTex_ = createRgbaTexture(renderer, t.width, t.height, rgba);
+    terrainTex_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, t.width, t.height);
+    SDL_SetTextureScaleMode(terrainTex_, SDL_SCALEMODE_NEAREST);
+    updateTerrainTexture(0);
     sprites_ = std::make_unique<SpriteCache>(renderer, assets.objects, assets.palette);
+}
+
+void MapView::updateTerrainTexture(std::uint64_t timeMs) {
+    Palette pal = cyclePalette(basePalette_, colorRanges_, timeMs);
+    if (terrainUploaded_ && pal.colors == lastPalette_.colors) return;
+    lastPalette_ = pal;
+    terrainUploaded_ = true;
+    rgba_ = indexedToRgba(textures_.pixels, pal);
+    for (std::size_t i = 0; i < textures_.pixels.size(); ++i)
+        if (textures_.pixels[i] == 0) rgba_[i * 4 + 3] = 0;  // transparent in edge/road strips
+    SDL_UpdateTexture(terrainTex_, nullptr, rgba_.data(), textures_.width * 4);
 }
 
 MapView::~MapView() {
@@ -88,6 +100,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     int x1 = floorDiv(static_cast<int>(camX_ + viewW), geom::kTriangleWidth) + 1;
     int y0 = floorDiv(static_cast<int>(camY_), geom::kTriangleHeight) - 2;
     int y1 = floorDiv(static_cast<int>(camY_ + viewH), geom::kTriangleHeight) + kAltitudeMarginRows;
+    updateTerrainTexture(timeMs);
     drawTerrain(x0, y0, x1, y1);
     drawObjects(x0, y0, x1, y1, timeMs);
 }
@@ -122,31 +135,31 @@ void MapView::drawTerrain(int x0, int y0, int x1, int y1) {
             int wx = wrapX(x), wy = wrapY(y);
 
             const TerrainInfo& rsu = terrainInfo(map_.at(MapFile::TerrainRsu, wx, wy));
-            auto tx = static_cast<float>(rsu.texX), ty = static_cast<float>(rsu.texY);
+            TexRect r = terrainTexRect(landscape_, rsu);
+            auto tx = static_cast<float>(r.x), ty = static_cast<float>(r.y);
+            auto tw = static_cast<float>(r.w), th = static_cast<float>(r.h);
             if (rsu.diamond) {
-                const float d = kTerrainDiamondSize, h = d / 2;
-                emit(x, y, tx + h, ty);
-                emit(blX, y + 1, tx, ty + h);
-                emit(brX, y + 1, tx + d, ty + h);
+                emit(x, y, tx + tw / 2, ty);
+                emit(blX, y + 1, tx, ty + th / 2);
+                emit(brX, y + 1, tx + tw, ty + th / 2);
             } else {
-                const float sz = kTerrainTileSize;
-                emit(x, y, tx + sz / 2, ty);
-                emit(blX, y + 1, tx, ty + sz);
-                emit(brX, y + 1, tx + sz, ty + sz);
+                emit(x, y, tx + tw / 2, ty);
+                emit(blX, y + 1, tx, ty + th);
+                emit(brX, y + 1, tx + tw, ty + th);
             }
 
             const TerrainInfo& usd = terrainInfo(map_.at(MapFile::TerrainUsd, wx, wy));
-            tx = static_cast<float>(usd.texX), ty = static_cast<float>(usd.texY);
+            r = terrainTexRect(landscape_, usd);
+            tx = static_cast<float>(r.x), ty = static_cast<float>(r.y);
+            tw = static_cast<float>(r.w), th = static_cast<float>(r.h);
             if (usd.diamond) {
-                const float d = kTerrainDiamondSize, h = d / 2;
-                emit(x, y, tx, ty + h);
-                emit(x + 1, y, tx + d, ty + h);
-                emit(brX, y + 1, tx + h, ty + d);
+                emit(x, y, tx, ty + th / 2);
+                emit(x + 1, y, tx + tw, ty + th / 2);
+                emit(brX, y + 1, tx + tw / 2, ty + th);
             } else {
-                const float sz = kTerrainTileSize;
                 emit(x, y, tx, ty);
-                emit(x + 1, y, tx + sz, ty);
-                emit(brX, y + 1, tx + sz / 2, ty + sz);
+                emit(x + 1, y, tx + tw, ty);
+                emit(brX, y + 1, tx + tw / 2, ty + th);
             }
         }
     }

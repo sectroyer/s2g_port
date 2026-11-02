@@ -17,6 +17,7 @@ LandscapeAssets loadLandscape(const Vfs& vfs, int landscape) {
     IffImage pal = parseIff(vfs.read(f.palette));
     if (!pal.palette) throw FormatError(std::string(f.palette) + ": no palette");
     a.palette = *pal.palette;
+    a.paletteRanges = pal.colorRanges;
     a.textures = parseIff(vfs.read(f.textures));
     a.objects = parseLst(vfs.read(f.objects));
     return a;

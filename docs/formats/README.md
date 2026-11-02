@@ -16,6 +16,7 @@ big-endian). `u8/u16/u32` are unsigned, `s16` signed.
 | [bob.md](bob.md) | `CARRIER.BOB`, `CARRIER2.BOB`, `JOBS.BOB` animated figure sets |
 | [iff.md](iff.md) | `*.BBM`, `*.LBM` palettes and images |
 | [map.md](map.md) | `*.WLD`, `*.SWD` maps |
+| [terrain.md](terrain.md) | terrain atlas layout, terrain ids, lighting, colour cycling, map objects |
 | [text.md](text.md) | `*.ENG` text archives, plain text files, character encoding |
 | [sound.md](sound.md) | `SOUND.LST` effects, `SNG_*.DAT` music |
 

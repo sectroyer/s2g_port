@@ -55,4 +55,19 @@ const TerrainInfo& terrainInfo(u8 terrainByte) {
     return kUnknown;
 }
 
+TexRect terrainTexRect(int landscape, const TerrainInfo& t) {
+    struct Override {
+        int landscape, x, y, w, h;
+    };
+    // Measured from TEX6.LBM (wasteland) and TEX7.LBM (winter).
+    static constexpr Override kOverrides[] = {
+        {1, 96, 0, 37, 37}, {1, 48, 144, 37, 37},
+        {2, 0, 0, 37, 37},  {2, 96, 0, 37, 37}, {2, 144, 0, 45, 42}, {2, 0, 144, 44, 41},
+    };
+    if (t.diamond) return {t.texX, t.texY, kTerrainDiamondSize, kTerrainDiamondSize};
+    for (const auto& o : kOverrides)
+        if (o.landscape == landscape && o.x == t.texX && o.y == t.texY) return {o.x, o.y, o.w, o.h};
+    return {t.texX, t.texY, kTerrainTileSize, kTerrainTileSize};
+}
+
 }  // namespace s2

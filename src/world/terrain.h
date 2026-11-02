@@ -44,4 +44,12 @@ constexpr u8 kTerrainHarborFlag = 0x40;
 
 const TerrainInfo& terrainInfo(u8 terrainByte);
 
+// Texture region actually covered by a square tile in a landscape's atlas.
+// Most tiles fill 48x48; a few in the wasteland and winter atlases are smaller
+// and surrounded by background that must not be sampled.
+struct TexRect {
+    int x, y, w, h;
+};
+TexRect terrainTexRect(int landscape, const TerrainInfo& t);
+
 }  // namespace s2
