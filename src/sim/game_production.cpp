@@ -154,26 +154,46 @@ void Game::requestWorkers() {
     }
 }
 
-// Storehouses send workshops their input wares, up to what each stores.
-void Game::supplyInputs() {
+// The game's input request (every 240 steps): each workshop asks for at most
+// one ware, of the input with the least in store and on the way that is below
+// its capacity; right away if that input has nothing at all, otherwise only
+// when nothing is on the way to the building.
+void Game::requestInputs() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
         if (!b.used || !b.finished || b.type == kBuildingHeadquarters) continue;
         const BuildingTypeInfo& info = buildingType(b.type);
-        if (info.category() != 1) continue;
-        Building* store = storehouseOf(b.player);
-        if (!store) continue;
+        if (info.category() == 2 || (!b.workerHome && !b.workerRequested)) continue;
+        int best = -1, bestCount = 0xFF, onTheWay = 0;
         for (std::size_t k = 0; k < 4; ++k) {
-            int ware = info.input(static_cast<int>(k));
-            if (ware == 0xFF || ware >= kWareTypes) continue;
-            if (b.inputs[k] + b.inputsOrdered[k] >= info.inputCapacity(static_cast<int>(k))) continue;
-            if (store->stock.wares[static_cast<std::size_t>(ware)] <= 0) continue;
-            if (!newWare(b.player, ware, store->flag, static_cast<u16>(i))) continue;
-            ++b.inputsOrdered[k];
-            --store->stock.wares[static_cast<std::size_t>(ware)];
-            break;  // one ware per building and round
+            if (info.input(static_cast<int>(k)) == 0xFF) break;
+            onTheWay += b.inputsOrdered[k];
+            int count = b.inputs[k] + b.inputsOrdered[k];
+            if (count < info.inputCapacity(static_cast<int>(k)) && count < bestCount) best = static_cast<int>(k), bestCount = count;
         }
+        if (best < 0) continue;
+        bool urgent = bestCount == 0;  // nothing in store, nothing on the way
+        if (!urgent && onTheWay != 0) continue;
+        ++b.inputsOrdered[static_cast<std::size_t>(best)];
+        requests_.push_back({static_cast<u16>(i), static_cast<u8>(info.input(best))});
     }
+}
+
+// The request queue (every 80 steps): a storehouse with the ware puts it on
+// its flag for the building; requests it cannot serve stay queued.
+void Game::serveRequests() {
+    std::vector<WareRequest> waiting;
+    for (const WareRequest& r : requests_) {
+        Building& b = buildings_[r.building];
+        if (!b.used) continue;
+        Building* store = storehouseOf(b.player);
+        if (store && store->stock.wares[r.ware] > 0 && newWare(b.player, r.ware, store->flag, r.building)) {
+            --store->stock.wares[r.ware];
+            continue;
+        }
+        waiting.push_back(r);
+    }
+    requests_ = std::move(waiting);
 }
 
 // The first product in the output slots goes onto the flag, to the storehouse.

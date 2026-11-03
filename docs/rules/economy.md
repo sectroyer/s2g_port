@@ -72,8 +72,11 @@ counts figures walking along a road.
 - **Every 80 steps:** the queue of ware requests is served by a storehouse
   that has the ware.
 
-*In the port:* dispatch runs every 8 steps and sends one ware per building
-and round. Matching the timing above is still to do.
+*In the port:* workshop inputs follow both rules. Steps where the counter
+is 0 mod 240 run the request round, and steps where it plus 3 is 0 mod 80
+serve the queue. "Occupied" is taken as the worker being at home or on its
+way. Construction materials and builders still use the port's 8-step
+dispatch; their original rule is not matched yet.
 
 ## Construction
 

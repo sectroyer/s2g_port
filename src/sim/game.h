@@ -159,7 +159,13 @@ private:
     bool startWork(u16 buildingId);
     void workerReady(u16 id, Figure& f);
     void requestWorkers();
-    void supplyInputs();
+    void requestInputs();
+    void serveRequests();
+    struct WareRequest {
+        u16 building;
+        u8 ware;
+    };
+    std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
     std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;

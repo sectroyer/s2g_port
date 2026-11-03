@@ -106,7 +106,6 @@ void Game::dispatch() {
         }
     }
     requestWorkers();
-    supplyInputs();
     // Donkey roads without a donkey get one from the storehouse.
     for (std::size_t i = 0; i < network_.roadCount(); ++i) {
         Road* r = network_.mutableRoad(static_cast<u16>(i));
