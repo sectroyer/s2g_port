@@ -76,6 +76,7 @@ private:
     void drawRoadPlan();
     void drawQuality(int x0, int y0, int x1, int y1);
     int qualityPlayer_ = -1;
+    int animFrame_ = 0;  // object animation counter of the current frame
     const std::vector<NodePos>* roadPlan_ = nullptr;
     int wrapX(int x) const;
     int wrapY(int y) const;

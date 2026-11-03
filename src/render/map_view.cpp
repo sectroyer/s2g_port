@@ -247,6 +247,7 @@ void MapView::drawEdges(int x0, int y0, int x1, int y1) {
 
 void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) {
     int animFrame = static_cast<int>(timeMs / kTreeFrameMs);
+    animFrame_ = animFrame;
     auto blit = [&](const Sprite* s, SDL_FPoint p) {
         if (!s) return;
         SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
@@ -587,6 +588,32 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
     // owner's nation archive.
     withShadow(250 + 5 * buildingType(b.type).gfx());
+    // Soldier flags (map sprites 3162 + frame, player colour): one per soldier
+    // inside, at most four; the headquarters always shows four. They hang
+    // 3 pixels apart at the building's flag position for its nation.
+    int flags = 0;
+    if (b.type == kBuildingHeadquarters) flags = 4;
+    else if (buildingType(b.type).military())
+        for (int n : b.soldiers) flags += n;
+    flags = std::min(flags, 4);
+    if (flags > 0 && sprites_) {
+        static constexpr std::int16_t kFlagPos[4][32][2] = {
+    {{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {-18, -112}, {-24, -33}, {9, -59}, {-2, -76}, {23, -71}, {0, 0}, {0, 0}, {0, 0}},
+    {{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {20, -52}, {-5, -48}, {-5, -48}, {-9, -72}, {-12, -56}, {0, 0}, {0, 0}, {0, 0}},
+    {{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {-19, -90}, {-9, -47}, {15, -56}, {17, -60}, {0, -41}, {0, 0}, {0, 0}, {0, 0}},
+    {{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {-12, -100}, {24, -33}, {19, -37}, {31, -89}, {35, -66}, {0, 0}, {0, 0}, {0, 0}},
+        };
+        const std::int16_t* off = kFlagPos[nation][b.type % 32];
+        for (int i = 0; i < flags; ++i) {
+            int frame = (animFrame_ + id + 3 * i) & 7;
+            const Sprite* s = sprites_->get(3162 + frame, kPlayerColorBase + 4 * (b.player % 7));
+            if (!s || !s->texture) continue;
+            float fx = p.x + off[0], fy = p.y + off[1] - 2 + 3.0f * static_cast<float>(i);
+            SDL_FRect dst{(fx - static_cast<float>(s->nx) - camX_) * zoom_, (fy - static_cast<float>(s->ny) - camY_) * zoom_,
+                          static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+            SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+        }
+    }
 }
 
 std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, int screenH) const {
