@@ -39,6 +39,7 @@
 #include "render/campaign_window.h"
 #include "render/settings_window.h"
 #include "render/statistics_window.h"
+#include "render/overview_windows.h"
 #include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
@@ -88,6 +89,9 @@ struct App {
     s2::CampaignWindow campaign;
     s2::SettingsWindow settings;
     s2::StatisticsWindow stats;
+    s2::MainMenuWindow mainMenu;
+    s2::InventoryWindow inventory;
+    s2::BuildingsWindow buildingList;
     s2::CampaignProgress progress;
     int currentMission = -1;
     bool wonNoted = false;
@@ -132,6 +136,7 @@ struct Options {
     int campaignStart = -1;    // start mission N the way the campaign window does
     int openSettings = -1;     // open the settings window at page N (for screenshots)
     int openStats = -1;        // open the statistics window at statistic N (for screenshots)
+    std::string openWindow;    // open a window by name (for screenshots): menu, inventory, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
     bool music = true;
@@ -203,6 +208,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--campaign-start") o.campaignStart = std::stoi(*v);
         else if (a == "--open-settings") o.openSettings = std::stoi(*v);
         else if (a == "--open-stats") o.openStats = std::stoi(*v);
+        else if (a == "--open") o.openWindow = *v;
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -240,7 +246,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -463,6 +469,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         fillCampaign(*app);
         app->campaign.open();
     }
+    if (opts->openWindow == "menu") app->mainMenu.open();
+    if (opts->openWindow == "inventory") app->inventory.open();
+    if (opts->openWindow == "buildings") app->buildingList.open(false);
+    if (opts->openWindow == "productivity") app->buildingList.open(true);
+    if (opts->openWindow == "wares") app->stats.openWares();
     if (opts->openStats >= 0) {
         app->stats.show(static_cast<s2::Stat>(opts->openStats % s2::kStats), 0);
         app->stats.open();
@@ -716,13 +727,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 app->buildMode = !app->buildMode;
                                 updateTitle(*app);
                                 break;
-                            case s2::MenuBar::Action::Stock:
+                            case s2::MenuBar::Action::Menu: app->mainMenu.open(); break;
                             case s2::MenuBar::Action::Home:
                                 for (std::size_t i = 0; i < app->game->buildings().size(); ++i) {
                                     const s2::Building& b = app->game->buildings()[i];
                                     if (!b.used || b.player != 0 || b.type != s2::kBuildingHeadquarters) continue;
-                                    if (*m == s2::MenuBar::Action::Stock) app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
-                                    else app->view->centerScreenOn(b.pos[0], b.pos[1], sw, sh);
+                                    app->view->centerScreenOn(b.pos[0], b.pos[1], sw, sh);
                                 }
                                 break;
                         }
@@ -743,6 +753,40 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 break;
             }
             if (app->messages.click()) break;  // a mission message is closed first
+            {
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                const float us = app->ui->scale(), ux = sx / us, uy = sy / us, uw = static_cast<float>(sw) / us, uh = static_cast<float>(sh) / us;
+                bool inside = false;
+                if (app->mainMenu.isOpen()) {
+                    using Item = s2::MainMenuWindow::Item;
+                    using Page = s2::SettingsWindow::Page;
+                    if (auto it = app->mainMenu.click(ux, uy, uw, uh, &inside)) {
+                        switch (*it) {
+                            case Item::Distribution: app->settings.open(Page::Distribution); break;
+                            case Item::Transport: app->settings.open(Page::Transport); break;
+                            case Item::Tools: app->settings.open(Page::Tools); break;
+                            case Item::Military: app->settings.open(Page::Military); break;
+                            case Item::Statistics: app->stats.open(); break;
+                            case Item::WareStatistics: app->stats.openWares(); break;
+                            case Item::Buildings: app->buildingList.open(false); break;
+                            case Item::Productivity: app->buildingList.open(true); break;
+                            case Item::Inventory: app->inventory.open(); break;
+                            case Item::Ships:
+                            case Item::Options: break;
+                        }
+                    }
+                    if (inside) break;
+                }
+                if (app->inventory.isOpen()) {
+                    app->inventory.click(ux, uy, uw, uh, &inside);
+                    if (inside) break;
+                }
+                if (app->buildingList.isOpen()) {
+                    app->buildingList.click(ux, uy, uw, uh, &inside);
+                    if (inside) break;
+                }
+            }
             if (app->stats.isOpen()) {
                 int sw = 0, sh = 0;
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
@@ -881,7 +925,13 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
-    app->stats.draw(*app->ui, *app->game, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    {
+        const float uw = static_cast<float>(w) / app->ui->scale(), uh = static_cast<float>(h) / app->ui->scale();
+        app->stats.draw(*app->ui, *app->game, 0, uw, uh);
+        app->inventory.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
+        app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, uw, uh);
+        app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
+    }
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);

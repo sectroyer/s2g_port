@@ -42,6 +42,34 @@ stock lists (the graphic from the ware table, see
 Job icons follow at `2300 + job` (30 pictures, helper 0 to general 29),
 used on the people page of a storehouse's window.
 
+## Window icons (IO.DAT)
+
+| index | picture | used for |
+|---|---|---|
+| 134 | sacks and gold | distribution of goods |
+| 198 | wares in a list | transport order |
+| 137 | tools | tools |
+| 166 | laurel | general statistics (window icon) |
+| 135 | sacks and a chart | ware statistics |
+| 132 | house and a chart | buildings |
+| 93 | barrel and gold | inventory |
+| 136 | house with a gear | productivity |
+| 133 | soldiers | military |
+| 175 | ship | ship register |
+| 37 | computer and disk | options |
+| 167–173 | | statistics: land, buildings, inhabitants, merchandise, military, gold, productivity |
+| 217 | angel | statistics: defeated enemies |
+| 101–112, 191–192 | | the military window's less/more buttons |
+
+The window titles and tooltips are in `DATA/TXT/ONGAME.ENG`: 175 main
+selection, 148 inventory, 142 buildings, 147 productivity, 500–518 the
+military window (fewer/more recruits, weaker/stronger defence,
+fewer/more defenders, fewer/more attackers, inland, centre, border),
+520–527 the statistics.
+
+*In the port* the main selection's icons for distribution (134) and
+inventory (93) were matched by their pictures.
+
 ## Building icons
 
 `MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in

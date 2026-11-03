@@ -3,8 +3,8 @@
 namespace s2 {
 
 namespace {
-// IO.DAT icons: the map, a house (building quality), a storehouse (stock),
-// a magnifier (back to the headquarters).
+// IO.DAT icons: the map, a house (building quality), a storehouse (the main
+// selection), a magnifier (back to the headquarters).
 constexpr int kIcons[4] = {66, 68, 24, 36};
 constexpr int kBack = 4;
 }  // namespace

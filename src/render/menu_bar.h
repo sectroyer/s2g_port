@@ -10,7 +10,7 @@ namespace s2 {
 // four buttons.
 class MenuBar {
 public:
-    enum class Action { Map, Quality, Stock, Home };
+    enum class Action { Map, Quality, Menu, Home };
 
     // Screen size in UI pixels.
     void draw(Ui& ui, float screenW, float screenH);

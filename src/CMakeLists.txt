@@ -70,6 +70,7 @@ if(S2_BUILD_GAME)
     render/campaign_window.cpp
   render/settings_window.cpp
   render/statistics_window.cpp
+  render/overview_windows.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)
