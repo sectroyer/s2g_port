@@ -214,6 +214,35 @@ TEST_CASE("production: a woodcutter fells trees and its wood reaches the headqua
     MESSAGE("two logs after " << ticks << " steps");
 }
 
+TEST_CASE("economy: wood goes from the woodcutter straight to a sawmill that wants it") {
+    MapFile m = flatMap(40, 40);
+    for (NodePos t : {NodePos{11, 22}, NodePos{12, 24}, NodePos{11, 26}}) {
+        std::size_t i = static_cast<std::size_t>(t.y * 40 + t.x);
+        u16 obj = grownTree(0);
+        m.layers[MapFile::ObjectIndex][i] = static_cast<u8>(obj & 0xFF);
+        m.layers[MapFile::ObjectType][i] = static_cast<u8>(obj >> 8);
+    }
+    Game g(m, 7);
+    NodePos cutter{16, 22}, mill{24, 22};
+    REQUIRE(g.buildingFits(cutter, 0));
+    REQUIRE(g.buildingFits(mill, 5));
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, cutter, 0});
+    g.submit(cmd::PlaceBuilding{0, mill, 5});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(cutter, Dir::SouthEast)}, 1);
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(mill, Dir::SouthEast)}, 2);
+    const u16 cutterId = 1, millId = 2;
+    bool direct = false;
+    int ticks = 0;
+    for (; ticks < 30000 && !direct; ++ticks) {
+        g.tick();
+        for (const Ware& w : g.wares())
+            if (w.used && w.type == 0 && w.destination == millId && w.flag == g.buildings()[cutterId].flag) direct = true;
+    }
+    CHECK(direct);
+    MESSAGE("first log sent to the sawmill after " << ticks << " steps");
+}
+
 TEST_CASE("production: a forester plants trees that grow") {
     Game g(flatMap(40, 40), 7);
     NodePos site{16, 22};

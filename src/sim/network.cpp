@@ -173,6 +173,37 @@ std::optional<int> RoadNetwork::routeCost(u16 from, u16 to) const {
     return r->second;
 }
 
+std::vector<std::pair<u16, int>> RoadNetwork::flagsByCost(u16 from, int maxCost) const {
+    std::vector<std::pair<u16, int>> out;
+    if (!flag(from)) return out;
+    constexpr int kInf = 1 << 30;
+    std::vector<int> cost(flags_.size(), kInf);
+    std::vector<bool> done(flags_.size(), false);
+    cost[from] = 0;
+    for (;;) {
+        u16 best = kNone;
+        for (std::size_t i = 0; i < cost.size(); ++i)
+            if (!done[i] && cost[i] < kInf && (best == kNone || cost[i] < cost[best])) best = static_cast<u16>(i);
+        if (best == kNone) return out;
+        done[best] = true;
+        out.emplace_back(best, cost[best]);
+        const Flag& f = flags_[best];
+        for (int d = 0; d < kDirections; ++d) {
+            u16 n = f.neighbourFlag[static_cast<std::size_t>(d)];
+            u16 r = f.road[static_cast<std::size_t>(d)];
+            if (n == kNone || r == kNone || done[n]) continue;
+            const Road& road = roads_[r];
+            int c = cost[best] + static_cast<int>(road.nodes.size()) + 1;
+            c += road.carrierArrived ? road.load : 10;
+            int wares = 0;
+            for (u16 w : flags_[n].wares) wares += w != kNone;
+            if (wares > 4) c += wares - 3;
+            if (c > maxCost || c >= cost[n]) continue;
+            cost[n] = c;
+        }
+    }
+}
+
 std::optional<std::pair<u16, int>> RoadNetwork::route(u16 from, u16 to) const {
     if (!flag(from) || !flag(to)) return std::nullopt;
     if (from == to) return std::pair<u16, int>{kNone, 0};

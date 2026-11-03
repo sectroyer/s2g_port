@@ -323,6 +323,8 @@ private:
     void requestInputs();
     void constructionRound(Building& b);
     void serveRequests();
+    int wareWant(u16 building, int ware) const;
+    void assignDestinations();
     struct WareRequest {
         u16 building;
         u8 ware;

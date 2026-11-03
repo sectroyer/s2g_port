@@ -232,6 +232,80 @@ void Game::requestInputs() {
     }
 }
 
+// How much building `bi` wants a ware (the game's rule): a construction
+// site waiting for it, its construction weight; a working building with the
+// ware as an input that is not full, (3 x weight + 100 - filled %) / 4; a
+// storehouse, 5; otherwise 0.
+int Game::wareWant(u16 bi, int ware) const {
+    const Building& b = buildings_[bi];
+    const PlayerSettings& st = settings(b.player);
+    const auto w = static_cast<std::size_t>(ware);
+    if (!b.finished) {
+        for (const WareRequest& r : requests_)
+            if (r.building == bi && r.ware == ware) return st.construction[w];
+        return 0;
+    }
+    if (isStorehouse(b)) return 5;
+    const BuildingTypeInfo& info = buildingType(b.type);
+    for (int k = 0; k < 4; ++k) {
+        if (info.input(k) != ware) continue;
+        const int cap = info.inputCapacity(k);
+        if (cap == 0) return 0;
+        const auto ks = static_cast<std::size_t>(k);
+        const int filled = 100 * (b.inputs[ks] + b.inputsOrdered[ks]) / cap;
+        if (filled >= 100) return 0;
+        return (3 * st.weight[static_cast<std::size_t>(b.type)][w] + 100 - filled) / 4;
+    }
+    return 0;
+}
+
+// The destination round (every 80 steps): every ware lying at a flag without
+// a destination searches outwards over the roads (cost up to 245); of the
+// first 10 buildings that want it, the one with the most want less a tenth
+// of the cost (at least 1) gets it.
+void Game::assignDestinations() {
+    constexpr int kMaxCost = 245, kCandidates = 10;
+    std::vector<u16> buildingAt(network_.flagCount(), kNone);
+    for (std::size_t i = 0; i < buildings_.size(); ++i)
+        if (buildings_[i].used && buildings_[i].flag < buildingAt.size()) buildingAt[buildings_[i].flag] = static_cast<u16>(i);
+    for (std::size_t wi = 0; wi < wares_.size(); ++wi) {
+        Ware& w = wares_[wi];
+        if (!w.used || w.flag == kNone || w.destination != kNone || w.carrier != kNone) continue;
+        u16 best = kNone;
+        int bestScore = 0, candidates = 0;
+        for (auto [fl, cost] : network_.flagsByCost(w.flag, kMaxCost)) {
+            if (fl == w.flag) continue;
+            u16 bi = buildingAt[fl];
+            if (bi == kNone || buildings_[bi].player != w.player) continue;
+            int want = wareWant(bi, w.type);
+            if (want <= 0) continue;
+            int score = want > cost / 10 ? want - cost / 10 : 1;
+            if (score > bestScore) best = bi, bestScore = score;
+            if (++candidates >= kCandidates) break;
+        }
+        if (best == kNone) continue;
+        Building& b = buildings_[best];
+        if (!b.finished) {
+            // It takes the place of one of the site's requests.
+            for (auto it = requests_.begin(); it != requests_.end(); ++it)
+                if (it->building == best && it->ware == w.type) {
+                    requests_.erase(it);
+                    break;
+                }
+        } else if (!isStorehouse(b)) {
+            const BuildingTypeInfo& info = buildingType(b.type);
+            for (std::size_t k = 0; k < 4; ++k)
+                if (info.input(static_cast<int>(k)) == w.type) {
+                    ++b.inputsOrdered[k];
+                    break;
+                }
+        }
+        w.destination = best;
+        auto r = network_.nextRoadToward(w.flag, b.flag);
+        w.nextRoad = r ? *r : kNone;
+    }
+}
+
 // A request starts with the player's weight of the building type for the
 // ware (the construction weight for a site).
 void Game::addRequest(u16 building, int ware) {
@@ -284,12 +358,12 @@ void Game::serveRequests() {
     requests_ = std::move(waiting);
 }
 
-// The first product in the output slots goes onto the flag, to the storehouse.
+// The first product in the output slots goes onto the flag; the destination
+// round then finds where it goes.
 bool Game::putOutProduct(Building& b) {
-    u16 store = nearestStorehouse(b.player, b.flag);
     for (u8& slot : b.outputs) {
         if (slot == 0xFF) continue;
-        if (store == kNone || !newWare(b.player, slot, b.flag, store)) return true;  // try again next round
+        if (!newWare(b.player, slot, b.flag, kNone)) return true;  // the flag is full: try again next round
         slot = 0xFF;
         return true;
     }

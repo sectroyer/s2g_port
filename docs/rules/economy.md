@@ -63,9 +63,9 @@ above, within 250) and that has what is needed:
 
 A storehouse needs no worker. A new one starts empty.
 
-*In the port:* all of the above. The original also lets wares and workers
-go to a building that requests them directly, instead of to a storehouse;
-that is not done yet.
+*In the port:* all of the above. Products go directly to a building that
+wants them (see "Where products go"); workers still come from storehouses
+only.
 
 ## Busy roads and donkeys
 
@@ -174,8 +174,13 @@ to reach it (at least 1), decides:
 - a storehouse that takes the ware: 5 (and more for beer, swords and
   shields where they are short).
 
-*In the port:* products go to the nearest storehouse and buildings get
-them by request; the direct delivery above is not done yet. The UI's
+Until then the ware waits at its flag; a ware whose destination is gone
+waits for the next round too. A site's ware takes the place of one of its
+requests; a workshop's counts as on the way.
+
+*In the port:* all of the above, every 80 steps (step + 3 ≡ 0 mod 80).
+Not yet: the extra want of military buildings with soldiers to promote,
+storehouses' accept settings, and the beer and weapon balance. The UI's
 settings window (S) shows the distribution, transport and tool pages, and
 its changes are game commands.
 

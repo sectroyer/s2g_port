@@ -115,6 +115,7 @@ void Game::tick() {
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
     if (tick_ % 240 == 0) requestInputs();
+    if ((tick_ + 3) % 80 == 0) assignDestinations();
     for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }

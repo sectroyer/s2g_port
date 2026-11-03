@@ -95,6 +95,9 @@ public:
     std::optional<u16> nextRoadToward(u16 from, u16 to) const;
     // Cost of that way (nullopt when unreachable within the limit).
     std::optional<int> routeCost(u16 from, u16 to) const;
+    // Every flag reachable from `from` within `maxCost`, cheapest first, with
+    // its cost (the same search and costs; `from` itself first, at 0).
+    std::vector<std::pair<u16, int>> flagsByCost(u16 from, int maxCost) const;
 
     std::size_t flagCount() const { return flags_.size(); }
     template <typename A>

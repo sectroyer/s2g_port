@@ -71,7 +71,8 @@ std::optional<u16> Game::newWare(int player, int type, u16 flagId, u16 destinati
     if (!f) return std::nullopt;
     int slot = freeSlot(*f);
     if (slot < 0) return std::nullopt;
-    auto route = network_.nextRoadToward(flagId, buildings_[destination].flag);
+    std::optional<u16> route = kNone;  // no destination yet: it waits for one
+    if (destination != kNone) route = network_.nextRoadToward(flagId, buildings_[destination].flag);
     if (!route) return std::nullopt;
     Ware w;
     w.used = true;
@@ -144,13 +145,12 @@ void Game::dispatch() {
         --store->stock.people[29];
         r->donkey = *id;
     }
+    // A ware whose building is gone looks for a new destination (the next
+    // destination round).
     for (Ware& w : wares_)
-        if (w.used && w.flag != kNone && !buildings_[w.destination].used) {
-            u16 st = nearestStorehouse(w.player, w.flag);
-            if (st != kNone) w.destination = st, w.nextRoad = kNone;
-        }
+        if (w.used && w.flag != kNone && w.destination != kNone && !buildings_[w.destination].used) w.destination = kNone, w.nextRoad = kNone;
     for (Ware& w : wares_)
-        if (w.used && w.flag != kNone && w.nextRoad == kNone && w.carrier == kNone) {
+        if (w.used && w.flag != kNone && w.destination != kNone && w.nextRoad == kNone && w.carrier == kNone) {
             auto r = network_.nextRoadToward(w.flag, buildings_[w.destination].flag);
             if (r && *r != kNone) w.nextRoad = *r;
         }
