@@ -143,3 +143,39 @@ TEST_CASE("game: a map's animals are placed and wander") {
         if (f.used && f.job == FigureJob::Animal && i < static_cast<int>(start.size())) moved += !(f.pos == start[static_cast<std::size_t>(i++)]);
     CHECK(moved > listed / 2);
 }
+
+#include "sim/ai.h"
+
+TEST_CASE("game: a computer player builds up and expands, deterministically") {
+    REQUIRE_GAME_DIR(vfs);
+    MapFile m = parseMap(vfs->read("DATA/MAPS2/EUROPE.WLD"));
+    auto run = [&](int ticks, int* finished, int* occupied, int* land) {
+        Game g(m, 21);
+        ComputerPlayer ai(0);
+        for (int t = 0; t < ticks; ++t) {
+            ai.update(g);
+            g.tick();
+        }
+        *finished = *occupied = *land = 0;
+        for (const Building& b : g.buildings()) {
+            if (!b.used || b.player != 0) continue;
+            *finished += b.finished;
+            *occupied += b.occupied;
+        }
+        for (int y = 0; y < g.world().height(); ++y)
+            for (int x = 0; x < g.world().width(); ++x) *land += g.world().owner({x, y}) == 0;
+        return g.stateHash();
+    };
+    int finished = 0, occupied = 0, land = 0;
+    Game start(m, 21);
+    int land0 = 0;
+    for (int y = 0; y < start.world().height(); ++y)
+        for (int x = 0; x < start.world().width(); ++x) land0 += start.world().owner({x, y}) == 0;
+    auto h1 = run(20000, &finished, &occupied, &land);
+    MESSAGE("after 20000 steps: " << finished << " buildings, " << occupied << " military occupied, land " << land0 << " -> " << land);
+    CHECK(finished >= 6);
+    CHECK(occupied >= 1);
+    CHECK(land > land0);
+    int f2, o2, l2;
+    CHECK(run(20000, &f2, &o2, &l2) == h1);
+}

@@ -15,7 +15,8 @@
 // click or Esc cancels the road. B toggles build mode (building-quality icons;
 // [ and ] choose the building, shown in the title; a click places it).
 // Alt+click on an enemy military building or headquarters attacks it with up
-// to 10 soldiers.
+// to 10 soldiers. The other players are played by the computer (--computer:
+// player 1 too, to watch).
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -28,6 +29,7 @@
 #include "render/minimap.h"
 #include "sim/game.h"
 #include "sim/road_plan.h"
+#include "sim/ai.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -60,6 +62,7 @@ struct App {
     s2::BobSet jobs;
     s2::BobSet carriers;
     std::optional<s2::RoadPlan> roadPlan;  // a road being laid out
+    std::vector<s2::ComputerPlayer> computers;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -85,6 +88,7 @@ struct Options {
     bool demo = false;
     int demoTicks = 40;
     bool buildMode = false;
+    bool computerAll = false;  // player 0 is played by the computer too
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -97,6 +101,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--computer") {
+            o.computerAll = true;
             continue;
         }
         if (a == "--build-mode") {
@@ -146,7 +154,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--build-mode]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -254,6 +262,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->roadPlan->extendTo({hqFlag.x + 2, hqFlag.y - 4});
         app->roadPlan->extendTo({hqFlag.x + 5, hqFlag.y - 6});
     }
+    // Every player but the human one (0) is played by the computer.
+    for (const auto& hq : app->game->headquarters())
+        if (hq.player != 0 || opts->computerAll) app->computers.emplace_back(hq.player);
+    if (opts->computerAll && !opts->demo)
+        for (int i = 0; i < opts->demoTicks; ++i) {
+            for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
+            app->game->tick();
+        }
     app->buildMode = opts->buildMode;
     updateTitle(*app);
     app->view->centerOnNode(cx, cy);
@@ -391,7 +407,10 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     SDL_RenderClear(app->renderer);
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
-    for (int i = 0; i < steps; ++i) app->game->tick();
+    for (int i = 0; i < steps; ++i) {
+        for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
+        app->game->tick();
+    }
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->setQualityOverlay(app->buildMode ? 0 : -1);
     app->view->draw(w, h, SDL_GetTicks());

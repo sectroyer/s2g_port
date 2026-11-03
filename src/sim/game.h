@@ -129,6 +129,9 @@ public:
 
     static constexpr int kStartGoodsFactor = 2;  // normal start-goods setting
 
+    // Soldiers are sent from buildings within this many nodes of the target.
+    static constexpr int kAttackRange = 20;
+
     // True if `type` may be placed at `pos` (building quality vs. its size).
     bool buildingFits(NodePos pos, int type) const;
 
@@ -198,7 +201,6 @@ private:
     void resolveLandLoss();
     void sendSoldierHome(Figure& f);
     static constexpr int kFightRoundSteps = 16;
-    static constexpr int kAttackRange = 20;
 
     // Animals (game_animals.cpp).
     void placeMapAnimals(const MapFile& map);

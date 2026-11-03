@@ -34,6 +34,7 @@ add_library(s2sim STATIC
   sim/roads.cpp
   sim/network.cpp
   sim/game.cpp
+  sim/ai.cpp
   sim/road_plan.cpp
   sim/game_economy.cpp
   sim/game_production.cpp
