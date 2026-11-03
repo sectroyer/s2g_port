@@ -293,6 +293,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 s2::NodePos n = app->game->world().wrap(hq.x + (d % 3 - 1) * r, hq.y + (d / 3 == 0 ? r : -r));
                 app->action.open(*app->game, 0, n, 40, 40);
             }
+        app->action.hover(70, 75);  // over the first button: its name in the title
     }
     app->buildMode = opts->buildMode;
     updateTitle(*app);

@@ -41,6 +41,8 @@ sawmill 33, fortress 9, headquarters 0.
   background tiled;
 - buttons as a background texture with a light and dark edge;
 - text with the game fonts, tinted through their player-colour pixels.
+  Starting the ramp at palette index 1 gives the game's yellow text
+  (`roemerpal` 1–4 run from yellow to orange).
 
 The action window opens on a free node of the player's land and offers a
 flag and every building that fits there, with the building's name in the

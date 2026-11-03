@@ -54,7 +54,7 @@ public:
     // Text in game encoding; `color` is the player-colour ramp used to tint it.
     void text(float x, float y, std::string_view gameText, FontSize size = FontSize::Normal, int color = kTextYellow);
     float textWidth(std::string_view gameText, FontSize size = FontSize::Normal) const;
-    static constexpr int kTextYellow = 0x40;
+    static constexpr int kTextYellow = 1;  // palette 1..4: yellow to orange
 
 private:
     struct Tex {
