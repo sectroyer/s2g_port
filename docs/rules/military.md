@@ -56,8 +56,43 @@ radius (see [territory.md](territory.md)).
 - Land is recomputed from the headquarters, harbours and every occupied
   military building, in building order.
 
+## Attacks and fights
+
+The game's rules:
+
+- **Hit points:** rank job − 19, so a private has 3 and a general 7.
+- **A blow:** the striker's value is `(job − 21) × 10 + 60` (70 for a
+  private up to 110 for a general), and the other soldier's value is
+  computed the same way.
+  - Draw r in 0…130: if the striker's value ≤ r, the blow misses.
+  - Otherwise draw r2 in 0…160: if the other's value > r2 the blow is
+    blocked, else it hits and costs one hit point.
+  - A private hits a private with chance 70/131 × 91/161 ≈ 0.30 per blow.
+- **Turns:** attacker and defender strike in turn, round by round.
+- **Defenders:** when an attacker reaches the building's flag, a defender
+  comes out (the strongest inside). Others wait their turn; a winning
+  attacker takes on the next defender.
+- **Capture:** with no defender left, a military building changes owner:
+  the winner goes in, the building's roads go, and its flag passes to the
+  winner. A headquarters is destroyed instead.
+- **Land loss:** land is then recomputed. Buildings and flags (with their
+  roads and wares) left on land their player lost are removed.
+- **Reinforcements:** a building under attack keeps asking for soldiers.
+  Its defenders that are outside still count as its own.
+
+*In the port:*
+- An attack (`Attack` command; Alt+click in the app) takes soldiers,
+  strongest first, from the player's headquarters and military buildings
+  within 20 nodes of the target. Each military building keeps one.
+  The soldiers walk off-road to the target's flag.
+- Approximations: the 20-node range, one round every 16 steps, a defender
+  who wins goes back in healed, and fights are not animated yet. A
+  destroyed building simply disappears; the original burns it.
+
 Still to do:
 - the original's order of territory sources (building field +26);
 - destroying objects on land that is lost;
 - promotion with coins;
-- attacks and fights.
+- fight animations and burning buildings;
+- the original attack range and who may be sent;
+- soldiers healing in buildings.

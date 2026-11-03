@@ -63,6 +63,10 @@ public:
     // Removes a road: unlinks both flags, then rewrites the road layer with
     // type 0 (clearing segments and node marks, updating building quality).
     bool removeRoad(u16 id);
+    // Removes a flag with every road at it (its object is cleared).
+    bool removeFlag(u16 id);
+    // Hands a flag to another player (a captured building's flag); its roads go.
+    void takeOverFlag(u16 id, int player);
 
     // Counts one ware picked up on a normal road; at 100 the road becomes a
     // donkey road (road layer type 2, its flags type 2). True when it did.

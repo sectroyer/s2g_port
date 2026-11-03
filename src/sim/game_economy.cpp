@@ -145,6 +145,11 @@ void Game::dispatch() {
         r->donkey = *id;
     }
     for (Ware& w : wares_)
+        if (w.used && w.flag != kNone && !buildings_[w.destination].used) {
+            u16 st = nearestStorehouse(w.player, w.flag);
+            if (st != kNone) w.destination = st, w.nextRoad = kNone;
+        }
+    for (Ware& w : wares_)
         if (w.used && w.flag != kNone && w.nextRoad == kNone && w.carrier == kNone) {
             auto r = network_.nextRoadToward(w.flag, buildings_[w.destination].flag);
             if (r && *r != kNone) w.nextRoad = *r;
@@ -158,6 +163,10 @@ void Game::figureReady(u16 id) {
         case FigureState::GoingOut:
         case FigureState::Working:
         case FigureState::Returning: workerReady(id, f); return;  // building workers (any job, helpers too)
+        case FigureState::Attacking:
+        case FigureState::Fighting:
+        case FigureState::Defending:
+        case FigureState::SoldierHome: soldierReady(id, f); return;
         default: break;
     }
     switch (f.job) {

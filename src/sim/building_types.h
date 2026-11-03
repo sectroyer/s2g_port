@@ -83,6 +83,7 @@ struct Building {
     // and whether the first one has arrived (it then claims land).
     std::array<int, 5> soldiers{};
     int soldiersComing = 0;
+    int defendersOut = 0;  // soldiers outside fighting for it (still its own)
     bool occupied = false;
 };
 

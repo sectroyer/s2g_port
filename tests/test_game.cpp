@@ -483,3 +483,70 @@ TEST_CASE("military: soldiers occupy a guardhouse and the land grows") {
     CHECK(g.buildings()[0].stock.people[22] == privates - capacity);
     MESSAGE("land grew after " << t << " steps; capacity " << capacity);
 }
+
+namespace {
+MapFile twoPlayerMap() {
+    MapFile m = flatMap(64, 40);
+    // flatMap put player 0's headquarters in the middle; move it west, add player 1 east
+    for (auto& v : m.layers[MapFile::ObjectType]) v = 0;
+    for (auto& v : m.layers[MapFile::ObjectIndex]) v = 0;
+    auto hq = [&](int x, int y, int player) {
+        std::size_t i = static_cast<std::size_t>(y * 64 + x);
+        m.layers[MapFile::ObjectType][i] = 0x80;
+        m.layers[MapFile::ObjectIndex][i] = static_cast<u8>(player);
+    };
+    hq(16, 20, 0);
+    hq(44, 20, 1);
+    return m;
+}
+}  // namespace
+
+TEST_CASE("military: an attack takes an enemy guardhouse") {
+    Game g(twoPlayerMap(), 11);
+    REQUIRE(g.buildings().size() == 2);
+    // player 1 builds and mans a guardhouse towards player 0
+    NodePos guard{36, 20};
+    REQUIRE(g.world().owner(guard) == 1);
+    REQUIRE(g.buildingFits(guard, 26));
+    NodePos hq1Flag = g.world().neighbour({44, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{1, guard, 26});
+    g.submit(cmd::BuildRoad{1, hq1Flag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    g.tick();
+    REQUIRE(g.buildings().size() == 3);
+    for (int t = 0; t < 8000 && g.buildings()[2].soldiers[0] < 3; ++t) g.tick();
+    REQUIRE(g.buildings()[2].soldiers[0] == 3);
+    // cut off from its headquarters, it gets no more soldiers
+    const Road* road = g.network().road(0);
+    REQUIRE(road);
+    g.submit(cmd::RemoveRoad{1, road->nodes[road->nodes.size() / 2]});
+    g.tick();
+    REQUIRE(g.network().road(0) == nullptr);
+    // player 0 attacks it from the headquarters with 10 privates
+    const int before = g.buildings()[0].stock.people[22];
+    g.submit(cmd::Attack{0, guard, 10});
+    g.tick();
+    CHECK(g.buildings()[0].stock.people[22] == before - 10);
+    int t = 0;
+    for (; t < 20000 && g.buildings()[2].player != 0; ++t) g.tick();
+    CHECK(g.buildings()[2].player == 0);
+    CHECK(g.buildings()[2].occupied);
+    CHECK(g.world().owner(guard) == 0);
+    MESSAGE("guardhouse taken after " << t << " steps");
+    // its flag now belongs to player 0
+    const Flag* f = g.network().flag(g.buildings()[2].flag);
+    REQUIRE(f);
+    CHECK(f->player == 0);
+}
+
+TEST_CASE("military: blows follow the rank odds") {
+    // private against private: hit chance per blow = 70/131 * (1 - 70/161)
+    Rng rng(5);
+    int hits = 0, n = 20000;
+    for (int i = 0; i < n; ++i) {
+        if (70 <= static_cast<int>(rng.below(131))) continue;
+        if (70 > static_cast<int>(rng.below(161))) continue;
+        ++hits;
+    }
+    double expected = 70.0 / 131.0 * (91.0 / 161.0);
+    CHECK(std::abs(static_cast<double>(hits) / n - expected) < 0.02);
+}

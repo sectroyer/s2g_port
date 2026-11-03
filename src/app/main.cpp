@@ -14,6 +14,8 @@
 // current end again) builds it. Backspace takes back the last segment, right
 // click or Esc cancels the road. B toggles build mode (building-quality icons;
 // [ and ] choose the building, shown in the title; a click places it).
+// Alt+click on an enemy military building or headquarters attacks it with up
+// to 10 soldiers.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -357,6 +359,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     game.submit(s2::cmd::BuildRoad{kPlayer, plan.start(), plan.end(), plan.type(), plan.steps()});
                     app->roadPlan.reset();
                 }
+            } else if (SDL_GetModState() & SDL_KMOD_ALT) {
+                game.submit(s2::cmd::Attack{kPlayer, *node, 10});  // an enemy building
             } else if (app->buildMode) {
                 game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
             } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {

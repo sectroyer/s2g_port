@@ -143,6 +143,7 @@ void Game::execute(const Command& c) {
             if (g.world_.owner(b.pos) != b.player || !g.buildingFits(b.pos, b.type)) return;
             g.addBuilding(b.player, b.pos, b.type, false);
         }
+        void operator()(const cmd::Attack& a) { g.attack(a); }
         void operator()(const cmd::RemoveRoad& r) {
             NodePos p = g.world_.wrap(r.node.x, r.node.y);
             for (std::size_t i = 0; i < g.network_.roadCount(); ++i) {
@@ -225,6 +226,7 @@ std::uint64_t Game::stateHash() const {
     for (const Figure& f : figures_.all()) {
         h.byte(f.task);
         h.byte(f.species);
+        h.byte(static_cast<u8>(f.hp));
         h.u16v(f.hunter);
         h.u16v(f.ware);
         h.u16v(static_cast<u16>(f.roadIndex));
@@ -240,6 +242,7 @@ std::uint64_t Game::stateHash() const {
         for (int v : b.inputsOrdered) h.byte(static_cast<u8>(v));
         for (int v : b.soldiers) h.byte(static_cast<u8>(v));
         h.byte(static_cast<u8>(b.soldiersComing | b.occupied << 7));
+        h.byte(static_cast<u8>(b.defendersOut));
         h.u16v(static_cast<u16>(b.counter));
         for (int v : b.delivered) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));

@@ -106,6 +106,24 @@ bool RoadNetwork::removeRoad(u16 id) {
     return true;
 }
 
+bool RoadNetwork::removeFlag(u16 id) {
+    if (!flag(id)) return false;
+    for (int d = 0; d < kDirections; ++d)
+        if (flags_[id].road[static_cast<std::size_t>(d)] != kNone) removeRoad(flags_[id].road[static_cast<std::size_t>(d)]);
+    NodePos p = flags_[id].pos;
+    if ((world_.object(p) & 0xC000) == 0x8000) world_.setObject(p, 0);
+    flags_[id] = Flag{};
+    updateBuildQualityNeighbourhood(world_, p);
+    return true;
+}
+
+void RoadNetwork::takeOverFlag(u16 id, int player) {
+    if (!flag(id)) return;
+    for (int d = 0; d < kDirections; ++d)
+        if (flags_[id].road[static_cast<std::size_t>(d)] != kNone) removeRoad(flags_[id].road[static_cast<std::size_t>(d)]);
+    flags_[id].player = player;
+}
+
 RoadError RoadNetwork::connect(u16 startFlag, NodePos target, RoadType type, u16* outRoad) {
     const Flag* s = flag(startFlag);
     if (!s) return RoadError::Invalid;

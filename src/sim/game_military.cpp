@@ -21,7 +21,7 @@ void Game::requestSoldiers() {
         if (!info.military()) continue;
         int inside = 0;
         for (int n : b.soldiers) inside += n;
-        if (inside + b.soldiersComing >= info.soldierCapacity()) continue;
+        if (inside + b.soldiersComing + b.defendersOut >= info.soldierCapacity()) continue;
         u16 storeId = nearestStorehouse(b.player, b.flag, [](const Building& st) {
             for (int r = 0; r < kSoldierRanks; ++r)
                 if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] > 0) return true;

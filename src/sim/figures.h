@@ -35,6 +35,10 @@ enum class FigureState : u8 {
     GoingOut,      // a worker walking off-road to where it works
     Working,       // working there (felling, planting...)
     Returning,     // walking back to its building
+    Attacking,     // a soldier on its way to an enemy building, or at its flag
+    Fighting,      // a soldier in a fight at a flag
+    Defending,     // a defender stepping out of its building to its flag
+    SoldierHome,   // a soldier walking back home (into a building or storehouse)
 };
 
 struct Figure {
@@ -56,7 +60,8 @@ struct Figure {
     u8 carryItem = 0xFF;         // ware graphic (CARRIER.BOB block) while carrying a product (0xFF: none)
     NodePos workPos;             // where a worker works
     u8 species = 0;              // animals
-    u16 hunter = 0xFFFF;         // animals: the hunter after it; hunters: their animal
+    u16 hunter = 0xFFFF;         // animals: the hunter after it; hunters: their animal; soldiers: their opponent
+    int hp = 0;                  // soldiers in a fight
     int target = 0;              // carriers: road index it heads for
 };
 

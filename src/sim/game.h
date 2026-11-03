@@ -54,13 +54,18 @@ struct PlaceBuilding {
     NodePos pos;
     int type;
 };
+struct Attack {
+    int player;
+    NodePos target;  // the enemy building's node
+    int soldiers;    // how many to send at most
+};
 struct RemoveRoad {
     int player;
     NodePos node;  // any node of the road (not a flag)
 };
 }  // namespace cmd
 
-using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad>;
+using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -181,6 +186,15 @@ private:
     void requestSoldiers();
     void soldierArrived(Building& b, int job);
     void updateTerritory();
+    void attack(const cmd::Attack& a);
+    void soldierReady(u16 id, Figure& f);
+    void fightRound(u16 id, Figure& f);
+    void captureBuilding(u16 building, Figure& winner);
+    void destroyBuilding(u16 building);
+    void resolveLandLoss();
+    void sendSoldierHome(Figure& f);
+    static constexpr int kFightRoundSteps = 16;
+    static constexpr int kAttackRange = 20;
 
     // Animals (game_animals.cpp).
     void placeMapAnimals(const MapFile& map);
