@@ -17,7 +17,7 @@
 // [ and ] choose the building, shown in the title; a click places it).
 // Alt+click on an enemy military building or headquarters attacks it with up
 // to 10 soldiers. The other players are played by the computer (--computer:
-// player 1 too, to watch).
+// player 1 too, to watch). F5 saves the game, F9 loads it again.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -114,6 +114,8 @@ struct Options {
     int openInfoType = s2::kBuildingHeadquarters;
     bool music = true;
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
+    std::optional<std::string> load;  // a saved game to start from
+    std::optional<std::string> save;  // write the game here once started (after --ticks)
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -164,6 +166,8 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--zoom") o.zoom = std::stof(*v);
         else if (a == "--screenshot") o.screenshot = *v;
         else if (a == "--ticks") o.demoTicks = std::stoi(*v);
+        else if (a == "--load") o.load = *v;
+        else if (a == "--save") o.save = *v;
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -190,13 +194,15 @@ bool saveScreenshot(SDL_Renderer* ren, const std::string& path) {
 }  // namespace
 
 void updateTitle(struct App& app);
+bool loadGameFrom(App& app, const std::string& path);
+bool saveGameTo(const App& app, const std::string& path);
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -382,6 +388,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         g.submit(s2::cmd::Attack{0, guard, 10});
         for (int t = 0; t < opts->demoTicks; ++t) g.tick();
     }
+    if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
+    if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
     app->game->takeSoundEvents();  // nothing from the steps run before the first frame
     app->buildMode = opts->buildMode;
     updateTitle(*app);
@@ -406,6 +414,41 @@ void updateTitle(App& app) {
     SDL_SetWindowTitle(app.window, title.c_str());
 }
 
+// The quick save: one file in the user's data folder.
+std::string quickSavePath() {
+    char* dir = SDL_GetPrefPath("s2g", "s2g");
+    std::string path = dir ? std::string(dir) + "quicksave.s2s" : "quicksave.s2s";
+    SDL_free(dir);
+    return path;
+}
+
+bool saveGameTo(const App& app, const std::string& path) {
+    s2::Bytes data = app.game->save();
+    SDL_IOStream* f = SDL_IOFromFile(path.c_str(), "wb");
+    if (!f) return false;
+    bool ok = SDL_WriteIO(f, data.data(), data.size()) == data.size();
+    SDL_CloseIO(f);
+    return ok;
+}
+
+bool loadGameFrom(App& app, const std::string& path) {
+    std::size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    if (!data) return false;
+    try {
+        app.game->load(s2::ByteSpan(static_cast<const s2::u8*>(data), size));
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "could not load %s: %s\n", path.c_str(), e.what());
+        SDL_free(data);
+        return false;
+    }
+    SDL_free(data);
+    app.roadPlan.reset();
+    app.action.close();
+    app.info.close();
+    return true;
+}
+
 SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     auto* app = static_cast<App*>(appstate);
     float density = SDL_GetWindowPixelDensity(app->window);
@@ -416,6 +459,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 case SDLK_ESCAPE:
                     if (!app->roadPlan) return SDL_APP_SUCCESS;
                     app->roadPlan.reset();
+                    break;
+                case SDLK_F5:
+                    if (saveGameTo(*app, quickSavePath())) std::fprintf(stderr, "saved to %s\n", quickSavePath().c_str());
+                    break;
+                case SDLK_F9:
+                    if (loadGameFrom(*app, quickSavePath())) std::fprintf(stderr, "loaded %s\n", quickSavePath().c_str());
                     break;
                 case SDLK_BACKSPACE:
                     if (app->roadPlan && !app->roadPlan->undo()) app->roadPlan.reset();

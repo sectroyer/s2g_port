@@ -20,6 +20,10 @@ struct Flag {
     std::array<u16, kDirections> road{kNone, kNone, kNone, kNone, kNone, kNone};
     std::array<u16, kFlagWareSlots> wares{kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone};
     u8 type = 1;  // 1 normal, 2 on a donkey road (drawn with the second flag sprites)
+    template <typename A>
+    void serialize(A& a) {
+        io(a, used), io(a, player), io(a, pos), io(a, neighbourFlag), io(a, road), io(a, wares), io(a, type);
+    }
 };
 
 struct Road {
@@ -34,6 +38,11 @@ struct Road {
     u16 startFlag = kNone;
     u16 endFlag = kNone;
     std::vector<NodePos> nodes;  // intermediate nodes (without the two flags)
+    template <typename A>
+    void serialize(A& a) {
+        io(a, used), io(a, type), io(a, carrier), io(a, donkey), io(a, traffic), io(a, donkeyOnTheWay), io(a, carrierArrived), io(a, load);
+        io(a, startFlag), io(a, endFlag), io(a, nodes);
+    }
 };
 
 // Why creating a road failed (the game's error codes).
@@ -88,6 +97,10 @@ public:
     std::optional<int> routeCost(u16 from, u16 to) const;
 
     std::size_t flagCount() const { return flags_.size(); }
+    template <typename A>
+    void serialize(A& a) {
+        io(a, flags_), io(a, roads_);
+    }
     std::size_t roadCount() const { return roads_.size(); }
 
 private:

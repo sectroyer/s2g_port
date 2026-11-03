@@ -1,0 +1,34 @@
+# Saved games (the port's own format)
+
+The port saves the complete simulation state in its own format, not the
+original game's. Writing and loading use the same code (`serialize` in each
+class), so every field is written and read in the same order.
+
+```
+u32 magic   0x53325053
+u32 version 1
+the state, little-endian, no padding:
+  world:     width, height, landscape, then every layer (u32 length + bytes):
+             altitude, terrain up/down, roads, quality, shading, owner,
+             influence, resources, objects (u16 each), start positions
+  network:   flags, roads (every field, with their ware slots and nodes)
+  figures:   the shared walking-speed rotation, every figure
+  rng, step counter, pending commands (step, kind, fields),
+  headquarters, buildings, wares, ware requests, the players' nations,
+  the world sweep and spawner counters
+```
+
+Containers are written as a u32 count followed by the elements; optional
+values as a bool followed by the value.
+
+A loaded game is the same game: it has the same state hash, and goes on
+exactly as the saved one would have.
+
+In the app: F5 saves to `quicksave.s2s` in the user's data folder, F9 loads
+it. `--save FILE` writes the game after `--ticks`, `--load FILE` starts from
+a saved game.
+
+What is not saved:
+- the computer players' timers, which start afresh;
+- the camera;
+- open windows.

@@ -11,6 +11,7 @@
 #include <deque>
 #include <functional>
 #include <utility>
+#include <stdexcept>
 #include <variant>
 
 namespace s2 {
@@ -30,6 +31,10 @@ public:
     // Uniform in [0, n).
     std::uint32_t below(std::uint32_t n) { return n ? next() % n : 0; }
     std::uint32_t state() const { return state_; }
+    template <typename A>
+    void serialize(A& a) {
+        io(a, state_);
+    }
 
 private:
     std::uint32_t state_;
@@ -41,6 +46,10 @@ namespace cmd {
 struct PlaceFlag {
     int player;
     NodePos pos;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos);
+    }
 };
 struct BuildRoad {
     int player;
@@ -50,28 +59,52 @@ struct BuildRoad {
     // If given, the road follows these steps from `from` (as laid out with a
     // RoadPlan); `to` is then ignored.
     std::vector<Dir> steps = {};
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, from), io(a, to), io(a, type), io(a, steps);
+    }
 };
 struct PlaceBuilding {
     int player;
     NodePos pos;
     int type;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos), io(a, type);
+    }
 };
 struct DestroyBuilding {
     int player;
     NodePos pos;  // the building's node
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos);
+    }
 };
 struct RemoveFlag {
     int player;
     NodePos pos;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos);
+    }
 };
 struct Attack {
     int player;
     NodePos target;  // the enemy building's node
     int soldiers;    // how many to send at most
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, target), io(a, soldiers);
+    }
 };
 struct RemoveRoad {
     int player;
     NodePos node;  // any node of the road (not a flag)
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, node);
+    }
 };
 }  // namespace cmd
 
@@ -81,6 +114,25 @@ using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding,
 struct ScheduledCommand {
     std::uint64_t tick;
     Command command;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, tick);
+        u8 kind = static_cast<u8>(command.index());
+        io(a, kind);
+        if constexpr (A::kReading) {
+            switch (kind) {
+                case 0: command = cmd::PlaceFlag{}; break;
+                case 1: command = cmd::BuildRoad{}; break;
+                case 2: command = cmd::PlaceBuilding{}; break;
+                case 3: command = cmd::RemoveRoad{}; break;
+                case 4: command = cmd::Attack{}; break;
+                case 5: command = cmd::DestroyBuilding{}; break;
+                case 6: command = cmd::RemoveFlag{}; break;
+                default: throw std::runtime_error("save game: bad command");
+            }
+        }
+        std::visit([&](auto& c) { c.serialize(a); }, command);
+    }
 };
 
 // Converts wall-clock time into simulation steps exactly like the original:
@@ -147,6 +199,13 @@ public:
     };
     std::vector<SoundEvent> takeSoundEvents() { return std::exchange(soundEvents_, {}); }
 
+    // Saving and loading: the whole state in the port's own format (see
+    // docs/formats/savegame.md). load() replaces this game's state.
+    Bytes save() const;
+    void load(ByteSpan data);
+    static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
+    static constexpr u32 kSaveVersion = 1;
+
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
 
@@ -170,6 +229,12 @@ public:
     static constexpr int kButcherSteps = 32;
 
 private:
+    template <typename A>
+    void serialize(A& a) {
+        io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
+        io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
+        io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
+    }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
 
@@ -204,6 +269,10 @@ private:
     struct WareRequest {
         u16 building;
         u8 ware;
+        template <typename A>
+        void serialize(A& a) {
+            io(a, building), io(a, ware);
+        }
     };
     std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);

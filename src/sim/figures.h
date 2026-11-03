@@ -16,6 +16,11 @@ public:
     // Speed for a step from altitude `from` to altitude `to` (low 7 bits).
     int next(int from, int to);
 
+    template <typename A>
+    void serialize(A& a) {
+        io(a, rotation_);
+    }
+
 private:
     int rotation_ = 0;  // shared by all figures, like the original's counter
 };
@@ -65,6 +70,12 @@ struct Figure {
     bool animating = false;      // playing a work animation
     u16 animIndex = 0, animBack = 0;
     int target = 0;              // carriers: road index it heads for
+    template <typename A>
+    void serialize(A& a) {
+        io(a, used), io(a, player), io(a, job), io(a, state), io(a, pos), io(a, walkDir), io(a, distance), io(a, speed), io(a, path);
+        io(a, road), io(a, roadIndex), io(a, ware), io(a, building), io(a, workTimer), io(a, task), io(a, carryItem), io(a, workPos);
+        io(a, species), io(a, hunter), io(a, hp), io(a, animating), io(a, animIndex), io(a, animBack), io(a, target);
+    }
 };
 
 // How a job is drawn (the game's per-nation job table): a block of JOBS.BOB
@@ -93,6 +104,10 @@ public:
     std::vector<u16> step();
 
     const std::vector<Figure>& all() const { return figures_; }
+    template <typename A>
+    void serialize(A& a) {
+        io(a, speed_), io(a, figures_);
+    }
     Figure& at(u16 id) { return figures_[id]; }
     // Starts walking one step in direction `d`.
     void walk(Figure& f, Dir d);

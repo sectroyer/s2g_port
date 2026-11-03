@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/serialize.h"
 #include "core/types.h"
 
 #include <array>
@@ -52,6 +53,10 @@ constexpr int kJobTypes = 30;
 struct Inventory {
     std::array<int, kWareTypes> wares{};
     std::array<int, kJobTypes> people{};
+    template <typename A>
+    void serialize(A& a) {
+        io(a, wares), io(a, people);
+    }
 };
 
 struct Building {
@@ -84,11 +89,18 @@ struct Building {
     std::array<int, 5> soldiers{};
     int soldiersComing = 0;
     int defendersOut = 0;  // soldiers outside fighting for it (still its own)
-    int promotionCounter = 0;
+    int promotionCounter = 0;  // grows by the building's size every 48 steps; > 20: promote
+    bool occupied = false;
     // A workshop's work animation (ROM_ANIM.DAT), while it plays.
     bool animating = false;
-    u16 animIndex = 0, animBack = 0;  // grows by the building's size every 48 steps; > 20: promote
-    bool occupied = false;
+    u16 animIndex = 0, animBack = 0;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, used), io(a, type), io(a, player), io(a, pos), io(a, flag), io(a, finished), io(a, stock), io(a, ordered), io(a, delivered);
+        io(a, builtIn), io(a, counter), io(a, builder), io(a, builderPresent), io(a, workerRequested), io(a, workerHome), io(a, waiting);
+        io(a, waitCount), io(a, exhausted), io(a, outputs), io(a, inputs), io(a, inputsOrdered), io(a, alternate), io(a, soldiers);
+        io(a, soldiersComing), io(a, defendersOut), io(a, promotionCounter), io(a, occupied), io(a, animating), io(a, animIndex), io(a, animBack);
+    }
 };
 
 // Starting stock of a headquarters, before multiplying by the start-goods

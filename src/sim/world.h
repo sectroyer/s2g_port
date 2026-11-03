@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/serialize.h"
 #include "formats/map.h"
 
 #include <array>
@@ -13,6 +14,10 @@ constexpr int kDirections = 6;
 struct NodePos {
     int x = 0, y = 0;
     bool operator==(const NodePos&) const = default;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, x), io(a, y);
+    }
 };
 
 // Building quality: what may be placed on a node (low 3 bits of the quality layer).
@@ -57,10 +62,21 @@ public:
     // Player start positions taken from the map's HQ markers (object type 0x80,
     // index = player), which are removed from the object layer.
     struct StartPos {
+        template <typename A>
+        void serialize(A& a) {
+            io(a, player), io(a, pos);
+        }
         int player;
         NodePos pos;
     };
     const std::vector<StartPos>& startPositions() const { return starts_; }
+
+    template <typename A>
+    void serialize(A& a) {
+        io(a, w_), io(a, h_), io(a, landscape_);
+        io(a, altitude_), io(a, terrainUp_), io(a, terrainDown_), io(a, roads_), io(a, quality_), io(a, shading_);
+        io(a, owner_), io(a, influence_), io(a, resources_), io(a, objects_), io(a, starts_);
+    }
 
     // Terrain ids of the six triangles around a node, in the game's order.
     std::array<u8, 6> trianglesAround(NodePos p) const;

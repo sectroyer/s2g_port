@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/serialize.h"
 #include "core/types.h"
 
 namespace s2 {
@@ -18,6 +19,10 @@ struct Ware {
     u16 carrier = 0xFFFF;       // figure carrying or about to fetch it
     u16 destination = 0xFFFF;   // building it is going to
     u16 nextRoad = 0xFFFF;      // road it leaves its flag by (0xFFFF: no way yet)
+    template <typename A>
+    void serialize(A& a) {
+        io(a, used), io(a, type), io(a, player), io(a, flag), io(a, carrier), io(a, destination), io(a, nextRoad);
+    }
 };
 
 // Graphics of each ware (the game's ware table): the map archive sprite is

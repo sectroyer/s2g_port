@@ -193,6 +193,24 @@ void Game::execute(const Command& c) {
     std::visit(Visitor{*this}, c);
 }
 
+Bytes Game::save() const {
+    Writer w;
+    u32 magic = kSaveMagic, version = kSaveVersion;
+    w.raw(magic), w.raw(version);
+    const_cast<Game*>(this)->serialize(w);  // writing does not change anything
+    return std::move(w.out);
+}
+
+void Game::load(ByteSpan data) {
+    Reader r{data};
+    u32 magic = 0, version = 0;
+    r.raw(magic), r.raw(version);
+    if (magic != kSaveMagic) throw std::runtime_error("not a saved game");
+    if (version != kSaveVersion) throw std::runtime_error("saved game of another version");
+    serialize(r);
+    soundEvents_.clear();
+}
+
 std::uint64_t Game::stateHash() const {
     Fnv h;
     h.u64v(tick_);

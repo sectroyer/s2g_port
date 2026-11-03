@@ -633,3 +633,28 @@ TEST_CASE("commands: demolish a building, remove a flag") {
     g.tick();
     CHECK(g.buildings()[0].used);
 }
+
+TEST_CASE("save game: a loaded game is the same and goes on the same") {
+    MapFile m = flatMap(40, 40);
+    for (NodePos t : {NodePos{11, 22}, NodePos{12, 24}, NodePos{11, 26}}) setObject(m, t, grownTree(0));
+    Game g(m, 9);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, {16, 22}, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour({16, 22}, Dir::SouthEast)}, 1);
+    g.submit(cmd::PlaceBuilding{0, {24, 22}, 5});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour({24, 22}, Dir::SouthEast)}, 2);
+    for (int t = 0; t < 2500; ++t) g.tick();
+    g.submit(cmd::PlaceFlag{0, {20, 26}}, g.currentTick() + 5);  // still pending when saved
+    Bytes saved = g.save();
+    Game h(flatMap(8, 8), 1);  // any game: loading replaces everything
+    h.load(saved);
+    CHECK(h.stateHash() == g.stateHash());
+    CHECK(h.currentTick() == g.currentTick());
+    for (int t = 0; t < 3000; ++t) g.tick(), h.tick();
+    CHECK(h.stateHash() == g.stateHash());
+    CHECK(h.network().flagAt({20, 26}).has_value());
+    // not a saved game
+    Bytes junk(16, 0);
+    CHECK_THROWS(h.load(junk));
+    MESSAGE("saved game: " << saved.size() << " bytes");
+}
