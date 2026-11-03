@@ -33,6 +33,9 @@ public:
     Ui& operator=(const Ui&) = delete;
 
     void setScale(float s) { scale_ = s; }
+    // The game's mouse pointer (RESOURCE.DAT `handa`) as the system cursor,
+    // scaled by `factor`; nullptr if it is missing.
+    SDL_Cursor* createCursor(int factor) const;
     float scale() const { return scale_; }
 
     // Game font sizes (RESOURCE.DAT font09, font11, font14).
@@ -50,6 +53,8 @@ public:
     // A picture centred in `r`.
     void ioIcon(int index, SDL_FRect r);
     void buildingIcon(int nation, int gfx, SDL_FRect r);
+    // A RESOURCE.DAT picture by name, top-left at (x, y); returns its size.
+    SDL_FPoint resourcePicture(std::string_view name, float x, float y);
     // Pictures from the landscape's map archive (ware icons are 2250 + graphic).
     void setMapArchive(const ItemArchive* archive, const Palette* palette) { map_ = archive, mapPalette_ = palette; }
     void mapIcon(int index, SDL_FRect r);

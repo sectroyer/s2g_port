@@ -10,7 +10,7 @@ constexpr float kWidth = 240;
 constexpr float kLine = 22;
 constexpr int kBack = 4;  // green button texture
 // IO.DAT icons.
-constexpr int kIconRoad = 22;      // flag with arrows: build a road
+constexpr int kIconRoad = 44;      // a road: build a road
 constexpr int kIconDemolish = 23;  // burning house
 constexpr int kIconAttack = 25;    // crossed swords
 constexpr int kIconRemove = 40;    // red cross
@@ -59,6 +59,7 @@ void InfoWindow::layout(const Game& game, int viewer) {
         } else {
             if (b.type != kBuildingHeadquarters) buttons = {{Action::Demolish, kIconDemolish}};
             if (info.category() == 2) rows = 8;  // the stock: 31 wares in rows of 4
+            else if (info.military()) rows = 4;
             else rows = 3;
         }
     }
@@ -109,10 +110,13 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
                 ui.text(cx + 22, cy + 4, std::to_string(b.stock.wares[static_cast<std::size_t>(wt)]), Ui::FontSize::Small);
             }
         } else if (info.military()) {
-            std::string ranks;
-            for (int k : b.soldiers) ranks += std::to_string(k) + " ";
-            line(ranks);
-            y += kLine;
+            // Soldiers by rank, with the game's rank names (texts 142..146).
+            for (std::size_t r = 0; r < b.soldiers.size(); ++r) {
+                if (b.soldiers[r] == 0) continue;
+                line(std::to_string(b.soldiers[r]) + "  " + gameName(names, 142 + r));
+                y += kLine - 6;
+            }
+            y += 6;
             ui.wareIcon(15, {x0, y, 20, kLine});  // coins
             line(std::to_string(b.inputs[0]), 26);
         } else {
@@ -134,7 +138,9 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
                 line(std::to_string(out), 26);
             }
             y += kLine;
-            line(b.workerHome || b.waiting ? (b.waiting ? "..." : "") : "?");
+            // The worker (job name, texts 120 + job), or a question mark while there is none.
+            int job = info.workerJob();
+            if (job != 0xFF) line((b.workerHome || b.waiting ? "" : "? ") + gameName(names, static_cast<std::size_t>(120 + job)));
         }
     }
     for (const Button& bt : buttons_) {

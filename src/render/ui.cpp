@@ -113,6 +113,13 @@ void Ui::buildingIcon(int nation, int gfx, SDL_FRect r) {
     if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
 }
 
+SDL_FPoint Ui::resourcePicture(std::string_view name, float x, float y) {
+    const Tex* t = resource(name);
+    if (!t) return {0, 0};
+    blit(t, x, y);
+    return {static_cast<float>(t->w), static_cast<float>(t->h)};
+}
+
 void Ui::mapIcon(int index, SDL_FRect r) {
     if (!map_ || !mapPalette_) return;
     const Tex* t = tex(*map_, static_cast<std::size_t>(index), 128, mapPalette_);
@@ -120,6 +127,25 @@ void Ui::mapIcon(int index, SDL_FRect r) {
 }
 
 void Ui::wareIcon(int wareType, SDL_FRect r) { mapIcon(2250 + wareGraphic(wareType), r); }
+
+SDL_Cursor* Ui::createCursor(int factor) const {
+    auto i = assets_.resource.find("handa");
+    const Bitmap* b = i ? assets_.resource.bitmap(*i) : nullptr;
+    if (!b) return nullptr;
+    factor = std::max(1, factor);
+    Bytes rgba = bitmapToRgba(*b, assets_.palette);
+    SDL_Surface* s = SDL_CreateSurface(b->width * factor, b->height * factor, SDL_PIXELFORMAT_ABGR8888);
+    if (!s) return nullptr;
+    auto* dst = static_cast<u8*>(s->pixels);
+    for (int y = 0; y < s->h; ++y)
+        for (int x = 0; x < s->w; ++x) {
+            const u8* p = &rgba[static_cast<std::size_t>(((y / factor) * b->width + x / factor) * 4)];
+            std::copy(p, p + 4, dst + y * s->pitch + x * 4);
+        }
+    SDL_Cursor* c = SDL_CreateColorCursor(s, b->nx * factor, b->ny * factor);
+    SDL_DestroySurface(s);
+    return c;
+}
 
 const Font* Ui::font(FontSize size) const {
     const char* name = size == FontSize::Small ? "font09" : size == FontSize::Large ? "font14" : "font11";

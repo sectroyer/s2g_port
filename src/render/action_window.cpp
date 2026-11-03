@@ -5,7 +5,7 @@
 namespace s2 {
 
 namespace {
-constexpr int kFlagIcon = 70;   // IO.DAT: a flag (the "build flag" button)
+constexpr int kFlagIcon = 71;   // IO.DAT: a blue flag (the "build flag" button)
 constexpr int kButtonBack = 4;  // IO.DAT back_04: green
 }  // namespace
 

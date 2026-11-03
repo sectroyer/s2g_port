@@ -26,6 +26,12 @@ of the game screen:
 | `iocon_000`… | menu icons (tools, wares, soldiers, arrows, flags, settings...) |
 | `iobob_*`, `cast_*` | pictures (portraits of the opponents, mission banners...) |
 
+Some icons by item index: 20 settler, 21 information, 22 flag with arrows,
+23 burning house (demolish), 24 storehouse, 25 crossed swords (attack),
+26 runner, 27 bugler, 28 scales, 36 magnifier, 40 red cross, 44 road,
+66/67 landscapes (map), 68 hut, 69 house, 70 castle, 71 and 72 blue flags,
+73–76 question and exclamation marks (green, red).
+
 ## Ware icons
 
 The landscape's map archive holds two pictures per ware: `2200 + graphic`
@@ -59,6 +65,10 @@ The building window shows what is in a building:
 
 It has buttons to demolish the building, or to attack it if it is an
 enemy's. The flag window has "build road" and "remove flag".
+
+The menu bar at the bottom of the screen is `dskbobic` with four buttons:
+map, building quality, stock (the headquarters' window) and back to the
+headquarters. The mouse pointer is `handa`.
 
 The action window opens on a free node of the player's land and offers a
 flag and every building that fits there, with the building's name in the

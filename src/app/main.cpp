@@ -33,12 +33,14 @@
 #include "sim/ai.h"
 #include "render/action_window.h"
 #include "render/info_window.h"
+#include "render/menu_bar.h"
 #include "render/ui.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
 #include <cmath>
+#include <cctype>
 #include <cstdio>
 #include <memory>
 #include <optional>
@@ -71,6 +73,7 @@ struct App {
     std::unique_ptr<s2::Ui> ui;
     s2::ActionWindow action;
     s2::InfoWindow info;
+    s2::MenuBar menu;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -98,7 +101,8 @@ struct Options {
     bool buildMode = false;
     bool computerAll = false;  // player 0 is played by the computer too
     bool openAction = false;   // open the action window next to the headquarters (for screenshots)
-    bool openInfo = false;     // open the headquarters' window (for screenshots)
+    bool openInfo = false;     // open a building's window (for screenshots)
+    int openInfoType = s2::kBuildingHeadquarters;
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -115,6 +119,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--open-info") {
             o.openInfo = true;
+            if (i + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[i + 1][0]))) o.openInfoType = std::stoi(argv[++i]);
             continue;
         }
         if (a == "--open-action") {
@@ -292,10 +297,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
+    if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
     if (opts->openInfo)
         for (std::size_t i = 0; i < app->game->buildings().size(); ++i)
             if (app->game->buildings()[i].used && app->game->buildings()[i].player == 0 &&
-                app->game->buildings()[i].type == s2::kBuildingHeadquarters)
+                app->game->buildings()[i].type == opts->openInfoType && !app->info.isOpen())
                 app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
     if (opts->openAction) {
         // A free node near the first headquarters.
@@ -400,6 +406,34 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 app->info.close();
                 break;
             }
+            {
+                // The menu bar at the bottom.
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                float us = app->ui->scale();
+                float uw = static_cast<float>(sw) / us, uh = static_cast<float>(sh) / us;
+                if (app->menu.contains(sx / us, sy / us, uw, uh)) {
+                    if (auto m = app->menu.click(sx / us, sy / us, uw, uh)) {
+                        switch (*m) {
+                            case s2::MenuBar::Action::Map: app->showMinimap = !app->showMinimap; break;
+                            case s2::MenuBar::Action::Quality:
+                                app->buildMode = !app->buildMode;
+                                updateTitle(*app);
+                                break;
+                            case s2::MenuBar::Action::Stock:
+                            case s2::MenuBar::Action::Home:
+                                for (std::size_t i = 0; i < app->game->buildings().size(); ++i) {
+                                    const s2::Building& b = app->game->buildings()[i];
+                                    if (!b.used || b.player != 0 || b.type != s2::kBuildingHeadquarters) continue;
+                                    if (*m == s2::MenuBar::Action::Stock) app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
+                                    else app->view->centerScreenOn(b.pos[0], b.pos[1], sw, sh);
+                                }
+                                break;
+                        }
+                    }
+                    break;
+                }
+            }
             if (app->info.isOpen()) {
                 bool inside = false;
                 float us = app->ui->scale();
@@ -497,6 +531,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
+    app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
         float mw = static_cast<float>(w) * kMinimapFraction;
