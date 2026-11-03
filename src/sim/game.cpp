@@ -238,6 +238,8 @@ std::uint64_t Game::stateHash() const {
         for (u8 v : b.outputs) h.byte(v);
         for (int v : b.inputs) h.byte(static_cast<u8>(v));
         for (int v : b.inputsOrdered) h.byte(static_cast<u8>(v));
+        for (int v : b.soldiers) h.byte(static_cast<u8>(v));
+        h.byte(static_cast<u8>(b.soldiersComing | b.occupied << 7));
         h.u16v(static_cast<u16>(b.counter));
         for (int v : b.delivered) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));

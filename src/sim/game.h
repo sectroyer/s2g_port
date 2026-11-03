@@ -177,6 +177,11 @@ private:
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
     std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;
+    // Military (game_military.cpp).
+    void requestSoldiers();
+    void soldierArrived(Building& b, int job);
+    void updateTerritory();
+
     // Animals (game_animals.cpp).
     void placeMapAnimals(const MapFile& map);
     u16 addAnimal(NodePos p, int species);

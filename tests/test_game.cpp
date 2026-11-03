@@ -460,3 +460,26 @@ TEST_CASE("road plan: laid out in segments, undone, built along its steps") {
     CHECK(back.endsOnFlag());
     CHECK_FALSE(back.extendTo({hqFlag.x - 8, hqFlag.y}));
 }
+
+TEST_CASE("military: soldiers occupy a guardhouse and the land grows") {
+    Game g(flatMap(60, 60), 7);
+    // HQ at (30, 30); a guardhouse near the eastern edge of its land
+    NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
+    NodePos guard{37, 30};
+    REQUIRE(g.world().owner(guard) == 0);
+    REQUIRE(g.buildingFits(guard, 26));
+    NodePos beyond{44, 30};
+    REQUIRE(g.world().owner(beyond) == kNoOwnerForTest);
+    g.submit(cmd::PlaceBuilding{0, guard, 26});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    const int privates = g.buildings()[0].stock.people[22];
+    int t = 0;
+    for (; t < 20000 && g.world().owner(beyond) != 0; ++t) g.tick();
+    CHECK(g.world().owner(beyond) == 0);
+    CHECK(g.buildings()[1].occupied);
+    for (int i = 0; i < 2000; ++i) g.tick();
+    const int capacity = buildingType(26).soldierCapacity();
+    CHECK(g.buildings()[1].soldiers[0] == capacity);
+    CHECK(g.buildings()[0].stock.people[22] == privates - capacity);
+    MESSAGE("land grew after " << t << " steps; capacity " << capacity);
+}

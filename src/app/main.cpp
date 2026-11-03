@@ -229,6 +229,20 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                         }
                     farmPlaced = true;
                 }
+        // A guardhouse near the edge of the land.
+        bool guardPlaced = false;
+        for (int r = 8; r >= 5 && !guardPlaced; --r)
+            for (int dy = -r; dy <= r && !guardPlaced; ++dy)
+                for (int dx = -r; dx <= r && !guardPlaced; ++dx) {
+                    if (std::max(std::abs(dx), std::abs(dy)) != r) continue;
+                    s2::NodePos guard = g.world().wrap(hqFlag.x + dx, hqFlag.y + dy);
+                    if (!g.buildingFits(guard, 26) || g.world().owner(guard) != 0) continue;
+                    s2::NodePos guardFlag = g.world().neighbour(guard, s2::Dir::SouthEast);
+                    if (!s2::findRoadRoute(g.world(), hqFlag, guardFlag, s2::RoadType::Normal)) continue;
+                    g.submit(PlaceBuilding{0, guard, 26});
+                    g.submit(BuildRoad{0, hqFlag, guardFlag}, g.currentTick() + 1);
+                    guardPlaced = true;
+                }
         // The first road is busy from the start, so it gets a donkey.
         g.tick();
         for (int i = 0; i < 100; ++i) g.networkForTesting().countUse(0);

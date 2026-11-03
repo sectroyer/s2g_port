@@ -15,3 +15,4 @@ building-quality layer of every map), the tests compare against all of it.
 | [economy.md](economy.md) | wares at flags, ware graphics, routing, construction |
 | [production.md](production.md) | workers, the 48-step production period, work-place search, tree growth |
 | [animals.md](animals.md) | animal species, sprites, placement, wandering, spawning, hunter |
+| [military.md](military.md) | military buildings, soldiers, occupation |

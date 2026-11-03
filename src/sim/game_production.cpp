@@ -479,7 +479,8 @@ void Game::workerReady(u16 id, Figure& f) {
     const auto work = static_cast<Work>(f.task);
     switch (f.state) {
         case FigureState::GoingToWork:
-            b.workerHome = true;
+            if (buildingType(b.type).military()) soldierArrived(b, static_cast<int>(f.job));
+            else b.workerHome = true;
             f = Figure{};
             return;
         case FigureState::GoingOut: {

@@ -35,7 +35,9 @@ struct BuildingTypeInfo {
     int inputCapacity(int k) const { return raw[static_cast<std::size_t>(12 + k)]; }
     // Number of output slots (byte 6).
     int outputSlots() const { return raw[6]; }
-    bool military() const { return territoryRadius() > 0; }
+    bool military() const { return category() == 3; }
+    // Soldiers a military building holds (byte 21).
+    int soldierCapacity() const { return raw[21]; }
 };
 
 const BuildingTypeInfo& buildingType(int type);
@@ -77,6 +79,11 @@ struct Building {
     std::array<int, 4> inputs{};         // input wares in store
     std::array<int, 4> inputsOrdered{};  // on their way
     bool alternate = false;              // armory: shield or sword next
+    // Military buildings: soldiers inside by rank (jobs 22..26), on their way,
+    // and whether the first one has arrived (it then claims land).
+    std::array<int, 5> soldiers{};
+    int soldiersComing = 0;
+    bool occupied = false;
 };
 
 // Starting stock of a headquarters, before multiplying by the start-goods
