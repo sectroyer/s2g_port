@@ -1,0 +1,77 @@
+#pragma once
+
+#include "formats/text.h"
+#include "render/ui.h"
+
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace s2 {
+
+class Vfs;
+
+// The screens before a game: the title, the main menu, the campaign's
+// chapters and the unlimited play setup, on the game's pictures
+// (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
+class StartScreens {
+public:
+    enum class Screen { None, Title, Main, Campaign, FreeGame };
+    struct Action {
+        enum class Kind { Campaign, Continue, Load, FreeGame, Quit };
+        Kind kind = Kind::Quit;
+        int mission = 0;                 // Campaign
+        std::string map;                 // FreeGame: the map file
+        std::array<bool, 7> players{};   // FreeGame: which of the map's players take part
+    };
+
+    StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
+    ~StartScreens();
+    StartScreens(const StartScreens&) = delete;
+    StartScreens& operator=(const StartScreens&) = delete;
+
+    void show(Screen s);
+    Screen screen() const { return screen_; }
+    // Which of the ten campaign chapters are open.
+    void setChapters(const std::array<bool, 10>& open) { chapters_ = open; }
+    // Whether a game is running that "continue" goes back to.
+    void setCanContinue(bool c) { canContinue_ = c; }
+
+    // Screen size in UI pixels.
+    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    std::optional<Action> click(float x, float y, float sw, float sh);
+
+private:
+    struct MapEntry {
+        std::string path, title;
+        int width = 0, height = 0, players = 0;
+        std::array<bool, 7> hasPlayer{};
+    };
+    struct Button {
+        SDL_FRect r;
+        int text;    // ONGAME.ENG index, or -1 with `label`
+        std::string label;
+        int id;
+        bool enabled = true;
+        bool selected = false;
+    };
+    std::vector<Button> layout(float sw, float sh) const;
+    void loadMaps();
+    SDL_Texture* picture(int number);
+
+    SDL_Renderer* renderer_;
+    const Vfs& vfs_;
+    Screen screen_ = Screen::None;
+    std::array<bool, 10> chapters_{};
+    bool canContinue_ = false;
+    std::vector<MapEntry> maps_;
+    int selectedMap_ = 0;
+    std::array<bool, 7> inGame_{};
+    std::unordered_map<int, SDL_Texture*> pictures_;
+};
+
+}  // namespace s2

@@ -70,6 +70,41 @@ fewer/more defenders, fewer/more attackers, inland, centre, border),
 *In the port* the main selection's icons for distribution (134) and
 inventory (93) were matched by their pictures.
 
+## Start screens
+
+The screens before a game are drawn on the pictures `GFX/PICS/SETUPnnn.LBM`
+(640×480, each with its own palette). The game picks the picture by
+screen:
+
+| screen | picture |
+|---|---|
+| title | 997 (German edition) or 998 |
+| main menu | 10 |
+| map choice and its settings | 15, 13 |
+| Roman campaign | 896 (895 after the last chapter) |
+| world campaign | 666, 667 |
+| credits | `GFX/PICS2/CREDITnn.LBM` |
+| no data | 899 |
+
+Texts (`ONGAME.ENG`): 340 the title, 341 campaign, 342 continue the last
+game, 343 load a game, 344 unlimited play, 345 introduction, 346 credits,
+347 quit; 348 unlimited play settings, 349 "player %ld", 350 in game?, 351
+leader, 352 mode, 353 start, 354 back, 359 map choice, 360–379 the
+unlimited play maps' names, 380 "(%d x %d) - %d players", 384–387 the
+objective (none, three quarters of the map, total domination); 394 the
+campaign, 395 choose a chapter, 396 play it, 397 back, 400–409 the ten
+chapters.
+
+The unlimited play maps are in `DATA/MAPS3` (the game's own),
+`DATA/MAPS2` (the world) and `DATA/MAPS4` (the Gold Edition's).
+
+*In the port:* the title (click to go on), the main menu (campaign,
+continue, load the quick save, unlimited play, quit), the campaign's
+chapters (the open ones can be played) and unlimited play (a map and its
+players; player 1 is the human player, the others computer players). Esc
+in a game opens the main menu. The objective, the players' nations and the
+introduction and credits are not there yet.
+
 ## Building icons
 
 `MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in

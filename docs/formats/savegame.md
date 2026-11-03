@@ -26,7 +26,8 @@ A loaded game is the same game: it has the same state hash, and goes on
 exactly as the saved one would have.
 
 In the app: F5 saves to `quicksave.s2s` in the user's data folder, F9 loads
-it. `--save FILE` writes the game after `--ticks`, `--load FILE` starts from
+it. Next to it, `quicksave.s2s.map` holds the path of the map the game was
+started on, so the menu's "load" can set that map up first. `--save FILE` writes the game after `--ticks`, `--load FILE` starts from
 a saved game.
 
 What is not saved:

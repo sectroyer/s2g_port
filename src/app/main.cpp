@@ -40,6 +40,7 @@
 #include "render/settings_window.h"
 #include "render/statistics_window.h"
 #include "render/overview_windows.h"
+#include "render/start_screens.h"
 #include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
@@ -108,6 +109,8 @@ struct App {
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
     s2::TextArchive texts;                 // ONGAME.ENG (window texts)
     std::string baseTitle;
+    std::string mapPath;  // the map the game was started on
+    std::unique_ptr<s2::StartScreens> start;
     float pressX = 0, pressY = 0;
     bool pressed = false;
     std::unique_ptr<s2::MapView> view;
@@ -141,6 +144,9 @@ struct Options {
     int openInfoPage = 0;
     bool music = true;
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
+    bool menu = false;       // start with the title and main menu (also without any options)
+    std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -160,6 +166,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--fight-demo") {
             o.fightDemo = true;
+            continue;
+        }
+        if (a == "--menu") {
+            o.menu = true;
             continue;
         }
         if (a == "--no-music") {
@@ -209,6 +219,8 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--open-settings") o.openSettings = std::stoi(*v);
         else if (a == "--open-stats") o.openStats = std::stoi(*v);
         else if (a == "--open") o.openWindow = *v;
+        else if (a == "--start-screen") o.startScreen = std::stoi(*v);
+        else if (a == "--free-game") o.freeGame = *v;
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -238,6 +250,9 @@ void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
 void fillCampaign(App& app);
 bool loadMission(App& app, int n);
+void openStartMenu(App& app);
+bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
+std::string quickSavePath();
 std::string userFile(const char* name);
 bool saveGameTo(const App& app, const std::string& path);
 
@@ -246,7 +261,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -410,6 +425,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
+    app->mapPath = opts->map;
+    app->start = std::make_unique<s2::StartScreens>(app->renderer, *app->vfs);
     if (!opts->computerAll && !opts->demo) {
         app->fogPlayer = 0;  // fog of war for the human player
         app->view->setViewer(0);
@@ -464,6 +481,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
     if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
     app->progress = s2::CampaignProgress::load(userFile("campaign.dat"));
+    if (opts->menu || argc == 1) {
+        openStartMenu(*app);
+        app->start->show(s2::StartScreens::Screen::Title);
+    }
+    if (opts->startScreen > 0) {
+        openStartMenu(*app);
+        app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 4)));
+    }
     app->currentMission = opts->mission;
     if (opts->campaign) {
         fillCampaign(*app);
@@ -487,6 +512,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
     app->view->scrollBy(-static_cast<float>(w) / 2, -static_cast<float>(h) / 2);
 
+    if (!opts->freeGame.empty()) {
+        std::array<bool, 7> all;
+        all.fill(true);
+        if (!setupGame(*app, opts->freeGame, {}, &all)) return fail("could not start %s", opts->freeGame);
+    }
     if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
     *appstate = app.release();
     return SDL_APP_CONTINUE;
@@ -531,34 +561,31 @@ void fillCampaign(App& app) {
 
 // Starts mission `n` in place of the current game: its map, graphics, script
 // and texts, a new view, the computer opponents it names.
-bool loadMission(App& app, int n) {
+// A new game on `mapPath`: the map, its graphics, the game (with a mission
+// script if given), a new view and minimap. `players`, if given, says which
+// of the map's players take part; the others are left out. Every player but
+// player 0 is a computer player (in a mission, those it names).
+bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players) {
     try {
-        char path[64];
-        std::snprintf(path, sizeof path, "DATA/MISSIONS/MIS_%04d.RTX", n);
-        auto script = s2::parseRtx(app.vfs->read(path));
-        std::string mapPath;
-        app.missionTexts = {};
-        for (const auto& c : script)
-            if (c.name == "GLOBAL_SET_MAP") {
-                std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", c.arg(0));
-                mapPath = path;
-            } else if (c.name == "LOAD_MISSION_TEXTS") {
-                std::snprintf(path, sizeof path, "DATA/TXT/MISS_%03d.ENG", c.arg(0));
-                if (auto t = app.vfs->tryRead(path)) app.missionTexts = s2::parseTextArchive(*t);
-            }
-        if (mapPath.empty()) return false;
         app.view.reset();
         app.minimap.reset();
         app.map = s2::parseMap(app.vfs->read(mapPath));
+        if (players) {
+            auto& type = app.map.layers[s2::MapFile::ObjectType];
+            auto& idx = app.map.layers[s2::MapFile::ObjectIndex];
+            for (std::size_t i = 0; i < type.size(); ++i)
+                if (type[i] == 0x80 && idx[i] < 7 && !(*players)[idx[i]]) type[i] = 0, idx[i] = 0;
+        }
         app.landscape = s2::loadLandscape(*app.vfs, app.map.landscape);
         app.nations = s2::loadNationSprites(*app.vfs, app.map.landscape);
         app.game = std::make_unique<s2::Game>(app.map, 1);
         app.game->setAnimations(&app.anims);
-        app.game->startMission(script);
+        if (!script.empty()) app.game->startMission(script);
     } catch (const std::exception& e) {
-        std::fprintf(stderr, "could not start mission %d: %s\n", n, e.what());
+        std::fprintf(stderr, "could not start %s: %s\n", mapPath.c_str(), e.what());
         return false;
     }
+    app.mapPath = mapPath;
     s2::NationSprites ns;
     for (int i = 0; i < s2::kNations; ++i) ns.archives[static_cast<std::size_t>(i)] = &app.nations[static_cast<std::size_t>(i)];
     float zoom = app.ui->scale();
@@ -576,12 +603,17 @@ bool loadMission(App& app, int n) {
     app.minimap->applyFog(app.game->world(), 0);
     app.ui->setMapArchive(&app.landscape.objects, &app.landscape.palette);
     app.computers.clear();
-    for (int p : app.game->missionComputers())
-        if (p != 0) app.computers.emplace_back(p);
+    if (!script.empty()) {
+        for (int p : app.game->missionComputers())
+            if (p != 0) app.computers.emplace_back(p);
+    } else {
+        for (const auto& hq : app.game->headquarters())
+            if (hq.player != 0) app.computers.emplace_back(hq.player);
+    }
     app.roadPlan.reset();
     app.action.close();
     app.info.close();
-    app.currentMission = n;
+    app.currentMission = -1;
     app.wonNoted = false;
     app.baseTitle = "The Settlers II - " + s2::gameTextToUtf8(app.map.title);
     updateTitle(app);
@@ -590,6 +622,40 @@ bool loadMission(App& app, int n) {
     for (const auto& hq : app.game->headquarters())
         if (hq.player == 0) app.view->centerScreenOn(hq.pos.x, hq.pos.y, w, h);
     return true;
+}
+
+bool loadMission(App& app, int n) {
+    std::vector<s2::RtxCommand> script;
+    std::string mapPath;
+    try {
+        char path[64];
+        std::snprintf(path, sizeof path, "DATA/MISSIONS/MIS_%04d.RTX", n);
+        script = s2::parseRtx(app.vfs->read(path));
+        app.missionTexts = {};
+        for (const auto& c : script)
+            if (c.name == "GLOBAL_SET_MAP") {
+                std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", c.arg(0));
+                mapPath = path;
+            } else if (c.name == "LOAD_MISSION_TEXTS") {
+                std::snprintf(path, sizeof path, "DATA/TXT/MISS_%03d.ENG", c.arg(0));
+                if (auto t = app.vfs->tryRead(path)) app.missionTexts = s2::parseTextArchive(*t);
+            }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "could not start mission %d: %s\n", n, e.what());
+        return false;
+    }
+    if (mapPath.empty() || !setupGame(app, mapPath, script, nullptr)) return false;
+    app.currentMission = n;
+    return true;
+}
+
+// The main menu over a running game: the campaign's chapters as opened so far.
+void openStartMenu(App& app) {
+    std::array<bool, 10> open{};
+    for (std::size_t i = 0; i < open.size(); ++i) open[i] = app.progress.open[i];
+    app.start->setChapters(open);
+    app.start->setCanContinue(app.game != nullptr);
+    app.start->show(s2::StartScreens::Screen::Main);
 }
 
 // The quick save: one file in the user's data folder.
@@ -601,6 +667,11 @@ std::string quickSavePath() {
 }
 
 bool saveGameTo(const App& app, const std::string& path) {
+    // The map the game was started on, for loading it from the menu.
+    if (SDL_IOStream* m = SDL_IOFromFile((path + ".map").c_str(), "wb")) {
+        SDL_WriteIO(m, app.mapPath.data(), app.mapPath.size());
+        SDL_CloseIO(m);
+    }
     s2::Bytes data = app.game->save();
     SDL_IOStream* f = SDL_IOFromFile(path.c_str(), "wb");
     if (!f) return false;
@@ -611,6 +682,11 @@ bool saveGameTo(const App& app, const std::string& path) {
 
 bool loadGameFrom(App& app, const std::string& path) {
     std::size_t size = 0;
+    if (void* m = SDL_LoadFile((path + ".map").c_str(), &size)) {
+        std::string mapPath(static_cast<const char*>(m), size);
+        SDL_free(m);
+        if (!mapPath.empty() && mapPath != app.mapPath && !setupGame(app, mapPath, {}, nullptr)) return false;
+    }
     void* data = SDL_LoadFile(path.c_str(), &size);
     if (!data) return false;
     try {
@@ -635,8 +711,16 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_KEY_DOWN:
             switch (ev->key.key) {
                 case SDLK_ESCAPE:
-                    if (!app->roadPlan) return SDL_APP_SUCCESS;
-                    app->roadPlan.reset();
+                    if (app->start->screen() == s2::StartScreens::Screen::Main) {
+                        if (app->game) app->start->show(s2::StartScreens::Screen::None);
+                    } else if (app->start->screen() != s2::StartScreens::Screen::None) {
+                        app->start->show(s2::StartScreens::Screen::Main);
+                    } else if (app->roadPlan) {
+                        app->roadPlan.reset();
+                    } else {
+                        // To the main menu; "continue" comes back.
+                        openStartMenu(*app);
+                    }
                     break;
                 case SDLK_C:
                     fillCampaign(*app);
@@ -688,6 +772,24 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN: {
             float sx = ev->button.x * density, sy = ev->button.y * density;
+            if (app->start->screen() != s2::StartScreens::Screen::None) {
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                const float us = app->ui->scale();
+                auto a = app->start->click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us);
+                if (!a) break;
+                using Kind = s2::StartScreens::Action::Kind;
+                bool started = false;
+                switch (a->kind) {
+                    case Kind::Quit: return SDL_APP_SUCCESS;
+                    case Kind::Continue: started = true; break;
+                    case Kind::Load: started = loadGameFrom(*app, quickSavePath()); break;
+                    case Kind::Campaign: started = loadMission(*app, a->mission); break;
+                    case Kind::FreeGame: started = setupGame(*app, a->map, {}, &a->players); break;
+                }
+                if (started) app->start->show(s2::StartScreens::Screen::None);
+                break;
+            }
             if (app->showMinimap) {
                 if (auto node = app->minimap->nodeAt(sx, sy)) {
                     int w = 0, h = 0;
@@ -891,6 +993,17 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     auto* app = static_cast<App*>(appstate);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
+    if (app->start->screen() != s2::StartScreens::Screen::None) {
+        // The start screens; the game (if any) waits.
+        app->start->draw(*app->ui, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+        app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);  // no catching up afterwards
+        if (app->screenshotPath) {
+            bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
+            return ok ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
+        }
+        SDL_RenderPresent(app->renderer);
+        return SDL_APP_CONTINUE;
+    }
     SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
     SDL_RenderClear(app->renderer);
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
