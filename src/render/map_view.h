@@ -2,6 +2,8 @@
 
 #include "assets/landscape.h"
 #include "sim/building_types.h"
+#include "formats/bob.h"
+#include "sim/figures.h"
 #include "sim/network.h"
 #include "render/sprite_cache.h"
 
@@ -10,6 +12,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 
 namespace s2 {
 
@@ -28,6 +31,8 @@ public:
     // Nation of each player (index into NationSprites).
     void setPlayerNations(const std::array<int, 7>& n) { playerNation_ = n; }
     void setBuildings(const std::vector<Building>* b) { buildings_ = b; }
+    // Figures to draw and the carrier figure set (CARRIER.BOB).
+    void setFigures(const Figures* f, const BobSet* carriers);
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -59,6 +64,7 @@ private:
     void drawBorders(int x0, int y0, int x1, int y1);
     void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
     void drawBuilding(u16 id, SDL_FPoint p);
+    void drawFigures();
     int wrapX(int x) const;
     int wrapY(int y) const;
 
@@ -66,6 +72,9 @@ private:
     const World& world_;
     const RoadNetwork* network_;
     const std::vector<Building>* buildings_ = nullptr;
+    const Figures* figures_ = nullptr;
+    const BobSet* carrierBob_ = nullptr;
+    std::unordered_map<int, Sprite> bobCache_;  // carrier body textures by index | player << 8
     NationSprites nations_;
     std::array<std::unique_ptr<SpriteCache>, 4> nationCaches_;
     std::array<int, 7> playerNation_{};

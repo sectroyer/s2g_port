@@ -23,7 +23,7 @@ struct Fnv {
 
 }  // namespace
 
-Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world_), rng_(seed) {
+Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world_), figures_(world_, network_), rng_(seed) {
     // Each start position holds a headquarters: it claims land and has its
     // flag on the south-east node.
     std::vector<TerritorySource> sources;
@@ -95,6 +95,7 @@ void Game::tick() {
         pending_.pop_front();
         execute(c);
     }
+    figures_.step();
     ++tick_;
 }
 
@@ -116,7 +117,16 @@ void Game::execute(const Command& c) {
                 p = g.world_.neighbour(p, d);
                 if (g.world_.owner(p) != r.player) return;
             }
-            g.network_.connect(*from, r.to, r.type);
+            u16 road = kNone;
+            if (g.network_.connect(*from, r.to, r.type, &road) != RoadError::None) return;
+            // A helper from the player's headquarters becomes the road's carrier.
+            for (Building& b : g.buildings_) {
+                if (!b.used || b.player != r.player || b.type != kBuildingHeadquarters) continue;
+                if (b.stock.people[0] <= 0) break;
+                const Flag* hqFlag = g.network_.flag(b.flag);
+                if (hqFlag && g.figures_.sendCarrier(r.player, hqFlag->pos, road)) --b.stock.people[0];
+                break;
+            }
         }
         void operator()(const cmd::PlaceBuilding& b) {
             if (b.type < 0 || b.type >= kBuildingTypes || b.type == kBuildingHeadquarters) return;
@@ -169,6 +179,14 @@ std::uint64_t Game::stateHash() const {
             h.u16v(r->endFlag);
             h.byte(static_cast<u8>(r->type));
         }
+    for (const Figure& f : figures_.all()) {
+        h.byte(static_cast<u8>(f.state));
+        h.u16v(static_cast<u16>(f.pos.x));
+        h.u16v(static_cast<u16>(f.pos.y));
+        h.byte(static_cast<u8>(f.distance));
+        h.byte(static_cast<u8>(f.speed));
+        h.u16v(static_cast<u16>(f.path.size()));
+    }
     for (const Building& b : buildings_) {
         h.byte(static_cast<u8>(b.finished));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));

@@ -32,7 +32,7 @@ pic[overlayCount]            same structure as body pictures
 u16  linkCount
 link[linkCount]
     u16  overlayIndex        index into the overlay pictures
-    u16  flag                observed 0, 1 or 0xFFFF
+    s16  yOffset             overlay y offset (0, 1 or -1)
 ```
 
 ## Notes
@@ -48,6 +48,8 @@ link[linkCount]
   indexed `(variant * 6 + direction) * 8 + frame` (confirmed visually from the
   exported sheets: each run of 8 is one walk cycle in one direction).
 - Overlays are heads, arms and carried items drawn over the body.
-- Link table: carriers have 3264 = 34 × 96 links (one block of 96 per ware),
-  `JOBS.BOB` has 8928 = 93 × 96. Exact ordering inside a block of 96 still to
-  be confirmed visually (planned ordering: `((id * 2 + fat) * 8 + frame) * 6 + dir`).
+- Link table: carriers have 3264 = 34 × 96 links (one block of 96 per carried
+  ware), `JOBS.BOB` has 8928 = 93 × 96 (one block per job/nation figure).
+  Link index = `dir + 6 * variant + 12 * frame + 96 * item`; body index =
+  `frame + 8 * dir + 48 * variant`. The link's second word is a signed y offset
+  for the overlay (observed 0, 1, -1).

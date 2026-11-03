@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sim/building_types.h"
+#include "sim/figures.h"
 #include "sim/network.h"
 
 #include <algorithm>
@@ -104,6 +105,7 @@ public:
     std::uint64_t currentTick() const { return tick_; }
     const World& world() const { return world_; }
     const RoadNetwork& network() const { return network_; }
+    const Figures& figures() const { return figures_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
     const std::vector<Building>& buildings() const { return buildings_; }
     Rng& rng() { return rng_; }
@@ -122,6 +124,7 @@ private:
 
     World world_;
     RoadNetwork network_;
+    Figures figures_;
     Rng rng_;
     std::uint64_t tick_ = 0;
     std::deque<ScheduledCommand> pending_;

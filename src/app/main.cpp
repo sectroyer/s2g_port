@@ -16,6 +16,7 @@
 #include "core/config.h"
 #include "core/text_encoding.h"
 #include "core/vfs.h"
+#include "formats/bob.h"
 #include "formats/map.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
@@ -49,6 +50,7 @@ struct App {
     std::unique_ptr<s2::Game> game;
     s2::StepClock clock;
     std::array<s2::ItemArchive, s2::kNations> nations;
+    s2::BobSet carriers;
     std::optional<s2::NodePos> selectedFlag;
     float pressX = 0, pressY = 0;
     bool pressed = false;
@@ -146,6 +148,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->map = s2::parseMap(app->vfs->read(opts->map));
         app->landscape = s2::loadLandscape(*app->vfs, app->map.landscape);
         app->nations = s2::loadNationSprites(*app->vfs, app->map.landscape);
+        app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));  // walking without a ware: job set
         app->game = std::make_unique<s2::Game>(app->map, 1);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
@@ -167,6 +170,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     for (int i = 0; i < 7; ++i) nations[static_cast<std::size_t>(i)] = app->map.nation[static_cast<std::size_t>(i)] & 3;
     app->view->setPlayerNations(nations);
     app->view->setBuildings(&app->game->buildings());
+    app->view->setFigures(&app->game->figures(), &app->carriers);
     app->minimap = std::make_unique<s2::Minimap>(app->renderer, app->map, app->landscape);
     app->view->setZoom(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     int cx = app->map.width / 2, cy = app->map.height / 2;
@@ -176,12 +180,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         // A few flags and roads around the view centre, through the command queue.
         using namespace s2::cmd;
         s2::Game& g = *app->game;
-        g.submit(PlaceFlag{0, {cx - 4, cy}});
-        g.submit(BuildRoad{0, {cx - 4, cy}, {cx + 2, cy}});
-        g.submit(BuildRoad{0, {cx + 2, cy}, {cx + 4, cy + 5}});
-        g.submit(BuildRoad{0, {cx - 4, cy}, {cx - 3, cy - 6}});
-        g.submit(PlaceBuilding{0, {cx + 3, cy + 2}, 0});
-        for (int i = 0; i < 4; ++i) g.tick();
+        // Roads out of the headquarters' flag (its south-east neighbour).
+        s2::NodePos hqFlag = g.world().neighbour({cx, cy}, s2::Dir::SouthEast);
+        g.submit(BuildRoad{0, hqFlag, {hqFlag.x - 6, hqFlag.y}});
+        g.submit(BuildRoad{0, hqFlag, {hqFlag.x + 5, hqFlag.y + 1}});
+        g.submit(BuildRoad{0, {hqFlag.x + 5, hqFlag.y + 1}, {hqFlag.x + 7, hqFlag.y + 6}});
+        g.submit(PlaceBuilding{0, {hqFlag.x + 2, hqFlag.y + 3}, 0});
+        for (int i = 0; i < 40; ++i) g.tick();  // carriers are on their way
     }
     app->view->centerOnNode(cx, cy);
     int w = 0, h = 0;

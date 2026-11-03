@@ -62,6 +62,8 @@ void MapView::updateTerrainTexture(std::uint64_t timeMs) {
 }
 
 MapView::~MapView() {
+    for (auto& [k, sp] : bobCache_)
+        if (sp.texture) SDL_DestroyTexture(sp.texture);
     if (terrainTex_) SDL_DestroyTexture(terrainTex_);
 }
 
@@ -125,6 +127,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     SDL_SetRenderColorScale(renderer_, 1.0f);
     drawBorders(x0, y0, x1, y1);
     drawObjects(x0, y0, x1, y1, timeMs);
+    drawFigures();
 }
 
 SDL_Vertex MapView::vertex(int nx, int ny, float u, float v, bool unlit) const {
@@ -353,6 +356,67 @@ void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
     const Sprite* shadow = cache->get(110 + frame);
     if (shadow && shadow->shadow) blit(shadow);
     blit(cache->get(100 + frame, kPlayerColorBase + 4 * (f->player % 7)));
+}
+
+void MapView::setFigures(const Figures* f, const BobSet* carriers) {
+    figures_ = f;
+    carrierBob_ = carriers;
+}
+
+void MapView::drawFigures() {
+    if (!figures_ || !carrierBob_) return;
+    for (const Figure& f : figures_->all()) {
+        if (!f.used) continue;
+        // Position: between the previous node and `pos`, by the step's progress.
+        SDL_FPoint to = nodePos(f.pos.x, f.pos.y);
+        SDL_FPoint at = to;
+        int dir = f.walkDir ? static_cast<int>(*f.walkDir) : static_cast<int>(Dir::SouthEast);
+        int frame = 0;
+        if (f.walkDir && f.distance > 0) {
+            NodePos from = world_.neighbour(f.pos, static_cast<Dir>((dir + 3) % kDirections));
+            SDL_FPoint p0 = nodePos(from.x, from.y);
+            // nodePos of a wrapped neighbour may jump across the map; use the
+            // offset from `pos` instead.
+            NodePos fu{f.pos.x, f.pos.y};
+            (void)fu;
+            float t = static_cast<float>(f.distance) / 256.0f;
+            float dx = p0.x - to.x, dy = p0.y - to.y;
+            if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
+            at = {to.x + dx * t, to.y + dy * t};
+            frame = ((256 - f.distance) * 8 / 256) & 7;
+        }
+        // Body + overlay as the original composes them: body index
+        // frame + 8 * dir + 48 * variant; link dir + 6 * variant + 12 * frame +
+        // 96 * item gives the overlay (from blob `dir`) and a y offset.
+        // Walking carriers without a ware use the job set, item 0 (helper).
+        constexpr int kVariant = 0;
+        constexpr int kItem = 0;
+        int bodyIndex = frame + 8 * dir + 48 * kVariant;
+        int linkIndex = dir + 6 * kVariant + 12 * frame + 96 * kItem;
+        auto draw = [&](const Bitmap* bm, int key, float yOffset) {
+            if (!bm) return;
+            auto it = bobCache_.find(key);
+            if (it == bobCache_.end()) {
+                Sprite sp;
+                sp.texture = createRgbaTexture(renderer_, bm->width, bm->height, bitmapToRgba(*bm, spritePalette_, kPlayerColorBase + 4 * f.player));
+                sp.width = bm->width, sp.height = bm->height, sp.nx = bm->nx, sp.ny = bm->ny;
+                it = bobCache_.emplace(key, sp).first;
+            }
+            const Sprite& sp = it->second;
+            if (!sp.texture) return;
+            SDL_FRect dst{(at.x - static_cast<float>(sp.nx) - camX_) * zoom_, (at.y + yOffset - static_cast<float>(sp.ny) - camY_) * zoom_,
+                          static_cast<float>(sp.width) * zoom_, static_cast<float>(sp.height) * zoom_};
+            SDL_RenderTexture(renderer_, sp.texture, nullptr, &dst);
+        };
+        const BobSet& bob = *carrierBob_;
+        if (bodyIndex < static_cast<int>(bob.bodies.size()))
+            draw(&bob.bodies[static_cast<std::size_t>(bodyIndex)], bodyIndex | (f.player << 16), 0);
+        if (linkIndex < static_cast<int>(bob.links.size())) {
+            const BobSet::Link& l = bob.links[static_cast<std::size_t>(linkIndex)];
+            if (l.overlay < bob.overlays.size() && bob.overlayUsed[l.overlay])
+                draw(&bob.overlays[l.overlay], (1 << 24) | l.overlay | (f.player << 16), static_cast<float>(static_cast<s16>(l.flag)));
+        }
+    }
 }
 
 void MapView::drawBuilding(u16 id, SDL_FPoint p) {

@@ -11,3 +11,4 @@ building-quality layer of every map), the tests compare against all of it.
 | [timing.md](timing.md) | game clock and steps per frame |
 | [territory.md](territory.md) | owner and influence layers, building radii, spreading |
 | [buildings.md](buildings.md) | building objects, types, sprites, drawing states |
+| [figures.md](figures.md) | scheduler, figure records, walking, figure drawing, carriers |
