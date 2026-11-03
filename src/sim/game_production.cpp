@@ -364,6 +364,14 @@ int workAnimation(Work work, int dir) {
     }
 }
 
+// Where a building's work animation starts, per nation and type (0xFFFF: none).
+constexpr u16 kBuildingAnims[4][32] = {
+    {65535, 65535, 65535, 65535, 65535, 147, 65535, 1026, 3446, 1163, 1336, 1621, 345, 1783, 49, 273, 65535, 0, 304, 304, 304, 304, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 3544, 65535},
+    {65535, 65535, 65535, 65535, 65535, 3778, 65535, 1026, 3446, 3935, 1336, 3965, 3881, 4033, 3738, 3809, 65535, 0, 3840, 3840, 3840, 3840, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 4108, 65535},
+    {65535, 65535, 65535, 65535, 65535, 4286, 65535, 1026, 3446, 4443, 4473, 4531, 4389, 4599, 4246, 4317, 65535, 0, 4348, 4348, 4348, 4348, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 4674, 65535},
+    {65535, 65535, 65535, 65535, 65535, 4852, 65535, 1026, 5190, 5009, 1336, 5039, 4955, 5126, 4812, 4883, 65535, 0, 4914, 4914, 4914, 4914, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 5231, 65535}
+};
+
 // The stump a felled tree leaves (it goes away in the world sweep).
 constexpr u16 kStump = 0xD79F;
 
@@ -380,6 +388,25 @@ int workProduct(Work work) {
 }
 
 }  // namespace
+
+void Game::startBuildingAnimation(Building& b) {
+    if (!animations_) return;
+    u16 start = kBuildingAnims[nations_[static_cast<std::size_t>(b.player % 8)] & 3][b.type % 32];
+    if (start == 0xFFFF) return;
+    b.animating = true;
+    b.animIndex = static_cast<u16>(start - 1);
+}
+
+// Every 2 steps, like the game: building animations move on (with their sounds).
+void Game::advanceBuildingAnimations() {
+    if (!animations_) return;
+    for (Building& b : buildings_) {
+        if (!b.used || !b.animating) continue;
+        AnimStep st = advanceAnimation(*animations_, b.animIndex, b.animBack);
+        if (st.sound) soundEvents_.push_back({st.sound, {b.pos[0], b.pos[1]}});
+        if (st.ended) b.animating = false;
+    }
+}
 
 bool Game::startWork(u16 buildingId) {
     Building& b = buildings_[buildingId];
@@ -429,6 +456,7 @@ bool Game::startWork(u16 buildingId) {
             }
             b.waiting = true;
             b.waitCount = 0;
+            startBuildingAnimation(b);
             return true;
         }
         default: {
@@ -441,6 +469,7 @@ bool Game::startWork(u16 buildingId) {
                 if (info.input(static_cast<int>(k)) != 0xFF) --b.inputs[k];
             b.waiting = true;
             b.waitCount = 0;
+            startBuildingAnimation(b);
             return true;
         }
     }

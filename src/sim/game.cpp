@@ -101,6 +101,7 @@ void Game::tick() {
     if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
     burnSweep();
+    if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
     if ((tick_ + 4) % 32 == 0) promoteSoldiers();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
@@ -274,6 +275,7 @@ std::uint64_t Game::stateHash() const {
         h.byte(static_cast<u8>(b.soldiersComing | b.occupied << 7));
         h.byte(static_cast<u8>(b.defendersOut));
         h.byte(static_cast<u8>(b.promotionCounter));
+        h.u16v(b.animIndex);
         h.u16v(static_cast<u16>(b.counter));
         for (int v : b.delivered) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));

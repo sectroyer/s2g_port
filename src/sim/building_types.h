@@ -84,7 +84,10 @@ struct Building {
     std::array<int, 5> soldiers{};
     int soldiersComing = 0;
     int defendersOut = 0;  // soldiers outside fighting for it (still its own)
-    int promotionCounter = 0;  // grows by the building's size every 48 steps; > 20: promote
+    int promotionCounter = 0;
+    // A workshop's work animation (ROM_ANIM.DAT), while it plays.
+    bool animating = false;
+    u16 animIndex = 0, animBack = 0;  // grows by the building's size every 48 steps; > 20: promote
     bool occupied = false;
 };
 

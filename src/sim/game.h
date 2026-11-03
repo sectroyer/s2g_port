@@ -214,6 +214,8 @@ private:
     void soldierArrived(Building& b, int job);
     void updateTerritory();
     void promoteSoldiers();
+    void startBuildingAnimation(Building& b);
+    void advanceBuildingAnimations();
     void burnSweep();
     int burnRow_ = 0;
     void attack(const cmd::Attack& a);

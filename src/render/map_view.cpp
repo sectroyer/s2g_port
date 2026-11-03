@@ -622,6 +622,19 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
     // owner's nation archive.
     withShadow(250 + 5 * buildingType(b.type).gfx());
+    // A workshop at work: its animation frame (ROM_BOBS picture) over the building.
+    if (b.animating && workAnims_ && workPictures_ && b.animIndex < workAnims_->records.size()) {
+        const AnimRecord& r = workAnims_->records[b.animIndex];
+        if (r.command == AnimRecord::Frame && r.value != 0xFFFF && !r.walking) {
+            const Sprite* s = workPictures_->get(r.value, kPlayerColorBase + 4 * (b.player % 7));
+            if (s && s->texture) {
+                float fx = p.x + r.dx, fy = p.y + r.dy;
+                SDL_FRect dst{(fx - static_cast<float>(s->nx) - camX_) * zoom_, (fy - static_cast<float>(s->ny) - camY_) * zoom_,
+                              static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+                SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+            }
+        }
+    }
     // Soldier flags (map sprites 3162 + frame, player colour): one per soldier
     // inside, at most four; the headquarters always shows four. They hang
     // 3 pixels apart at the building's flag position for its nation.

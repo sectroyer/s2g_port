@@ -52,7 +52,17 @@ For example the woodcutter's swing is jumped to nine times.
 | planer | 3110 |
 | geologist | 3507 |
 
-Fights use a table of record indices by nation, rank and side.
+Fights use a table of record indices by nation, rank and side (see
+[../rules/military.md](../rules/military.md)).
+
+**Buildings** at work play an animation from a table per nation (64 bytes:
+32 u16, one per building type, 0xFFFF = none). It starts when a workshop,
+mine or well begins a cycle, advances every 2 steps instead of every step,
+and is drawn over the building at the building's node plus the frame's
+offset. Romans: sawmill 147, smelter 345, mines 304, slaughterhouse 1163,
+mill 1336, bakery 1621, metalworks 1783, armory 49, mint 273, pig farm
+1026, donkey breeder 3446, brewery 0, well 3544. The other nations have
+their own records for most of these.
 
 **Woodcutter** (89): steps up to the tree (walking frames), swings nine times
 (pictures 27–31, sound 3 each time), the tree falls (sound 35, object
