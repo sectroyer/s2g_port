@@ -349,6 +349,24 @@ bool workValid(const World& w, Work work, NodePos p, int player) {
     }
 }
 
+// Where the work animation of `work` starts (record index), or -1.
+// The fisher's depends on the direction it faces the water.
+int workAnimation(Work work, int dir) {
+    static constexpr int kFish[6] = {2701, 2762, 2823, 2518, 2579, 2640};
+    switch (work) {
+        case Work::Fell: return 89;
+        case Work::Quarry: return 178;
+        case Work::Plant: return 211;
+        case Work::Sow: return 743;
+        case Work::Harvest: return 895;
+        case Work::Fish: return kFish[dir % 6];
+        default: return -1;
+    }
+}
+
+// The stump a felled tree leaves (it goes away in the world sweep).
+constexpr u16 kStump = 0xD79F;
+
 // Ware a worker brings home after the work, if any.
 int workProduct(Work work) {
     switch (work) {
@@ -493,6 +511,13 @@ void Game::workerReady(u16 id, Figure& f) {
                                 figures_.all()[f.hunter].job == FigureJob::Animal
                           : workValid(world_, work, f.workPos, f.player);
             f.state = FigureState::Working;
+            int start = ok && animations_ ? workAnimation(work, f.walkDir ? static_cast<int>(*f.walkDir) : 0) : -1;
+            if (start > 0) {
+                f.animating = true;
+                f.animIndex = static_cast<u16>(start - 1);
+                f.workTimer = 0;
+                return;
+            }
             f.workTimer = !ok                ? 0
                           : work == Work::Fell ? kFellSteps + 4 * kFallStageSteps
                           : work == Work::Hunt ? kShootSteps + kButcherSteps
@@ -501,7 +526,20 @@ void Game::workerReady(u16 id, Figure& f) {
             return;
         }
         case FigureState::Working: {
-            if (f.workTimer > 0) {
+            if (f.animating) {
+                AnimStep st = advanceAnimation(*animations_, f.animIndex, f.animBack);
+                if (st.sound) soundEvents_.push_back({st.sound, f.pos});
+                if (st.object >= 0) {
+                    // Changes to the tree being felled: falling stages, then the stump.
+                    u16 o = world_.object(f.workPos);
+                    if ((o & 0xFC00) == 0xC400) {
+                        if (st.object == 4) world_.setObject(f.workPos, kStump), updateBuildQualityNeighbourhood(world_, f.workPos);
+                        else world_.setObject(f.workPos, static_cast<u16>((o & 0xFFCF) | st.object << 4 | 0x08));
+                    }
+                }
+                if (!st.ended) return;
+                f.animating = false;
+            } else if (f.workTimer > 0) {
                 --f.workTimer;
                 if (work == Work::Hunt && f.workTimer == kButcherSteps)
                     figures_.at(f.hunter).task |= kAnimalDead;  // the shot
@@ -515,6 +553,8 @@ void Game::workerReady(u16 id, Figure& f) {
             }
             switch (work) {
                 case Work::Fell:
+                    if ((world_.object(f.workPos) & 0xFC00) == 0xC400) world_.setObject(f.workPos, kStump);
+                    break;
                 case Work::Harvest: world_.setObject(f.workPos, 0); break;
                 case Work::Plant: {
                     int species = kPlantedSpecies[rng_.below(std::size(kPlantedSpecies))];

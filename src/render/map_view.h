@@ -3,6 +3,7 @@
 #include "assets/landscape.h"
 #include "sim/building_types.h"
 #include "formats/bob.h"
+#include "formats/anim.h"
 #include "sim/figures.h"
 #include "sim/wares.h"
 #include "sim/network.h"
@@ -41,6 +42,8 @@ public:
     // Building-quality icons (map sprites 50..54) on the nodes of `player`'s
     // land; -1 hides them.
     void setQualityOverlay(int player) { qualityPlayer_ = player; }
+    // Work animations (ROM_ANIM.DAT) and their pictures (CBOB/ROM_BOBS.LST).
+    void setWorkAnimations(const Animations* anims, const ItemArchive* pictures);
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -77,6 +80,8 @@ private:
     void drawQuality(int x0, int y0, int x1, int y1);
     int qualityPlayer_ = -1;
     int animFrame_ = 0;  // object animation counter of the current frame
+    const Animations* workAnims_ = nullptr;
+    std::unique_ptr<SpriteCache> workPictures_;
     const std::vector<NodePos>* roadPlan_ = nullptr;
     int wrapX(int x) const;
     int wrapY(int y) const;

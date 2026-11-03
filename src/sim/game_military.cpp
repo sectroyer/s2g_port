@@ -102,6 +102,13 @@ void Game::burnSweep() {
     for (int x = 0; x < world_.width(); ++x) {
         NodePos p{x, y};
         u16 o = world_.object(p);
+        // Stumps and other short-lived objects (class 0x14): two sweeps, then gone.
+        if ((o & 0xFC00) == 0xD400) {
+            if (o & 0x0380) world_.setObject(p, static_cast<u16>(o - 0x80));
+            else if ((o & 0x7F) == 47) world_.setObject(p, 0xD7B0);
+            else world_.setObject(p, 0), updateBuildQualityNeighbourhood(world_, p);
+            continue;
+        }
         u16 cls = o & 0xFC00;
         if (cls != 0xDC00 && cls != 0xE000) continue;
         if (o & 0x1F) {

@@ -4,11 +4,13 @@
 #include "sim/figures.h"
 #include "sim/network.h"
 #include "sim/wares.h"
+#include "formats/anim.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <utility>
 #include <variant>
 
 namespace s2 {
@@ -133,6 +135,18 @@ public:
     const std::vector<Ware>& wares() const { return wares_; }
     Rng& rng() { return rng_; }
 
+    // The game's work animations (ROM_ANIM.DAT). Without them work takes
+    // fixed times; with them it lasts as long as the animation.
+    void setAnimations(const Animations* a) { animations_ = a; }
+    const Animations* animations() const { return animations_; }
+
+    // Sounds started since the last call (sound id, where).
+    struct SoundEvent {
+        int sound;
+        NodePos pos;
+    };
+    std::vector<SoundEvent> takeSoundEvents() { return std::exchange(soundEvents_, {}); }
+
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
 
@@ -231,6 +245,8 @@ private:
     std::vector<World::StartPos> headquarters_;
     std::vector<Building> buildings_;
     std::vector<Ware> wares_;
+    const Animations* animations_ = nullptr;
+    std::vector<SoundEvent> soundEvents_;
 };
 
 }  // namespace s2

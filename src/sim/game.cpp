@@ -255,6 +255,7 @@ std::uint64_t Game::stateHash() const {
         h.byte(f.task);
         h.byte(f.species);
         h.byte(static_cast<u8>(f.hp));
+        h.u16v(f.animIndex);
         h.u16v(f.hunter);
         h.u16v(f.ware);
         h.u16v(static_cast<u16>(f.roadIndex));

@@ -233,3 +233,60 @@ TEST_CASE("game: music converts to standard MIDI") {
     CHECK(songs >= 10);
     MESSAGE(songs << " songs converted");
 }
+
+#include "formats/anim.h"
+
+TEST_CASE("game: the woodcutter's work animation") {
+    REQUIRE_GAME_DIR(vfs);
+    Animations a = parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
+    CHECK(a.records.size() == 6397);
+    u16 index = 89 - 1, back = 0;
+    int frames = 0, chops = 0, falling = 0;
+    bool stump = false;
+    for (;;) {
+        AnimStep s = advanceAnimation(a, index, back);
+        chops += s.sound == 3;
+        if (s.object >= 0 && s.object < 4) ++falling;
+        stump = stump || s.object == 4;
+        if (s.ended) break;
+        ++frames;
+        REQUIRE(frames < 1000);
+    }
+    CHECK(chops == 9);     // nine blows of the axe
+    CHECK(falling == 3);   // falling stages 1..3 (stage 0 is skipped by the jump into them)
+    CHECK(stump);
+    MESSAGE("felling takes " << frames << " steps");
+}
+
+TEST_CASE("game: a woodcutter fells with the game's animation") {
+    REQUIRE_GAME_DIR(vfs);
+    Animations anims = parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
+    MapFile m;
+    m.width = m.height = 40;
+    for (auto& l : m.layers) l.assign(1600, 0);
+    for (auto& b : m.layers[MapFile::TerrainRsu]) b = 0x08;
+    for (auto& b : m.layers[MapFile::TerrainUsd]) b = 0x08;
+    for (auto& b : m.layers[MapFile::Altitude]) b = 10;
+    m.layers[MapFile::ObjectType][20 * 40 + 20] = 0x80;  // headquarters of player 0
+    NodePos tree{12, 22};
+    m.layers[MapFile::ObjectType][static_cast<std::size_t>(tree.y * 40 + tree.x)] = 0xC4;
+    m.layers[MapFile::ObjectIndex][static_cast<std::size_t>(tree.y * 40 + tree.x)] = 0x30;  // grown
+    Game g(m, 3);
+    g.setAnimations(&anims);
+    NodePos site{16, 22};
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, g.world().neighbour({20, 20}, Dir::SouthEast), g.world().neighbour(site, Dir::SouthEast)}, 1);
+    int blows = 0, t = 0;
+    bool stump = false;
+    for (; t < 20000 && !stump; ++t) {
+        g.tick();
+        for (const auto& e : g.takeSoundEvents()) blows += e.sound == 3;
+        stump = g.world().object(tree) == 0xD79F;
+    }
+    CHECK(stump);
+    CHECK(blows == 9);
+    // the stump goes away in the world sweep
+    for (int i = 0; i < 8 * 256 && g.world().object(tree) != 0; ++i) g.tick();
+    CHECK(g.world().object(tree) == 0);
+    MESSAGE("tree felled after " << t << " steps");
+}

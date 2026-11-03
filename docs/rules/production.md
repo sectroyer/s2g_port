@@ -145,6 +145,12 @@ Woodcutter, forester, quarry, fisher and farm work as above:
 - The forester plants a seedling of species 0, 1, 2, 6, 7 or 8, picked at
   random.
 
+With the game's animations loaded ([../formats/anim.md](../formats/anim.md)),
+the woodcutter, stonemason, forester, sower, farmer and fisher work for as
+long as their animation runs. The animation also makes the tree fall and
+leave a stump, and plays its sounds. Without the animations (e.g. in tests)
+the fixed times below are used.
+
 *Approximations:*
 - Products are put on the flag directly; the original has the worker carry
   each one out.

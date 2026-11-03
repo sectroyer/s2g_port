@@ -14,6 +14,7 @@ add_library(s2formats STATIC
   formats/map.cpp
   formats/text.cpp
   formats/xmidi.cpp
+  formats/anim.cpp
 )
 target_include_directories(s2formats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2formats PUBLIC s2core PRIVATE s2_warnings)
@@ -59,6 +60,7 @@ if(S2_BUILD_GAME)
     render/action_window.cpp
     render/info_window.cpp
     render/menu_bar.cpp
+    render/sound.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)

@@ -62,6 +62,8 @@ struct Figure {
     u8 species = 0;              // animals
     u16 hunter = 0xFFFF;         // animals: the hunter after it; hunters: their animal; soldiers: their opponent
     int hp = 0;                  // soldiers in a fight
+    bool animating = false;      // playing a work animation
+    u16 animIndex = 0, animBack = 0;
     int target = 0;              // carriers: road index it heads for
 };
 

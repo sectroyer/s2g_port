@@ -34,6 +34,8 @@
 #include "render/action_window.h"
 #include "render/info_window.h"
 #include "render/menu_bar.h"
+#include "render/sound.h"
+#include "formats/anim.h"
 #include "platform/music.h"
 #include "formats/xmidi.h"
 #include "render/ui.h"
@@ -77,6 +79,10 @@ struct App {
     s2::InfoWindow info;
     s2::MenuBar menu;
     std::unique_ptr<s2::MusicPlayer> music;
+    s2::Animations anims;          // ROM_ANIM.DAT
+    s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
+    s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
+    std::unique_ptr<s2::SoundPlayer> sound;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -213,11 +219,17 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->game = std::make_unique<s2::Game>(app->map, 1);
         if (auto t = app->vfs->tryRead("DATA/TXT/NAMES.ENG")) app->names = s2::parseTextArchive(*t);
         app->uiAssets = s2::loadUiAssets(*app->vfs);
+        if (auto d = app->vfs->tryRead("DATA/ANIMDAT/ROM_ANIM.DAT")) {
+            app->anims = s2::parseAnimations(*d);
+            app->game->setAnimations(&app->anims);
+        }
+        if (auto d = app->vfs->tryRead("DATA/CBOB/ROM_BOBS.LST")) app->workPictures = s2::parseLst(*d);
+        if (auto d = app->vfs->tryRead("DATA/SOUNDDAT/SOUND.LST")) app->soundArchive = s2::parseLst(*d);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
     }
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init failed: %s", SDL_GetError());
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return fail("SDL_Init failed: %s", SDL_GetError());
     std::string title = "The Settlers II - " + s2::gameTextToUtf8(app->map.title);
     app->baseTitle = title;
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -305,6 +317,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
+    app->view->setWorkAnimations(&app->anims, app->workPictures.size() ? &app->workPictures : nullptr);
+    if (opts->music && !app->screenshotPath) app->sound = std::make_unique<s2::SoundPlayer>(app->soundArchive);
     if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
     if (opts->openInfo)
         for (std::size_t i = 0; i < app->game->buildings().size(); ++i)
@@ -340,6 +354,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->music->setSongs(std::move(songs));
         app->music->start();
     }
+    app->game->takeSoundEvents();  // nothing from the steps run before the first frame
     app->buildMode = opts->buildMode;
     updateTitle(*app);
     app->view->centerOnNode(cx, cy);
@@ -551,6 +566,19 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->game->tick();
     }
     if (app->music) app->music->update();
+    {
+        // Sound effects of what is on screen.
+        auto events = app->game->takeSoundEvents();
+        if (app->sound) {
+            SDL_FRect v = app->view->viewInNodes(w, h);
+            const int mw = app->game->world().width(), mh = app->game->world().height();
+            for (const auto& e : events) {
+                float dx = std::fmod(static_cast<float>(e.pos.x) - v.x + 2.0f * static_cast<float>(mw), static_cast<float>(mw));
+                float dy = std::fmod(static_cast<float>(e.pos.y) - v.y + 2.0f * static_cast<float>(mh), static_cast<float>(mh));
+                if (dx < v.w && dy < v.h) app->sound->play(e.sound);
+            }
+        }
+    }
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->setQualityOverlay(app->buildMode ? 0 : -1);
     app->view->draw(w, h, SDL_GetTicks());

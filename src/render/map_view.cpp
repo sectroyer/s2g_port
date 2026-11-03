@@ -390,6 +390,11 @@ void MapView::drawQuality(int x0, int y0, int x1, int y1) {
         }
 }
 
+void MapView::setWorkAnimations(const Animations* anims, const ItemArchive* pictures) {
+    workAnims_ = anims;
+    workPictures_ = pictures ? std::make_unique<SpriteCache>(renderer_, *pictures, spritePalette_) : nullptr;
+}
+
 void MapView::drawRoadPlan() {
     if (!roadPlan_ || roadPlan_->empty()) return;
     // Nodes are wrapped map coordinates; unwrap each next to the previous one.
@@ -489,6 +494,26 @@ void MapView::drawFigures() {
                 blitAt(sprites_->get(2350 + wareGraphic((*wares_)[f.ware].type)), kWareX[k], kWareY[k]);
             }
             continue;
+        }
+        if (f.animating && workAnims_ && f.animIndex < workAnims_->records.size()) {
+            // A work animation frame: a picture of its own, or the walking figure.
+            const AnimRecord& r = workAnims_->records[f.animIndex];
+            if (r.command == AnimRecord::Frame) {
+                if (r.value == 0xFFFF) continue;  // not shown (inside, or hidden)
+                at.x += r.dx, at.y += r.dy;
+                if (r.walking) {
+                    dir = (r.value >> 8) % kDirections;
+                    frame = animFrame_ & 7;
+                } else if (workPictures_) {
+                    const Sprite* s = workPictures_->get(r.value, kPlayerColorBase + 4 * (f.player % 7));
+                    if (s && s->texture) {
+                        SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+                        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+                    }
+                    continue;
+                }
+            }
         }
         // Which figure set and block: a carrier with a ware uses CARRIER.BOB
         // with the ware's graphic, everybody else their job's JOBS.BOB block.
