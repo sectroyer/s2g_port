@@ -36,12 +36,16 @@ four; the headquarters always shows four.
 
 | offset | meaning |
 |---|---|
-| +0 | has a production flag |
-| +2, +4 | production flag position |
+| +0 | has a chimney: smoke while it works |
+| +2, +4 | smoke position |
 | +6, +8 | door (where figures enter) |
 | +10, +12 | soldier flag position |
-| +14 | has smoke |
-| +16, +18 | smoke position |
+| +14 | has a flag (harbours, the Africans' mines) |
+| +16, +18 | flag position |
+
+Smoke is map archive `700 + 8 * (building number & 3) + frame` (translucent
+pictures, 4 styles × 8 frames), shown while the building is occupied and
+producing. The flag is `740 + frame` in player colour.
 
 ## Occupation
 
