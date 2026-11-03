@@ -123,7 +123,7 @@ void Game::dispatch() {
         const BuildingTypeInfo& info = buildingType(site.type);
         for (int k = 0; k < 2; ++k)
             for (int n = 0; n < info.material(k); ++n) {
-                requests_.push_back({static_cast<u16>(si), static_cast<u8>(k == 0 ? kWareBoards : kWareStones)});
+                addRequest(static_cast<u16>(si), k == 0 ? kWareBoards : kWareStones);
                 ++site.ordered[static_cast<std::size_t>(k)];
             }
     }
@@ -208,20 +208,26 @@ void Game::carrierStepToward(Figure& f, const Road& r) {
     figures_.walk(f, *d);
 }
 
-// Looks for a ware at road end `end` (0 or n + 1) that leaves by this road.
+// Looks for a ware at road end `end` (0 or n + 1) that leaves by this road;
+// of several, the one first in the player's transport order.
 bool Game::carrierTakeWaiting(u16 id, Figure& f, const Road& r, int end) {
     u16 flagId = end == 0 ? r.startFlag : r.endFlag;
     const Flag* fl = network_.flag(flagId);
+    const PlayerSettings& st = settings(fl->player);
+    Ware* best = nullptr;
+    int bestRank = kTransportGroups;
     for (u16 wid : fl->wares) {
         if (wid == kNone) continue;
         Ware& w = wares_[wid];
         if (w.nextRoad != f.road || w.carrier != kNone) continue;
-        w.carrier = id;
-        f.task = kFetch;
-        f.target = end;
-        return true;
+        int rank = st.transport[static_cast<std::size_t>(wareGroup(w.type))];
+        if (rank < bestRank) best = &w, bestRank = rank;
     }
-    return false;
+    if (!best) return false;
+    best->carrier = id;
+    f.task = kFetch;
+    f.target = end;
+    return true;
 }
 
 void Game::carrierAfterDrop(u16 id, Figure& f, const Road& r) {

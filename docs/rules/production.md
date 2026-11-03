@@ -43,7 +43,8 @@ is updated:
 
 - Types 0–4 and 6 do nothing: their worker brings the product.
 - Metalworks 13: a tool (wares 16–27), picked at random with weights from
-  the player's tool settings.
+  the player's tool settings (see [economy.md](economy.md)). With every
+  weight at 0 it makes nothing.
 - Armory 14: shield (29) and sword (28) in turn.
 - Shipyard 16: a boat (30), unless it is set to build ships.
 - Donkey breeder 8: a donkey (job 29) goes to a road that needs one, or to
@@ -154,7 +155,6 @@ the fixed times below are used.
 *Approximations:*
 - Products are put on the flag directly; the original has the worker carry
   each one out.
-- The metalworks' tool weights are all equal.
 - Work times (felling 64 steps, falling 4 × 6 steps, planting 48 steps).
 - The planted species per landscape.
 - The same-region check, which is replaced by the path search.

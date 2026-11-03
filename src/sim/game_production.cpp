@@ -228,25 +228,59 @@ void Game::requestInputs() {
         bool urgent = bestCount == 0;  // nothing in store, nothing on the way
         if (!urgent && onTheWay != 0) continue;
         ++b.inputsOrdered[static_cast<std::size_t>(best)];
-        requests_.push_back({static_cast<u16>(i), static_cast<u8>(info.input(best))});
+        addRequest(static_cast<u16>(i), info.input(best));
     }
 }
 
-// The request queue (every 80 steps): a storehouse with the ware puts it on
-// its flag for the building; requests it cannot serve stay queued.
+// A request starts with the player's weight of the building type for the
+// ware (the construction weight for a site).
+void Game::addRequest(u16 building, int ware) {
+    const Building& b = buildings_[building];
+    const PlayerSettings& st = settings(b.player);
+    const auto w = static_cast<std::size_t>(ware);
+    u8 priority = b.finished ? st.weight[static_cast<std::size_t>(b.type)][w] : st.construction[w];
+    requests_.push_back({building, static_cast<u8>(ware), priority});
+}
+
+// The request round (every 16 steps, the game's rule): every waiting request
+// gains 1 priority (at most 100); the 20 highest are tried, each by the
+// cheapest storehouse to reach that has the ware. One that cannot be served
+// loses 40 (at least 0).
 void Game::serveRequests() {
-    std::vector<WareRequest> waiting;
-    for (const WareRequest& r : requests_) {
+    constexpr std::size_t kServed = 20;
+    std::vector<std::size_t> top;
+    for (std::size_t i = 0; i < requests_.size(); ++i) {
+        WareRequest& r = requests_[i];
+        r.priority = static_cast<u8>(std::min(100, r.priority + 1));
+        if (top.size() < kServed) {
+            top.push_back(i);
+            continue;
+        }
+        // Replace the lowest of the 20 (the first of equals) if this one is higher.
+        auto low = std::min_element(top.begin(), top.end(), [&](std::size_t a, std::size_t b) { return requests_[a].priority < requests_[b].priority; });
+        if (r.priority > requests_[*low].priority) *low = i;
+    }
+    std::sort(top.begin(), top.end());
+    std::vector<bool> served(requests_.size(), false);
+    for (std::size_t i : top) {
+        WareRequest& r = requests_[i];
         Building& b = buildings_[r.building];
-        if (!b.used) continue;
+        if (!b.used) {
+            served[i] = true;
+            continue;
+        }
         u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0; });
         Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
         if (store && newWare(b.player, r.ware, store->flag, r.building)) {
             --store->stock.wares[r.ware];
+            served[i] = true;
             continue;
         }
-        waiting.push_back(r);
+        r.priority = static_cast<u8>(r.priority > 40 ? r.priority - 40 : 0);
     }
+    std::vector<WareRequest> waiting;
+    for (std::size_t i = 0; i < requests_.size(); ++i)
+        if (!served[i] && buildings_[requests_[i].building].used) waiting.push_back(requests_[i]);
     requests_ = std::move(waiting);
 }
 
@@ -268,8 +302,20 @@ void Game::endCycle(Building& b) {
     int product;
     switch (b.type) {
         case 0: case 1: case 2: case 3: case 4: case 6: return;
-        case 13: {  // metalworks: a tool, picked at random (by the tool settings: all equal for now)
-            product = 16 + static_cast<int>(rng_.below(12));
+        case 13: {  // metalworks: a tool, picked at random with the player's tool weights
+            const auto& tools = settings(b.player).tools;
+            int sum = 0;
+            for (u8 t : tools) sum += t;
+            if (sum == 0) return;  // every tool set to nothing: no product
+            int r = static_cast<int>(rng_.below(static_cast<std::uint32_t>(sum)));
+            product = kFirstTool;
+            for (int t = 0; t < kToolTypes; ++t) {
+                r -= tools[static_cast<std::size_t>(t)];
+                if (r < 0) {
+                    product = kFirstTool + t;
+                    break;
+                }
+            }
             break;
         }
         case 14:  // armory: shield and sword in turn

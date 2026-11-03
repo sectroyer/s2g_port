@@ -6,7 +6,7 @@ class), so every field is written and read in the same order.
 
 ```
 u32 magic   0x53325053
-u32 version 1
+u32 version 5
 the state, little-endian, no padding:
   world:     width, height, landscape, then every layer (u32 length + bytes):
              altitude, terrain up/down, roads, quality, shading, owner,
@@ -15,7 +15,8 @@ the state, little-endian, no padding:
   figures:   the shared walking-speed rotation, every figure
   rng, step counter, pending commands (step, kind, fields),
   headquarters, buildings, wares, ware requests, the players' nations,
-  the world sweep and spawner counters
+  the world sweep and spawner counters, the mission state, the allowed
+  buildings, the geologists' finds, the players' economy settings
 ```
 
 Containers are written as a u32 count followed by the elements; optional

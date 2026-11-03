@@ -28,8 +28,8 @@ a carrier with the ware is `CARRIER.BOB` block `graphic`.
 | 9 water | 11 | 20 hammer | 2 | | |
 | 10 beer | 0 | 21 shovel | 6 | | |
 
-Byte +2 is the graphic + 50 and byte +4 a ware group (0..13); their use is
-not known yet.
+Byte +2 is the graphic + 50 (its use is not known yet). Byte +4 is the
+ware's transport group (see "Settings" below).
 
 ## Routing
 
@@ -95,14 +95,89 @@ counts figures walking along a road.
   ware. It picks the input with the lowest (in store + on the way) that is
   below its capacity. It asks right away if that input has nothing at all;
   otherwise only when no ware is on the way to the building.
-- **Every 80 steps:** the queue of ware requests is served by a storehouse
-  that has the ware.
+- **A request's priority** (0..100) starts at the player's weight of the
+  building type for the ware, or the construction weight for a site.
+- **Every 16 steps:** each waiting request gains 1 priority (at most 100).
+  The 20 highest (of equals, the earlier) are tried, each by the cheapest
+  storehouse to reach within 250 that has the ware. A request that cannot
+  be served loses 40 (at least 0), so others get their turn.
+- **Every 80 steps** (step + 3 ≡ 0 mod 80) the game finds a destination for
+  every ware that has none (see "Where products go" below).
 
-*In the port:* workshop inputs follow both rules. Steps where the counter
-is 0 mod 240 run the request round, and steps where it plus 3 is 0 mod 80
-serve the queue. "Occupied" is taken as the worker being at home or on its
+*In the port:* workshop inputs follow the request rules. Steps where the
+counter is 0 mod 240 run the input round; requests are served with the
+16-step dispatch. "Occupied" is taken as the worker being at home or on its
 way. Construction materials and builders still use the port's 8-step
 dispatch; their original rule is not matched yet.
+
+## Settings
+
+Each player has a 1116-byte block of economy settings:
+
+| offset | size | contents |
+|---|---|---|
+| 0 | 32 × 31 | weight of each building type for each ware (0..100) |
+| 992 | 31 | weight of construction sites for each ware (100) |
+| 1023 | 12 | the tool weights (wares 16..27) |
+| 1036 | 6 × 6 | the distribution window's sliders |
+| 1071 | 14 | rank of each transport group (0 first) |
+| 1085 | | military settings |
+
+At the start every building type's weight is its default for all wares:
+
+| type | 5 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| weight | 70 | 30 | 20 | 50 | 50 | 60 | 70 | 40 | 80 | 100 | 20 | 30 | 100 | 70 | 50 | 30 |
+
+(types 22..31: 10, 40, 10, 40, 50, 60, 70, 40, 10, 80; the others 0). The
+sliders start at the weights they stand for.
+
+**Distribution.** Six groups, each a ware and up to five buildings; a slider
+sets the weight of its building for the group's ware (the food slider sets
+fish, bread and meat at once):
+
+| group | ware | buildings |
+|---|---|---|
+| food | meat (with fish, bread) | granite, coal, iron and gold mine (21, 20, 19, 18) |
+| grain | 4 | mill 10, pig farm 7, donkey breeder 8, brewery 17 |
+| iron | 14 | armory 14, metalworks 13 |
+| coal | 11 | armory 14, iron smelter 12, mint 15 |
+| boards | 1 | construction sites, metalworks 13, shipyard 16 |
+| water | 9 | bakery 11, brewery 17, donkey breeder 8, pig farm 7 |
+
+**Transport.** The wares fall into 14 groups: 0 wood, 1 boards, 2 stones,
+3 food (pigs, grain, flour, fish, meat, bread), 4 water, 5 beer, 6 coal,
+7 iron ore, 8 gold, 9 iron, 10 coins, 11 tools, 12 weapons, 13 boats. Each
+group has a rank; giving a group a rank swaps it with the group that had
+it. Default ranks per group: 9, 7, 8, 11, 10, 2, 6, 5, 4, 3, 0, 12, 1, 13
+(coins first, then weapons, beer, gold, iron). A storehouse sending its
+wares out goes by this order. *In the port* a carrier also takes the first
+in this order when several wares wait at a flag for its road.
+
+**Tools.** Default weights tongs 10, axe 40, saw 20, pick-axe 50, hammer 70,
+shovel 10, crucible 30, rod 10, scythe 20, cleaver 10, rolling pin 20,
+bow 10. Every 480 steps a computer player sets its tool weights from the
+tools its waiting buildings lack.
+
+## Where products go
+
+The game sends a new ware to the building that wants it most. It searches
+outwards over the roads (cost up to 245) and looks at the first 10
+buildings that want the ware; a building's want, less a tenth of the cost
+to reach it (at least 1), decides:
+
+- a construction site with its builder there that still needs the ware:
+  the construction weight;
+- a finished, working building with the ware as an input that is not
+  full: (3 × weight + 100 − filled %) / 4, with extra for military
+  buildings that have soldiers to promote;
+- a storehouse that takes the ware: 5 (and more for beer, swords and
+  shields where they are short).
+
+*In the port:* products go to the nearest storehouse and buildings get
+them by request; the direct delivery above is not done yet. The UI's
+settings window (S) shows the distribution, transport and tool pages, and
+its changes are game commands.
 
 ## Construction
 

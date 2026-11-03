@@ -3,6 +3,7 @@
 #include "sim/building_types.h"
 #include "sim/figures.h"
 #include "sim/network.h"
+#include "sim/settings.h"
 #include "sim/wares.h"
 #include "formats/anim.h"
 #include "formats/rtx.h"
@@ -116,10 +117,36 @@ struct RemoveRoad {
         io(a, player), io(a, node);
     }
 };
+// Economy settings (see PlayerSettings).
+struct SetDistribution {
+    int player;
+    int group, slot, value;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, group), io(a, slot), io(a, value);
+    }
+};
+struct SetTransportRank {
+    int player;
+    int group, rank;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, group), io(a, rank);
+    }
+};
+struct SetTool {
+    int player;
+    int tool, value;  // tool 0..11 (wares 16..27), weight 0..100
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, tool), io(a, value);
+    }
+};
 }  // namespace cmd
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
-                             cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist>;
+                             cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
+                             cmd::SetTool>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -139,6 +166,9 @@ struct ScheduledCommand {
                 case 5: command = cmd::DestroyBuilding{}; break;
                 case 6: command = cmd::RemoveFlag{}; break;
                 case 7: command = cmd::SendGeologist{}; break;
+                case 8: command = cmd::SetDistribution{}; break;
+                case 9: command = cmd::SetTransportRank{}; break;
+                case 10: command = cmd::SetTool{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -215,6 +245,9 @@ public:
     // Whether `player` may build `type` (missions allow buildings step by step).
     bool buildingAllowed(int player, int type) const { return allowed_[static_cast<std::size_t>(player & 7)][static_cast<std::size_t>(type & 31)]; }
 
+    // A player's economy settings (distribution, transport order, tools).
+    const PlayerSettings& settings(int player) const { return settings_[static_cast<std::size_t>(player & 7)]; }
+
     // Sounds started since the last call (sound id, where).
     struct SoundEvent {
         int sound;
@@ -227,7 +260,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 4;
+    static constexpr u32 kSaveVersion = 5;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -257,7 +290,7 @@ private:
         io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
-        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_);
+        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_), io(a, settings_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -293,11 +326,14 @@ private:
     struct WareRequest {
         u16 building;
         u8 ware;
+        u8 priority = 0;  // 0..100: grows while waiting, served highest first
         template <typename A>
         void serialize(A& a) {
-            io(a, building), io(a, ware);
+            io(a, building), io(a, ware), io(a, priority);
         }
     };
+    // A new request, with the priority the player's settings give it.
+    void addRequest(u16 building, int ware);
     std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
@@ -351,6 +387,11 @@ private:
     std::array<u8, 8> nations_{};
     MissionState mission_;
     std::array<std::array<bool, 5>, 8> found_{};
+    std::array<PlayerSettings, 8> settings_ = [] {
+        std::array<PlayerSettings, 8> a;
+        a.fill(PlayerSettings::defaults());
+        return a;
+    }();
     std::vector<MissionMessage> missionMessages_;
     std::vector<int> missionComputers_;
     std::array<std::array<bool, 32>, 8> allowed_ = [] {

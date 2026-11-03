@@ -49,6 +49,7 @@ add_library(s2sim STATIC
   sim/building_types.cpp
   sim/territory.cpp
   sim/figures.cpp
+  sim/settings.cpp
 )
 target_include_directories(s2sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2sim PUBLIC s2world PRIVATE s2_warnings)
@@ -66,6 +67,7 @@ if(S2_BUILD_GAME)
     render/sound.cpp
     render/message_window.cpp
     render/campaign_window.cpp
+  render/settings_window.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)

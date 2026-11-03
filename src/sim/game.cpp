@@ -98,7 +98,10 @@ void Game::tick() {
         pending_.pop_front();
         execute(c);
     }
-    if (tick_ % kDispatchPeriod == 0) dispatch();
+    if (tick_ % kDispatchPeriod == 0) {
+        dispatch();
+        serveRequests();
+    }
     if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
     burnSweep();
@@ -112,7 +115,6 @@ void Game::tick() {
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
     if (tick_ % 240 == 0) requestInputs();
-    if ((tick_ + 3) % 80 == 0) serveRequests();
     for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }
@@ -156,6 +158,12 @@ void Game::execute(const Command& c) {
         }
         void operator()(const cmd::Attack& a) { g.attack(a); }
         void operator()(const cmd::SendGeologist& c) { g.sendGeologist(c); }
+        void operator()(const cmd::SetDistribution& c) { g.settings_[static_cast<std::size_t>(c.player & 7)].setDistribution(c.group, c.slot, c.value); }
+        void operator()(const cmd::SetTransportRank& c) { g.settings_[static_cast<std::size_t>(c.player & 7)].setTransportRank(c.group, c.rank); }
+        void operator()(const cmd::SetTool& c) {
+            if (c.tool < 0 || c.tool >= kToolTypes) return;
+            g.settings_[static_cast<std::size_t>(c.player & 7)].tools[static_cast<std::size_t>(c.tool)] = static_cast<u8>(std::clamp(c.value, 0, 100));
+        }
         void operator()(const cmd::DestroyBuilding& d) {
             u16 word = g.world_.object(g.world_.wrap(d.pos.x, d.pos.y));
             if ((word & 0xC000) != kObjectBuilding) return;
@@ -271,6 +279,7 @@ std::uint64_t Game::stateHash() const {
     for (const WareRequest& r : requests_) {
         h.u16v(r.building);
         h.byte(r.ware);
+        h.byte(r.priority);
     }
     for (const Ware& w : wares_) {
         h.byte(static_cast<u8>(w.used));
