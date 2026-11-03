@@ -12,6 +12,11 @@ Besides the wait counter, a civil building keeps up to 4 output slots
 (type byte 6) holding finished products, its input stock, and flags:
 worker at home, waiting between cycles, has output, and production stopped.
 
+## Recruiting
+
+If the storehouse has no worker of the job, a helper takes the job's tool
+(byte 3 of the job table in [figures.md](figures.md)) and becomes one.
+
 ## Production period
 
 Every 48 steps (at step counter + 2 ≡ 0 mod 48) each occupied civil building
@@ -59,12 +64,14 @@ number of candidates, same-region flag):
 
 | kind | used by | radius | candidates |
 |---|---|---|---|
+| 0 | fisher | 8 | 3 |
+| 1 | farm: harvest | 2 | 3 |
+| 2 | farm: sow | 2 | 4 |
 | 5 | woodcutter | 6 | 5 |
 | 6 | forester | 6 | 8 |
-| 0 | — | 8 | 3 |
-| 3 | — | 12 | 20 |
-| 4 | — | 15 | 3 |
-| 10 | — | 12 | 5 |
+| 7 | quarry | 8 | 2 |
+| 9 | hunter | 21 | 1 |
+| 3, 4, 8, 10–13 | other figures | | |
 
 Ring i (1..radius) starts one step north-west of the previous ring's start
 and walks i steps each to the east, south-east, south-west, west,
@@ -79,6 +86,17 @@ random.
   obstacles around). The port also requires an empty node of the player's
   land.
 
+- **Quarry test:** granite (type 0xCC–0xCF). Each stone lowers its size
+  (index & 7, 1..6) by one; the rock is gone after the last.
+- **Fisher test:** water in all six triangles around the node, and fish in
+  the resource layer (`(r & 0x18) == 0`, amount `r & 7` > 0). Each catch
+  takes one.
+- **Farm:** first harvest a ripe field (type 0xD0–0xD3, stage `index & 7` = 3;
+  the farmer is job 7). If there is none, sow a field on a node where a tree
+  could be planted (the sower is job 30).
+- **Quarry and fisher:** when the search finds nothing, they report it once
+  and stop looking for good.
+
 The worker leaves through the building's flag and walks off-road to the
 place. That path is found with the same breadth-first search as roads, at
 most 60 steps, over nodes whose quality bit 0x10 is clear.
@@ -91,18 +109,27 @@ that is not grown and not falling (index bit 0x08) grows one stage (index
 + 0x10). So a tree grows one stage every 512 steps, from seedling to grown
 in 1536 steps (about 3 minutes).
 
+## Fields
+
+The world sweep also ripens fields. A third row counter advances every
+1, then 2, sweep calls in turn (a row every 3 steps on average). Each field
+in the row that is not ripe grows one stage (index + 1). A field ripens
+from 0 to 3 in about 2300 steps.
+
 ## In the port
 
 Workshops follow the rules above: storehouses send their inputs up to the
 amounts in bytes 12–15, one ware per building and dispatch round. The
 sawmill, mill, bakery, brewery, smelter, mint, metalworks, armory,
 slaughterhouse, pig farm, shipyard (boats) and well all produce this way.
-Woodcutter and forester work as above:
+Woodcutter, forester, quarry, fisher and farm work as above:
 
 - The woodcutter fells the tree and the tree falls through its 4 falling
   sprites. He carries the wood home (drawn with the ware's figure from
   `CARRIER.BOB`) and the wood goes onto the flag, addressed to the
   storehouse.
+- The quarry worker brings stones, the fisher fish (standing on the shore
+  next to the water node), the farmer grain; sowing places field stage 0.
 - The forester plants a seedling of species 0, 1, 2, 6, 7 or 8, picked at
   random.
 
@@ -114,9 +141,5 @@ Woodcutter and forester work as above:
 - The planted species per landscape.
 - The same-region check, which is replaced by the path search.
 
-Byte 3 of the job figure table (see [figures.md](figures.md)) is not
-understood yet.
-
-Still to do: quarry (granite), fisher, hunter, farms and fields (the world
-sweep also ripens fields), mines (food and resources), donkey breeding, and
-the well's own rule.
+Still to do: hunter (needs animals), mines (food and resources), donkey
+breeding, the well's own rule, and what is left of a harvested field.

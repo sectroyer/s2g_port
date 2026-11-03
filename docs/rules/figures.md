@@ -53,7 +53,12 @@ settlers by job, `CARRIER.BOB` for carriers with a ware):
 
 A per-nation job table (8 bytes per job, 72 jobs per nation) chooses the
 figure set (byte 0: 1 = `JOBS.BOB`), the block `item` (byte 1) and the body
-variant (byte 2). A carrier with a ware uses `CARRIER.BOB` with the ware's
+variant (byte 2). Byte 3 is the tool a helper needs to take this job
+(255 = none): woodcutter axe (17), fisher rod and line (23), forester and
+planer shovel (21), carpenter saw (18), stonemason and miner pick-axe (19),
+hunter and scout bow (27), farmer scythe (24), baker rolling pin (26),
+butcher cleaver (25), smelter and minter crucible (22), metalworker
+tongs (16), armorer, builder, geologist and shipwright hammer (20). A carrier with a ware uses `CARRIER.BOB` with the ware's
 graphic as the item; without one it uses `JOBS.BOB` block 0.
 
 | job | block | variant | job | block | variant |

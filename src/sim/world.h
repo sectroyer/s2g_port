@@ -41,6 +41,9 @@ public:
     u8 shading(NodePos p) const { return shading_[idx(p)]; }           // 0..128, 64 = neutral
     u8 owner(NodePos p) const { return owner_[idx(p)]; }               // player 0..6, 7 = nobody
     u8 influence(NodePos p) const { return influence_[idx(p)]; }       // bits 0-3 strength, 4-6 border edges
+    // Resources (map layer 11): bits 5-7 kind (0x20 water, 0x40 mountain, 0x80 fish),
+    // bits 3-4 mountain resource (coal, iron, gold, granite), bits 0-2 amount.
+    u8 resources(NodePos p) const { return resources_[idx(p)]; }
 
     void setAltitude(NodePos p, u8 v) { altitude_[idx(p)] = v; }
     void setTerrain(NodePos p, u8 up, u8 down) { terrainUp_[idx(p)] = up, terrainDown_[idx(p)] = down; }
@@ -49,6 +52,7 @@ public:
     void setQuality(NodePos p, u8 v) { quality_[idx(p)] = v; }
     void setOwner(NodePos p, u8 v) { owner_[idx(p)] = v; }
     void setInfluence(NodePos p, u8 v) { influence_[idx(p)] = v; }
+    void setResources(NodePos p, u8 v) { resources_[idx(p)] = v; }
 
     // Player start positions taken from the map's HQ markers (object type 0x80,
     // index = player), which are removed from the object layer.
@@ -68,7 +72,7 @@ private:
     }
 
     int w_ = 0, h_ = 0, landscape_ = 0;
-    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_, shading_, owner_, influence_;
+    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_, shading_, owner_, influence_, resources_;
     std::vector<u16> objects_;
     std::vector<StartPos> starts_;
 };

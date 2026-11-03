@@ -63,7 +63,7 @@ struct Figure {
 struct JobFigure {
     int item;
     int variant;
-    int extra = 0xFF;  // byte 3 of the job table; meaning not known yet
+    int tool = 0xFF;  // ware a helper needs to become this job (255: none)
 };
 JobFigure jobFigure(int nation, int job);
 

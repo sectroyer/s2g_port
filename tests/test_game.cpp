@@ -256,3 +256,64 @@ TEST_CASE("production: a sawmill turns wood from the headquarters into boards") 
     CHECK(g.buildings()[0].stock.wares[0] < wood);  // wood went to the sawmill
     MESSAGE("two boards after " << ticks << " steps");
 }
+
+namespace {
+// Runs a building of `type` at (16, 22) connected to the headquarters and
+// returns the steps until the headquarters holds `count` more of `ware`.
+int runProducer(MapFile m, int type, int ware, int count, int maxTicks, Game** out = nullptr) {
+    static std::unique_ptr<Game> keep;
+    keep = std::make_unique<Game>(m, 7);
+    Game& g = *keep;
+    if (out) *out = &g;
+    NodePos site{16, 22};
+    if (!g.buildingFits(site, type)) return -2;
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, type});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    g.tick();
+    const int start = g.buildings()[0].stock.wares[static_cast<std::size_t>(ware)];
+    for (int t = 1; t < maxTicks; ++t) {
+        g.tick();
+        if (g.buildings()[0].stock.wares[static_cast<std::size_t>(ware)] >= start + count) return t;
+    }
+    return -1;
+}
+void setObject(MapFile& m, NodePos p, u16 obj) {
+    std::size_t i = static_cast<std::size_t>(p.y * m.width + p.x);
+    m.layers[MapFile::ObjectIndex][i] = static_cast<u8>(obj & 0xFF);
+    m.layers[MapFile::ObjectType][i] = static_cast<u8>(obj >> 8);
+}
+}  // namespace
+
+TEST_CASE("production: a quarry cuts stone until the rock is gone") {
+    MapFile m = flatMap(40, 40);
+    setObject(m, {12, 22}, 0xCC02);  // granite, size 2
+    Game* g = nullptr;
+    int t = runProducer(m, 2, kWareStones, 2, 20000, &g);
+    CHECK(t > 0);
+    CHECK(g->world().object({12, 22}) == 0);
+    MESSAGE("two stones after " << t << " steps");
+}
+
+TEST_CASE("production: a fisher catches fish from the water") {
+    MapFile m = flatMap(40, 40);
+    // a lake west of the site with fish
+    for (int y = 18; y <= 28; ++y)
+        for (int x = 4; x <= 11; ++x) {
+            std::size_t i = static_cast<std::size_t>(y * 40 + x);
+            m.layers[MapFile::TerrainRsu][i] = 0x05;
+            m.layers[MapFile::TerrainUsd][i] = 0x05;
+            m.layers[MapFile::Resources][i] = 0x87;
+        }
+    Game* g = nullptr;
+    int t = runProducer(m, 3, 6, 2, 20000, &g);
+    CHECK(t > 0);
+    MESSAGE("two fish after " << t << " steps");
+}
+
+TEST_CASE("production: a farm sows fields, they ripen and are harvested") {
+    Game* g = nullptr;
+    int t = runProducer(flatMap(40, 40), 6, 4, 1, 40000, &g);
+    CHECK(t > 0);
+    MESSAGE("first grain after " << t << " steps");
+}

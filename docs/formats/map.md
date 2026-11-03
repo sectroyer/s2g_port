@@ -53,7 +53,7 @@ u8   data[size]              one byte per map node, row-major
 | 8 | building quality (precomputed) |
 | 9 | unknown |
 | 10 | unknown |
-| 11 | resources (coal/iron/gold/granite/water/fish) |
+| 11 | resources: bits 5–7 kind (0x20 ground water, 0x40 mountain, 0x80 fish), bits 3–4 the mountain resource (0 coal, 1 iron, 2 gold, 3 granite), bits 0–2 amount; stored values 0x20–0x21, 0x40–0x5F, 0x87. The game uses the layer as it is. |
 | 12 | shading, 0..128, 64 = neutral (see [terrain.md](terrain.md)) |
 | 13 | unknown |
 

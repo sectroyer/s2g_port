@@ -71,7 +71,7 @@ struct Building {
     bool workerHome = false;
     bool waiting = false;  // between work cycles
     int waitCount = 0;     // 48-step units waited
-    int output = 0;        // products waiting to be put on the flag
+    bool exhausted = false;  // quarry/fisher found nothing in reach and stopped
     std::array<u8, 4> outputs{0xFF, 0xFF, 0xFF, 0xFF};  // output slots (ware, 0xFF = empty)
     std::array<int, 4> inputs{};         // input wares in store
     std::array<int, 4> inputsOrdered{};  // on their way

@@ -90,6 +90,19 @@ std::optional<std::vector<Dir>> Game::offRoadPath(NodePos from, NodePos to, int 
 void Game::growTrees() {
     if (++growthCall_ < 2) return;
     growthCall_ = 0;
+    // Fields: a row every 1 then 2 sweep calls in turn, each field one stage
+    // closer to ripe (3).
+    if (++fieldCount_ >= (fieldPhase_ ? 2 : 1)) {
+        fieldCount_ = 0;
+        fieldPhase_ = !fieldPhase_;
+        int fy = fieldRow_;
+        fieldRow_ = (fieldRow_ + 1) & 0xFF;
+        if (fy < world_.height())
+            for (int x = 0; x < world_.width(); ++x) {
+                u16 obj = world_.object({x, fy});
+                if ((obj & 0xFC00) == 0xD000 && (obj & 7) != 3) world_.setObject({x, fy}, static_cast<u16>(obj + 1));
+            }
+    }
     int y = growthRow_;
     growthRow_ = (growthRow_ + 1) & 0xFF;
     if (y >= world_.height()) return;
@@ -110,7 +123,17 @@ void Game::requestWorkers() {
         int job = info.workerJob();
         if (info.category() != 1 || job == 0xFF || job >= kJobTypes) continue;
         Building* store = storehouseOf(b.player);
-        if (!store || store->stock.people[static_cast<std::size_t>(job)] <= 0) continue;
+        if (!store) continue;
+        Inventory& stock = store->stock;
+        if (stock.people[static_cast<std::size_t>(job)] <= 0) {
+            // A helper takes the job's tool and becomes the worker.
+            int tool = jobFigure(0, job).tool;
+            bool hasTool = tool == 0xFF || (tool < kWareTypes && stock.wares[static_cast<std::size_t>(tool)] > 0);
+            if (!hasTool || stock.people[kJobHelper] <= 0) continue;
+            if (tool != 0xFF) --stock.wares[static_cast<std::size_t>(tool)];
+            --stock.people[kJobHelper];
+            ++stock.people[static_cast<std::size_t>(job)];
+        }
         const Flag* from = network_.flag(store->flag);
         const Flag* to = network_.flag(b.flag);
         if (!from || !to) continue;
@@ -190,11 +213,6 @@ void Game::productionRound() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
-        if (b.output > 0) {
-            // Products a worker brought home go into the output slots.
-            for (u8& slot : b.outputs)
-                if (slot == 0xFF && b.output > 0) slot = static_cast<u8>(buildingType(b.type).product()), --b.output;
-        }
         bool hasOutput = std::any_of(b.outputs.begin(), b.outputs.end(), [](u8 v) { return v != 0xFF; });
         if (hasOutput && b.workerHome) {
             putOutProduct(b);
@@ -213,23 +231,70 @@ void Game::productionRound() {
     }
 }
 
+namespace {
+
+enum class Work : u8 { None, Fell, Plant, Quarry, Fish, Harvest, Sow };
+
+constexpr u16 kFieldTypeMask = 0xFC00, kFieldType = 0xD000;
+
+bool isGrownTree(u16 o) { return (o & kTreeTypeMask) == kTreeType && treeStage(o) == 3 && !(o & kTreeFalling); }
+bool isGranite(u16 o) { return (o & 0xFC00) == 0xCC00; }
+bool isRipeField(u16 o) { return (o & kFieldTypeMask) == kFieldType && (o & 7) == 3; }
+
+// The forester's and the sower's test: quality bit 0x08 clear (plain land,
+// nothing in the way). The port also wants an empty node of the player.
+bool plantable(const World& w, NodePos p, int player) {
+    return (w.quality(p) & 0x08) == 0 && w.object(p) == 0 && w.roads(p) == 0 && w.owner(p) == player;
+}
+
+// The fisher's test: water all around and fish in the resource layer.
+bool fishable(const World& w, NodePos p) {
+    u8 r = w.resources(p);
+    return (terrainMaskAround(w, p) & terrain_mask::kAllWater) && (r & 0x18) == 0 && (r & 7) != 0;
+}
+
+bool workValid(const World& w, Work work, NodePos p, int player) {
+    switch (work) {
+        case Work::Fell: return isGrownTree(w.object(p));
+        case Work::Plant: case Work::Sow: return plantable(w, p, player);
+        case Work::Quarry: return isGranite(w.object(p));
+        case Work::Fish: return fishable(w, p);
+        case Work::Harvest: return isRipeField(w.object(p));
+        default: return false;
+    }
+}
+
+// Ware a worker brings home after the work, if any.
+int workProduct(Work work) {
+    switch (work) {
+        case Work::Fell: return 0;     // wood
+        case Work::Quarry: return 2;   // stones
+        case Work::Fish: return 6;     // fish
+        case Work::Harvest: return 4;  // grain
+        default: return 0xFF;
+    }
+}
+
+}  // namespace
+
 bool Game::startWork(u16 buildingId) {
     Building& b = buildings_[buildingId];
     const NodePos home{b.pos[0], b.pos[1]};
-    std::vector<NodePos> places;
+    // Search kind parameters (radius, candidates) and the worker's job, as
+    // the game's work-start rules use them.
+    struct Search {
+        Work work;
+        int radius, maxCount, job;
+    };
+    std::vector<Search> searches;
+    bool exhaustible = false;
     switch (b.type) {
-        case 0:  // woodcutter: grown trees, radius 6, up to 5 candidates
-            places = spiralSearch(world_, home, 6, 5, [&](NodePos p) {
-                u16 o = world_.object(p);
-                return (o & kTreeTypeMask) == kTreeType && treeStage(o) == 3 && !(o & kTreeFalling) && fellable(treeSpecies(o));
-            });
-            break;
-        case 1:  // forester: free plain land, radius 6, up to 8 candidates
-            places = spiralSearch(world_, home, 6, 8, [&](NodePos p) {
-                return (world_.quality(p) & 0x08) == 0 && world_.object(p) == 0 && world_.roads(p) == 0 && world_.owner(p) == b.player;
-            });
-            break;
-        case 2: case 3: case 4: case 6:  // quarry, fisher, hunter, farm: not yet
+        case 0: searches = {{Work::Fell, 6, 5, 1}}; break;
+        case 1: searches = {{Work::Plant, 6, 8, 3}}; break;
+        case 2: searches = {{Work::Quarry, 8, 2, 5}}; exhaustible = true; break;
+        case 3: searches = {{Work::Fish, 8, 3, 2}}; exhaustible = true; break;
+        case 6: searches = {{Work::Harvest, 2, 3, 7}, {Work::Sow, 2, 4, 30}}; break;
+        case 4:  // hunter: needs animals, not yet
         case 18: case 19: case 20: case 21:  // mines: need food and resources, not yet
         case 31:  // catapult
             return false;
@@ -246,22 +311,35 @@ bool Game::startWork(u16 buildingId) {
             return true;
         }
     }
-    if (places.empty()) return false;
-    NodePos target = places[rng_.below(static_cast<std::uint32_t>(places.size()))];
+    if (b.exhausted) return false;
     const Flag* flag = network_.flag(b.flag);
     if (!flag) return false;
-    auto path = offRoadPath(flag->pos, target, 60);
-    if (!path) return false;
-    std::vector<Dir> steps{Dir::SouthEast};  // out of the building to its flag
-    steps.insert(steps.end(), path->begin(), path->end());
-    u16 id = figures_.spawn(b.player, static_cast<FigureJob>(buildingType(b.type).workerJob()), FigureState::GoingOut, home, steps);
-    Figure& f = figures_.at(id);
-    f.building = buildingId;
-    f.workPos = target;
-    b.workerHome = false;
-    b.waiting = true;
-    b.waitCount = 0;
-    return true;
+    for (const Search& sr : searches) {
+        std::vector<NodePos> places = spiralSearch(world_, home, sr.radius, sr.maxCount, [&](NodePos p) {
+            if (sr.work == Work::Fell && !fellable(treeSpecies(world_.object(p)))) return false;
+            return workValid(world_, sr.work, p, b.player);
+        });
+        if (places.empty()) continue;
+        NodePos target = places[rng_.below(static_cast<std::uint32_t>(places.size()))];
+        auto path = offRoadPath(flag->pos, target, 60);
+        if (!path) continue;
+        // Fishers stand on the shore next to the water node.
+        if (sr.work == Work::Fish && !path->empty()) path->pop_back();
+        std::vector<Dir> steps{Dir::SouthEast};  // out of the building to its flag
+        steps.insert(steps.end(), path->begin(), path->end());
+        u16 id = figures_.spawn(b.player, static_cast<FigureJob>(sr.job), FigureState::GoingOut, home, steps);
+        Figure& f = figures_.at(id);
+        f.building = buildingId;
+        f.workPos = target;
+        f.task = static_cast<u8>(sr.work);
+        b.workerHome = false;
+        b.waiting = true;
+        b.waitCount = 0;
+        return true;
+    }
+    // Quarry and fisher: nothing left in reach; they stop looking for good.
+    if (exhaustible) b.exhausted = true;
+    return false;
 }
 
 void Game::workerReady(u16 id, Figure& f) {
@@ -271,6 +349,7 @@ void Game::workerReady(u16 id, Figure& f) {
         return;
     }
     Building& b = buildings_[f.building];
+    const auto work = static_cast<Work>(f.task);
     switch (f.state) {
         case FigureState::GoingToWork:
             b.workerHome = true;
@@ -278,19 +357,16 @@ void Game::workerReady(u16 id, Figure& f) {
             return;
         case FigureState::GoingOut: {
             // Something else may have happened to the spot meanwhile.
-            u16 o = world_.object(f.workPos);
-            bool ok = f.job == FigureJob::Woodcutter
-                          ? (o & kTreeTypeMask) == kTreeType && treeStage(o) == 3 && !(o & kTreeFalling)
-                          : o == 0;
+            bool ok = workValid(world_, work, f.workPos, f.player);
             f.state = FigureState::Working;
-            f.workTimer = ok ? (f.job == FigureJob::Woodcutter ? kFellSteps + 4 * kFallStageSteps : kPlantSteps) : 0;
-            f.task = ok ? 1 : 0;
+            f.workTimer = !ok ? 0 : work == Work::Fell ? kFellSteps + 4 * kFallStageSteps : kPlantSteps;
+            if (!ok) f.task = static_cast<u8>(Work::None);
             return;
         }
         case FigureState::Working: {
             if (f.workTimer > 0) {
                 --f.workTimer;
-                if (f.job == FigureJob::Woodcutter && f.task == 1 && f.workTimer < 4 * kFallStageSteps) {
+                if (work == Work::Fell && f.workTimer < 4 * kFallStageSteps) {
                     // The tree falls: stages 0..3 of its falling sprites.
                     u16 o = world_.object(f.workPos);
                     int stage = 3 - f.workTimer / kFallStageSteps;
@@ -298,16 +374,27 @@ void Game::workerReady(u16 id, Figure& f) {
                 }
                 return;
             }
-            if (f.task == 1) {
-                if (f.job == FigureJob::Woodcutter) {
-                    world_.setObject(f.workPos, 0);
-                    f.carryItem = static_cast<u8>(wareGraphic(buildingType(b.type).product()));
-                } else {
+            switch (work) {
+                case Work::Fell:
+                case Work::Harvest: world_.setObject(f.workPos, 0); break;
+                case Work::Plant: {
                     int species = kPlantedSpecies[rng_.below(std::size(kPlantedSpecies))];
                     world_.setObject(f.workPos, treeObject(species, 0));
+                    break;
                 }
-                updateBuildQualityNeighbourhood(world_, f.workPos);
+                case Work::Sow: world_.setObject(f.workPos, kFieldType); break;  // a fresh field
+                case Work::Quarry: {
+                    // One stone less; the rock is gone after its last one.
+                    u16 o = world_.object(f.workPos);
+                    world_.setObject(f.workPos, (o & 7) > 1 ? static_cast<u16>(o - 1) : u16{0});
+                    break;
+                }
+                case Work::Fish: world_.setResources(f.workPos, static_cast<u8>(world_.resources(f.workPos) - 1)); break;
+                default: break;
             }
+            if (work != Work::None) updateBuildQualityNeighbourhood(world_, f.workPos);
+            int product = workProduct(work);
+            if (product != 0xFF) f.carryItem = static_cast<u8>(wareGraphic(product));
             // Back home: off-road to the flag, then into the building.
             const Flag* flag = network_.flag(b.flag);
             auto path = flag ? offRoadPath(f.pos, flag->pos, 60) : std::nullopt;
@@ -317,11 +404,19 @@ void Game::workerReady(u16 id, Figure& f) {
             figures_.go(f, steps);
             return;
         }
-        case FigureState::Returning:
-            if (f.job == FigureJob::Woodcutter && f.task == 1) ++b.output;
+        case FigureState::Returning: {
+            int product = workProduct(work);
+            if (product != 0xFF) {
+                for (u8& slot : b.outputs)
+                    if (slot == 0xFF) {
+                        slot = static_cast<u8>(product);
+                        break;
+                    }
+            }
             b.workerHome = true;
             f = Figure{};
             return;
+        }
         default: return;
     }
 }

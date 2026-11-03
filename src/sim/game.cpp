@@ -162,6 +162,7 @@ std::uint64_t Game::stateHash() const {
     h.u32v(rng_.state());
     h.u16v(static_cast<u16>(growthRow_));
     h.u16v(static_cast<u16>(growthCall_));
+    h.u16v(static_cast<u16>(fieldRow_ | fieldCount_ << 8 | fieldPhase_ << 12));
     for (int y = 0; y < world_.height(); ++y)
         for (int x = 0; x < world_.width(); ++x) {
             NodePos p{x, y};
@@ -173,6 +174,7 @@ std::uint64_t Game::stateHash() const {
             h.byte(world_.quality(p));
             h.byte(world_.owner(p));
             h.byte(world_.influence(p));
+            h.byte(world_.resources(p));
         }
     for (std::size_t i = 0; i < network_.flagCount(); ++i)
         if (const Flag* f = network_.flag(static_cast<u16>(i))) {
@@ -213,7 +215,7 @@ std::uint64_t Game::stateHash() const {
         h.u16v(static_cast<u16>(b.built));
         h.byte(static_cast<u8>(b.workerHome | b.waiting << 1 | b.workerRequested << 2));
         h.u16v(static_cast<u16>(b.waitCount));
-        h.u16v(static_cast<u16>(b.output));
+        h.byte(static_cast<u8>(b.exhausted));
         for (u8 v : b.outputs) h.byte(v);
         for (int v : b.inputs) h.byte(static_cast<u8>(v));
         for (int v : b.inputsOrdered) h.byte(static_cast<u8>(v));

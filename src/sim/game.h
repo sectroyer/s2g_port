@@ -161,6 +161,8 @@ private:
     std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;
     int growthRow_ = 0;
     int growthCall_ = 0;
+    int fieldRow_ = 0, fieldCount_ = 0;
+    bool fieldPhase_ = false;
 
     World world_;
     RoadNetwork network_;
