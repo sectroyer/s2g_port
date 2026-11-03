@@ -1,5 +1,6 @@
 #pragma once
 
+#include "sim/building_types.h"
 #include "sim/network.h"
 
 #include <algorithm>
@@ -99,6 +100,7 @@ public:
     const World& world() const { return world_; }
     const RoadNetwork& network() const { return network_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
+    const std::vector<Building>& buildings() const { return buildings_; }
     Rng& rng() { return rng_; }
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -113,6 +115,7 @@ private:
     std::uint64_t tick_ = 0;
     std::deque<ScheduledCommand> pending_;
     std::vector<World::StartPos> headquarters_;
+    std::vector<Building> buildings_;
 };
 
 }  // namespace s2

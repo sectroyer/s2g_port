@@ -249,6 +249,10 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
         for (int x = x0; x <= x1; ++x) {
             int wx = wrapX(x), wy = wrapY(y);
             u16 word = world_.object({wx, wy});
+            if ((word & 0xC000) == kObjectBuilding) {
+                drawBuilding(word & 0x3FFF, nodePos(x, y));
+                continue;
+            }
             if ((word & 0xC000) == 0x8000) {
                 if (network_)
                     if (auto f = network_->flagAt({wx, wy})) drawFlag(*f, nodePos(x, y), animFrame);
@@ -349,6 +353,27 @@ void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
     const Sprite* shadow = cache->get(110 + frame);
     if (shadow && shadow->shadow) blit(shadow);
     blit(cache->get(100 + frame, kPlayerColorBase + 4 * (f->player % 7)));
+}
+
+void MapView::drawBuilding(u16 id, SDL_FPoint p) {
+    if (!buildings_ || id >= buildings_->size()) return;
+    const Building& b = (*buildings_)[id];
+    if (!b.used) return;
+    int nation = playerNation_[static_cast<std::size_t>(b.player % 7)] & 3;
+    SpriteCache* cache = nationCaches_[static_cast<std::size_t>(nation)].get();
+    if (!cache) return;
+    // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
+    // owner's nation archive.
+    int base = 250 + 5 * buildingType(b.type).gfx();
+    auto blit = [&](const Sprite* s) {
+        if (!s) return;
+        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+    };
+    const Sprite* shadow = cache->get(base + 1);
+    if (shadow && shadow->shadow) blit(shadow);
+    blit(cache->get(base, kPlayerColorBase + 4 * (b.player % 7)));
 }
 
 std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, int screenH) const {

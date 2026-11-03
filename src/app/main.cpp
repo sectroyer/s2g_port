@@ -165,6 +165,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     std::array<int, 7> nations{};
     for (int i = 0; i < 7; ++i) nations[static_cast<std::size_t>(i)] = app->map.nation[static_cast<std::size_t>(i)] & 3;
     app->view->setPlayerNations(nations);
+    app->view->setBuildings(&app->game->buildings());
     app->minimap = std::make_unique<s2::Minimap>(app->renderer, app->map, app->landscape);
     app->view->setZoom(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     int cx = app->map.width / 2, cy = app->map.height / 2;

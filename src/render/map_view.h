@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets/landscape.h"
+#include "sim/building_types.h"
 #include "sim/network.h"
 #include "render/sprite_cache.h"
 
@@ -26,6 +27,7 @@ public:
             const RoadNetwork* network = nullptr, NationSprites nations = {});
     // Nation of each player (index into NationSprites).
     void setPlayerNations(const std::array<int, 7>& n) { playerNation_ = n; }
+    void setBuildings(const std::vector<Building>* b) { buildings_ = b; }
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -56,12 +58,14 @@ private:
     void drawRoads(int x0, int y0, int x1, int y1);
     void drawBorders(int x0, int y0, int x1, int y1);
     void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
+    void drawBuilding(u16 id, SDL_FPoint p);
     int wrapX(int x) const;
     int wrapY(int y) const;
 
     SDL_Renderer* renderer_;
     const World& world_;
     const RoadNetwork* network_;
+    const std::vector<Building>* buildings_ = nullptr;
     NationSprites nations_;
     std::array<std::unique_ptr<SpriteCache>, 4> nationCaches_;
     std::array<int, 7> playerNation_{};

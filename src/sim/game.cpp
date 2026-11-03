@@ -35,10 +35,17 @@ Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world
     recomputeTerritory(world_, sources);
     updateBuildQualityAll(world_);
     // The headquarters and its flag are placed together: flag first, then the
-    // building occupies its node (building ids are not wired up yet; the top id
-    // marks "a building").
+    // building occupies its node.
     for (const auto& hq : headquarters_) network_.addFlag(world_.neighbour(hq.pos, Dir::SouthEast), hq.player);
-    for (const auto& hq : headquarters_) world_.setObject(hq.pos, static_cast<u16>(kObjectFlagOrBuilding | 0x3FFF));
+    for (const auto& hq : headquarters_) {
+        Building b;
+        b.used = true;
+        b.type = kBuildingHeadquarters;
+        b.player = hq.player;
+        b.pos[0] = hq.pos.x, b.pos[1] = hq.pos.y;
+        world_.setObject(hq.pos, static_cast<u16>(kObjectBuilding | buildings_.size()));
+        buildings_.push_back(b);
+    }
     updateBuildQualityAll(world_);
 }
 
@@ -125,6 +132,12 @@ std::uint64_t Game::stateHash() const {
             h.u16v(r->endFlag);
             h.byte(static_cast<u8>(r->type));
         }
+    for (const Building& b : buildings_) {
+        h.byte(static_cast<u8>(b.type));
+        h.byte(static_cast<u8>(b.player));
+        h.u16v(static_cast<u16>(b.pos[0]));
+        h.u16v(static_cast<u16>(b.pos[1]));
+    }
     return h.h;
 }
 
