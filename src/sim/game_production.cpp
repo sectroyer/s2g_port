@@ -125,16 +125,21 @@ void Game::growTrees() {
 void Game::requestWorkers() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
-        if (!b.used || !b.finished || b.workerRequested || b.workerHome || b.type == kBuildingHeadquarters) continue;
+        if (!b.used || !b.finished || b.workerRequested || b.workerHome || isStorehouse(b)) continue;
         const BuildingTypeInfo& info = buildingType(b.type);
         int job = info.workerJob();
         if (info.category() != 1 || job == 0xFF || job >= kJobTypes) continue;
-        Building* store = storehouseOf(b.player);
-        if (!store) continue;
+        const int tool = jobFigure(0, job).tool;
+        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
+            if (st.stock.people[static_cast<std::size_t>(job)] > 0) return true;
+            bool hasTool = tool == 0xFF || (tool < kWareTypes && st.stock.wares[static_cast<std::size_t>(tool)] > 0);
+            return hasTool && st.stock.people[kJobHelper] > 0;
+        });
+        if (storeId == kNone) continue;
+        Building* store = &buildings_[storeId];
         Inventory& stock = store->stock;
         if (stock.people[static_cast<std::size_t>(job)] <= 0) {
             // A helper takes the job's tool and becomes the worker.
-            int tool = jobFigure(0, job).tool;
             bool hasTool = tool == 0xFF || (tool < kWareTypes && stock.wares[static_cast<std::size_t>(tool)] > 0);
             if (!hasTool || stock.people[kJobHelper] <= 0) continue;
             if (tool != 0xFF) --stock.wares[static_cast<std::size_t>(tool)];
@@ -181,7 +186,9 @@ void Game::constructionRound(Building& b) {
     if (b.builder < figures_.all().size()) {
         Figure& f = figures_.at(b.builder);
         f.state = FigureState::GoingHome;
-        Building* store = storehouseOf(f.player);
+        u16 storeId = nearestStorehouse(f.player, b.flag);
+        f.building = storeId;
+        Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
         const Flag* siteFlag = network_.flag(b.flag);
         std::vector<Dir> path{Dir::SouthEast};
         if (store && siteFlag)
@@ -201,7 +208,7 @@ void Game::constructionRound(Building& b) {
 void Game::requestInputs() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
-        if (!b.used || !b.finished || b.type == kBuildingHeadquarters) continue;
+        if (!b.used || !b.finished || isStorehouse(b)) continue;
         const BuildingTypeInfo& info = buildingType(b.type);
         if (info.category() == 2 || (!b.workerHome && !b.workerRequested)) continue;
         int best = -1, bestCount = 0xFF, onTheWay = 0;
@@ -226,8 +233,9 @@ void Game::serveRequests() {
     for (const WareRequest& r : requests_) {
         Building& b = buildings_[r.building];
         if (!b.used) continue;
-        Building* store = storehouseOf(b.player);
-        if (store && store->stock.wares[r.ware] > 0 && newWare(b.player, r.ware, store->flag, r.building)) {
+        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0; });
+        Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
+        if (store && newWare(b.player, r.ware, store->flag, r.building)) {
             --store->stock.wares[r.ware];
             continue;
         }
@@ -238,7 +246,7 @@ void Game::serveRequests() {
 
 // The first product in the output slots goes onto the flag, to the storehouse.
 bool Game::putOutProduct(Building& b) {
-    u16 store = storehouseIndexOf(b.player);
+    u16 store = nearestStorehouse(b.player, b.flag);
     for (u8& slot : b.outputs) {
         if (slot == 0xFF) continue;
         if (store == kNone || !newWare(b.player, slot, b.flag, store)) return true;  // try again next round
@@ -264,7 +272,7 @@ void Game::endCycle(Building& b) {
             break;
         case 16: product = 30; break;  // shipyard: boats
         case 8:  // donkey breeder: a donkey (job 29) for a busy road, else for the storehouse
-            if (Building* store = storehouseOf(b.player)) ++store->stock.people[29];
+            if (u16 st = nearestStorehouse(b.player, b.flag); st != kNone) ++buildings_[st].stock.people[29];
             return;
         default: product = buildingType(b.type).product(); break;
     }

@@ -127,13 +127,12 @@ void Game::execute(const Command& c) {
             }
             u16 road = kNone;
             if (g.network_.connect(*from, r.to, r.type, &road) != RoadError::None) return;
-            // A helper from the player's headquarters becomes the road's carrier.
-            for (Building& b : g.buildings_) {
-                if (!b.used || b.player != r.player || b.type != kBuildingHeadquarters) continue;
-                if (b.stock.people[0] <= 0) break;
-                const Flag* hqFlag = g.network_.flag(b.flag);
-                if (hqFlag && g.figures_.sendCarrier(r.player, hqFlag->pos, road)) --b.stock.people[0];
-                break;
+            // A helper from the nearest storehouse becomes the road's carrier.
+            u16 storeId = g.nearestStorehouse(r.player, *from, [](const Building& st) { return st.stock.people[0] > 0; });
+            if (storeId != kNone) {
+                Building& b = g.buildings_[storeId];
+                const Flag* storeFlag = g.network_.flag(b.flag);
+                if (storeFlag && g.figures_.sendCarrier(r.player, storeFlag->pos, road)) --b.stock.people[0];
             }
         }
         void operator()(const cmd::PlaceBuilding& b) {

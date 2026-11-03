@@ -36,18 +36,34 @@ int Game::freeSlot(const Flag& f) const {
     return -1;
 }
 
-u16 Game::storehouseIndexOf(int player) const {
+bool Game::isStorehouse(const Building& b) const {
+    return b.used && b.finished && buildingType(b.type).category() == 2;
+}
+
+u16 Game::nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept) const {
+    u16 best = kNone;
+    int bestCost = 1 << 30;
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         const Building& b = buildings_[i];
-        if (b.used && b.finished && b.player == player && b.type == kBuildingHeadquarters) return static_cast<u16>(i);
+        if (!isStorehouse(b) || b.player != player || (accept && !accept(b))) continue;
+        auto cost = network_.routeCost(b.flag, nearFlag);
+        if (!cost || *cost >= bestCost) continue;
+        bestCost = *cost;
+        best = static_cast<u16>(i);
     }
+    return best;
+}
+
+// Any storehouse of the player (for figures that are not at a flag).
+u16 Game::storehouseIndexOf(int player) const {
+    for (std::size_t i = 0; i < buildings_.size(); ++i)
+        if (isStorehouse(buildings_[i]) && buildings_[i].player == player) return static_cast<u16>(i);
     return kNone;
 }
 
 Building* Game::storehouseOf(int player) {
-    for (Building& b : buildings_)
-        if (b.used && b.finished && b.player == player && b.type == kBuildingHeadquarters) return &b;
-    return nullptr;
+    u16 i = storehouseIndexOf(player);
+    return i == kNone ? nullptr : &buildings_[i];
 }
 
 std::optional<u16> Game::newWare(int player, int type, u16 flagId, u16 destination) {
@@ -85,10 +101,13 @@ void Game::dispatch() {
     for (std::size_t si = 0; si < buildings_.size(); ++si) {
         Building& site = buildings_[si];
         if (!site.used || site.finished || site.builder != kNone) continue;
-        Building* store = storehouseOf(site.player);
-        if (!store) continue;
+        u16 storeId = nearestStorehouse(site.player, site.flag, [](const Building& st) {
+            return st.stock.people[kJobBuilder] > 0 || (st.stock.people[kJobHelper] > 0 && st.stock.wares[20] > 0);
+        });
+        if (storeId == kNone) continue;
+        Building* store = &buildings_[storeId];
         const Flag* storeFlag = network_.flag(store->flag);
-        if (!storeFlag || !network_.nextRoadToward(store->flag, site.flag)) continue;
+        if (!storeFlag) continue;
         Inventory& stock = store->stock;
         if (stock.people[kJobBuilder] <= 0) {
             // A helper with a hammer becomes a builder.
@@ -114,8 +133,10 @@ void Game::dispatch() {
         Road* r = network_.mutableRoad(static_cast<u16>(i));
         if (!r || r->type != RoadType::Donkey || r->donkey != kNone || r->donkeyOnTheWay) continue;
         const Flag* start = network_.flag(r->startFlag);
-        Building* store = start ? storehouseOf(start->player) : nullptr;
-        if (!store || store->stock.people[29] <= 0) continue;
+        if (!start) continue;
+        u16 storeId = nearestStorehouse(start->player, r->startFlag, [](const Building& st) { return st.stock.people[29] > 0; });
+        if (storeId == kNone) continue;
+        Building* store = &buildings_[storeId];
         const Flag* storeFlag = network_.flag(store->flag);
         auto id = storeFlag ? figures_.sendCarrier(start->player, storeFlag->pos, static_cast<u16>(i), FigureJob::Donkey) : std::nullopt;
         if (!id) continue;
@@ -153,7 +174,7 @@ void Game::deliver(u16 wareId) {
     int k = materialIndex(w.type);
     if (!b.finished && k >= 0) {
         ++b.delivered[static_cast<std::size_t>(k)];
-    } else if (b.type != kBuildingHeadquarters) {
+    } else if (!isStorehouse(b)) {
         const BuildingTypeInfo& info = buildingType(b.type);
         for (std::size_t i = 0; i < 4; ++i)
             if (info.input(static_cast<int>(i)) == w.type) {
@@ -302,7 +323,8 @@ void Game::builderReady(u16 id, Figure& f) {
             return;
         case FigureState::Building: return;  // the site's 48-step round does the work
         case FigureState::GoingHome:
-            if (Building* store = storehouseOf(f.player)) ++store->stock.people[kJobBuilder];
+            if (f.building < buildings_.size() && isStorehouse(buildings_[f.building])) ++buildings_[f.building].stock.people[kJobBuilder];
+            else if (Building* store = storehouseOf(f.player)) ++store->stock.people[kJobBuilder];
             f = Figure{};
             return;
         default: return;

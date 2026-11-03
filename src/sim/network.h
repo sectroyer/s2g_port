@@ -75,6 +75,8 @@ public:
     // costs, see docs/rules/economy.md): kNone when already there, nullopt
     // when unreachable within the cost limit of 250.
     std::optional<u16> nextRoadToward(u16 from, u16 to) const;
+    // Cost of that way (nullopt when unreachable within the limit).
+    std::optional<int> routeCost(u16 from, u16 to) const;
 
     std::size_t flagCount() const { return flags_.size(); }
     std::size_t roadCount() const { return roads_.size(); }
@@ -86,6 +88,8 @@ private:
 
     u16 allocRoad();
     std::vector<Dir> stepsOf(const Road& r) const;
+    // The search behind nextRoadToward/routeCost: first road and cost.
+    std::optional<std::pair<u16, int>> route(u16 from, u16 to) const;
 };
 
 }  // namespace s2

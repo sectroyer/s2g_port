@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <variant>
 
 namespace s2 {
@@ -148,6 +149,11 @@ private:
     void deliver(u16 ware);
     std::optional<u16> newWare(int player, int type, u16 flag, u16 destination);
     int freeSlot(const Flag& f) const;
+    // Storehouses (headquarters, storehouses, harbours: category 2, finished).
+    bool isStorehouse(const Building& b) const;
+    // The storehouse of `player` that is cheapest to reach by road from flag
+    // `nearFlag` and passes `accept`; kNone if there is none.
+    u16 nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept = {}) const;
     Building* storehouseOf(int player);
     u16 storehouseIndexOf(int player) const;
 

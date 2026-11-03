@@ -49,6 +49,24 @@ The road's load changes in the carrier's idle check every 3 steps: +1
 The port recomputes the next road at every flag, and again for wares
 whose way was lost when a road was removed.
 
+## Storehouses
+
+The headquarters (24), storehouses (22) and harbours (23), building
+category 2, hold stock once finished. Wherever the game needs a storehouse,
+it takes the one that is cheapest to reach by road (the routing costs
+above, within 250) and that has what is needed:
+
+- the carrier for a new road;
+- builders, workers and donkeys;
+- requested wares;
+- the place products are sent to and workers return to.
+
+A storehouse needs no worker. A new one starts empty.
+
+*In the port:* all of the above. The original also lets wares and workers
+go to a building that requests them directly, instead of to a storehouse;
+that is not done yet.
+
 ## Busy roads and donkeys
 
 Road record byte +1 holds a 2-bit state (1 normal road, 2 donkey road) and

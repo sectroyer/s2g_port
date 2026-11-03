@@ -407,3 +407,26 @@ TEST_CASE("economy: a busy road gets a donkey from the headquarters") {
     for (const Figure& f : g.figures().all()) onRoad += f.used && f.job == FigureJob::Donkey && f.state == FigureState::OnRoad;
     CHECK(onRoad == 1);
 }
+
+TEST_CASE("economy: products go to the nearest storehouse") {
+    MapFile m = flatMap(40, 40);
+    for (NodePos t : {NodePos{12, 24}, NodePos{12, 27}, NodePos{14, 28}}) setObject(m, t, grownTree(0));
+    Game g(m, 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos store{13, 20}, cutter{14, 24};
+    REQUIRE(g.buildingFits(store, 22));
+    g.submit(cmd::PlaceBuilding{0, store, 22});
+    g.tick();
+    REQUIRE(g.buildingFits(cutter, 0));
+    REQUIRE(g.world().owner(cutter) == 0);
+    g.submit(cmd::PlaceBuilding{0, cutter, 0});
+    NodePos storeFlag = g.world().neighbour(store, Dir::SouthEast);
+    g.submit(cmd::BuildRoad{0, hqFlag, storeFlag}, 2);
+    g.submit(cmd::BuildRoad{0, storeFlag, g.world().neighbour(cutter, Dir::SouthEast)}, 3);
+    int t = 0;
+    for (; t < 20000 && g.buildings()[1].stock.wares[0] == 0; ++t) g.tick();
+    REQUIRE(g.network().roadCount() == 2);
+    CHECK(g.buildings()[1].finished);
+    CHECK(g.buildings()[1].stock.wares[0] >= 1);  // the wood went into the storehouse
+    MESSAGE("first wood in the storehouse after " << t << " steps");
+}

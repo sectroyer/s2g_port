@@ -121,8 +121,20 @@ RoadError RoadNetwork::connect(u16 startFlag, NodePos target, RoadType type, u16
 }
 
 std::optional<u16> RoadNetwork::nextRoadToward(u16 from, u16 to) const {
+    auto r = route(from, to);
+    if (!r) return std::nullopt;
+    return r->first;
+}
+
+std::optional<int> RoadNetwork::routeCost(u16 from, u16 to) const {
+    auto r = route(from, to);
+    if (!r) return std::nullopt;
+    return r->second;
+}
+
+std::optional<std::pair<u16, int>> RoadNetwork::route(u16 from, u16 to) const {
     if (!flag(from) || !flag(to)) return std::nullopt;
-    if (from == to) return kNone;
+    if (from == to) return std::pair<u16, int>{kNone, 0};
     constexpr int kMaxCost = 250;
     constexpr int kInf = 1 << 30;
     // Cheapest-first search from `from`, remembering the first road taken.
@@ -135,7 +147,7 @@ std::optional<u16> RoadNetwork::nextRoadToward(u16 from, u16 to) const {
         for (std::size_t i = 0; i < cost.size(); ++i)
             if (!done[i] && cost[i] < kInf && (best == kNone || cost[i] < cost[best])) best = static_cast<u16>(i);
         if (best == kNone) return std::nullopt;
-        if (best == to) return firstRoad[to];
+        if (best == to) return std::pair<u16, int>{firstRoad[to], cost[to]};
         done[best] = true;
         const Flag& f = flags_[best];
         for (int d = 0; d < kDirections; ++d) {
