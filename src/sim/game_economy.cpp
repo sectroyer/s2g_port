@@ -76,34 +76,37 @@ std::optional<u16> Game::newWare(int player, int type, u16 flagId, u16 destinati
     return id;
 }
 
-// Storehouses send builders and materials to construction sites that can be
-// reached by road, and wares that lost their way look for a new one.
+// Job requests (every 16 steps in the game): construction sites without a
+// builder get one from the storehouse; the moment a builder is assigned,
+// all of the site's materials are requested at once (they then come through
+// the 80-step request queue). Also workers, donkeys, and wares that lost
+// their way look for a new one.
 void Game::dispatch() {
     for (std::size_t si = 0; si < buildings_.size(); ++si) {
         Building& site = buildings_[si];
-        if (!site.used || site.finished) continue;
+        if (!site.used || site.finished || site.builder != kNone) continue;
         Building* store = storehouseOf(site.player);
         if (!store) continue;
         const Flag* storeFlag = network_.flag(store->flag);
         if (!storeFlag || !network_.nextRoadToward(store->flag, site.flag)) continue;
-        if (site.builder == kNone && store->stock.people[kJobBuilder] > 0) {
-            auto path = figures_.pathBetweenFlags(storeFlag->pos, network_.flag(site.flag)->pos);
-            if (path) {
-                path->push_back(Dir::NorthWest);  // into the site
-                site.builder = figures_.spawn(site.player, FigureJob::Builder, FigureState::GoingToSite, storeFlag->pos, *path);
-                figures_.at(site.builder).building = static_cast<u16>(si);
-                --store->stock.people[kJobBuilder];
-            }
+        Inventory& stock = store->stock;
+        if (stock.people[kJobBuilder] <= 0) {
+            // A helper with a hammer becomes a builder.
+            if (stock.people[kJobHelper] <= 0 || stock.wares[20] <= 0) continue;
+            --stock.people[kJobHelper], --stock.wares[20], ++stock.people[kJobBuilder];
         }
+        auto path = figures_.pathBetweenFlags(storeFlag->pos, network_.flag(site.flag)->pos);
+        if (!path) continue;
+        path->push_back(Dir::NorthWest);  // into the site
+        site.builder = figures_.spawn(site.player, FigureJob::Builder, FigureState::GoingToSite, storeFlag->pos, *path);
+        figures_.at(site.builder).building = static_cast<u16>(si);
+        --stock.people[kJobBuilder];
         const BuildingTypeInfo& info = buildingType(site.type);
-        for (int k = 0; k < 2; ++k) {
-            int ware = k == 0 ? kWareBoards : kWareStones;
-            if (site.ordered[static_cast<std::size_t>(k)] >= info.material(k) || store->stock.wares[static_cast<std::size_t>(ware)] <= 0) continue;
-            if (!newWare(site.player, ware, store->flag, static_cast<u16>(si))) continue;
-            ++site.ordered[static_cast<std::size_t>(k)];
-            --store->stock.wares[static_cast<std::size_t>(ware)];
-            break;  // one ware per site and round
-        }
+        for (int k = 0; k < 2; ++k)
+            for (int n = 0; n < info.material(k); ++n) {
+                requests_.push_back({static_cast<u16>(si), static_cast<u8>(k == 0 ? kWareBoards : kWareStones)});
+                ++site.ordered[static_cast<std::size_t>(k)];
+            }
     }
     requestWorkers();
     // Donkey roads without a donkey get one from the storehouse.
@@ -287,33 +290,11 @@ void Game::carrierReady(u16 id, Figure& f) {
 void Game::builderReady(u16 id, Figure& f) {
     (void)id;
     switch (f.state) {
-        case FigureState::GoingToSite: f.state = FigureState::Building; f.workTimer = 0; return;
-        case FigureState::Building: {
-            Building& b = buildings_[f.building];
-            const BuildingTypeInfo& info = buildingType(b.type);
-            int total = info.material(0) + info.material(1);
-            int available = b.delivered[0] + b.delivered[1];
-            if (b.built < available && ++b.work >= kWorkPerMaterial) {
-                b.work = 0;
-                ++b.built;
-            }
-            if (b.built < total) return;
-            b.finished = true;
-            b.builder = kNone;
-            updateBuildQualityNeighbourhood(world_, {b.pos[0], b.pos[1]});
-            // Back to the storehouse.
-            f.state = FigureState::GoingHome;
-            Building* store = storehouseOf(f.player);
-            const Flag* siteFlag = network_.flag(b.flag);
-            std::vector<Dir> path{Dir::SouthEast};
-            if (store && siteFlag)
-                if (auto p = figures_.pathBetweenFlags(siteFlag->pos, network_.flag(store->flag)->pos)) {
-                    path.insert(path.end(), p->begin(), p->end());
-                    path.push_back(Dir::NorthWest);
-                }
-            figures_.go(f, path);
+        case FigureState::GoingToSite:
+            f.state = FigureState::Building;
+            buildings_[f.building].builderPresent = true;
             return;
-        }
+        case FigureState::Building: return;  // the site's 48-step round does the work
         case FigureState::GoingHome:
             if (Building* store = storehouseOf(f.player)) ++store->stock.people[kJobBuilder];
             f = Figure{};

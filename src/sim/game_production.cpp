@@ -154,6 +154,46 @@ void Game::requestWorkers() {
     }
 }
 
+// The game's construction round (every 48 steps, builder on the site): after
+// a material is built in, the counter runs 1..9; then the next one (boards
+// first, then stones) is built in if it has arrived (else the counter is
+// 0xFF and the site checks every round). When all are in, it is finished
+// and the builder walks home.
+void Game::constructionRound(Building& b) {
+    if (b.counter >= 1 && b.counter <= 8) {
+        ++b.counter;
+        return;
+    }
+    const BuildingTypeInfo& info = buildingType(b.type);
+    for (std::size_t k = 0; k < 2; ++k) {
+        if (b.builtIn[k] >= info.material(static_cast<int>(k))) continue;
+        if (b.delivered[k] > b.builtIn[k]) {
+            ++b.builtIn[k];
+            b.counter = 1;
+        } else {
+            b.counter = 0xFF;
+        }
+        return;
+    }
+    b.finished = true;
+    b.builderPresent = false;
+    updateBuildQualityNeighbourhood(world_, {b.pos[0], b.pos[1]});
+    if (b.builder < figures_.all().size()) {
+        Figure& f = figures_.at(b.builder);
+        f.state = FigureState::GoingHome;
+        Building* store = storehouseOf(f.player);
+        const Flag* siteFlag = network_.flag(b.flag);
+        std::vector<Dir> path{Dir::SouthEast};
+        if (store && siteFlag)
+            if (auto p = figures_.pathBetweenFlags(siteFlag->pos, network_.flag(store->flag)->pos)) {
+                path.insert(path.end(), p->begin(), p->end());
+                path.push_back(Dir::NorthWest);
+            }
+        figures_.go(f, path);
+    }
+    b.builder = kNone;
+}
+
 // The game's input request (every 240 steps): each workshop asks for at most
 // one ware, of the input with the least in store and on the way that is below
 // its capacity; right away if that input has nothing at all, otherwise only
@@ -242,6 +282,10 @@ void Game::endCycle(Building& b) {
 void Game::productionRound() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
+        if (b.used && !b.finished && b.builderPresent) {
+            constructionRound(b);
+            continue;
+        }
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
         bool hasOutput = std::any_of(b.outputs.begin(), b.outputs.end(), [](u8 v) { return v != 0xFF; });
         if (hasOutput && b.workerHome) {

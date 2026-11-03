@@ -122,10 +122,8 @@ public:
     // True if `type` may be placed at `pos` (building quality vs. its size).
     bool buildingFits(NodePos pos, int type) const;
 
-    // Steps a builder works per material built in (see docs/rules/economy.md).
-    static constexpr int kWorkPerMaterial = 64;
-    // How often storehouses look for sites to supply.
-    static constexpr int kDispatchPeriod = 8;
+    // Job requests (builders, workers, donkeys) are handled every 16 steps.
+    static constexpr int kDispatchPeriod = 16;
     // Production buildings decide every 48 steps (the game's period).
     static constexpr int kProductionPeriod = 48;
     // Outside work durations, in steps (see docs/rules/production.md).
@@ -160,6 +158,7 @@ private:
     void workerReady(u16 id, Figure& f);
     void requestWorkers();
     void requestInputs();
+    void constructionRound(Building& b);
     void serveRequests();
     struct WareRequest {
         u16 building;

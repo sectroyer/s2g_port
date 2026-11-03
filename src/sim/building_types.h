@@ -63,9 +63,10 @@ struct Building {
     // Construction sites: materials (boards, stones) ordered, arrived and built in.
     std::array<int, 2> ordered{};
     std::array<int, 2> delivered{};
-    int built = 0;
-    int work = 0;         // steps worked on the current material
+    std::array<int, 2> builtIn{};  // materials built in
+    int counter = 0;               // construction counter (1..9 after a material, 0xFF waiting)
     u16 builder = 0xFFFF;
+    bool builderPresent = false;
     // Workers: the worker is on its way (requested), at home, or out working.
     bool workerRequested = false;
     bool workerHome = false;

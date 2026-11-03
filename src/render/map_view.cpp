@@ -511,7 +511,11 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         // ground in proportion to the work done.
         const BuildingTypeInfo& info = buildingType(b.type);
         int total = info.material(0) + info.material(1);
-        float progress = total > 0 ? (static_cast<float>(b.built) + static_cast<float>(b.work) / Game::kWorkPerMaterial) / static_cast<float>(total) : 0.0f;
+        // Built-in materials plus the counter's way through the current one.
+        float partial = b.counter >= 1 && b.counter <= 8 ? static_cast<float>(b.counter - 1) / 8.0f : 1.0f;
+        int built = b.builtIn[0] + b.builtIn[1];
+        float progress = total > 0 ? (static_cast<float>(built) - 1.0f + partial) / static_cast<float>(total) : 0.0f;
+        if (built == 0) progress = 0.0f;
         if (progress <= 0.0f) {
             withShadow(455);
             return;

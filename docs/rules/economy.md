@@ -83,19 +83,28 @@ dispatch; their original rule is not matched yet.
 A construction site needs a builder (job 19) and its materials. The building
 type table has byte 16 for boards (ware 1) and byte 17 for stones (ware 2).
 
-In the port:
+- **New site:** it requests a builder.
+- **Job-request round (every 16 steps):** a site's builder request is served
+  by a storehouse with a builder. In the port, a helper with a hammer
+  becomes one if there is none. As soon as the builder is assigned, all
+  of the site's materials are requested at once; the 80-step request
+  queue then serves them.
+- **Building round (every 48 steps, with the builder on the site):**
+  - The site keeps a counter. After a material is built in, the counter
+    runs from 1 to 9, which takes 8 rounds.
+  - Then the next material is built in: boards first, then stones. If it
+    has not arrived, the counter is set to 0xFF and the site checks every
+    round.
+  - One material therefore takes 9 × 48 = 432 steps; a woodcutter's hut
+    (2 boards) takes about 900 steps once the builder is there.
+- **Finished:** when every material is built in, the site is finished, the
+  builder walks home, and a building with a worker job requests its
+  worker.
+- **Drawing:** the site marker (nation sprite 455) until the first material
+  is in. Then the skeleton (building sprite + 2) rises over the first half
+  of the materials and the building over the second half, smoothed by the
+  counter.
 
-- The headquarters looks for sites to supply every 8 steps. For each site it
-  can reach by road, it sends a builder if none is assigned and orders one
-  more material per round, putting the ware on its flag.
-- The builder walks to the site's flag and into the site. For each material
-  that has arrived it works 64 steps and then builds it in.
-- When all materials are built in, the building is finished and the builder
-  walks back to the headquarters.
-- Drawing: the site marker (nation sprite 455) until work starts. Then the
-  skeleton (building sprite + 2) rises with the first half of the work and
-  the building itself with the second half.
-
-*Approximations:* the dispatch period, the order in which storehouses serve
-sites, the work time per material and how the skeleton and building are cut
-are placeholders until they are matched with the original.
+*Approximation:* how the skeleton and building are cut, and the
+storehouse's search range (the game looks within 250 for a storehouse
+with a builder).
