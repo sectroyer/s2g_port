@@ -362,18 +362,25 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
     int nation = playerNation_[static_cast<std::size_t>(b.player % 7)] & 3;
     SpriteCache* cache = nationCaches_[static_cast<std::size_t>(nation)].get();
     if (!cache) return;
-    // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
-    // owner's nation archive.
-    int base = 250 + 5 * buildingType(b.type).gfx();
     auto blit = [&](const Sprite* s) {
         if (!s) return;
         SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
                       static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
         SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
     };
-    const Sprite* shadow = cache->get(base + 1);
-    if (shadow && shadow->shadow) blit(shadow);
-    blit(cache->get(base, kPlayerColorBase + 4 * (b.player % 7)));
+    auto withShadow = [&](int sprite) {
+        const Sprite* shadow = cache->get(sprite + 1);
+        if (shadow && shadow->shadow) blit(shadow);
+        blit(cache->get(sprite, kPlayerColorBase + 4 * (b.player % 7)));
+    };
+    if (!b.finished) {
+        // Construction site (not started yet): nation sprite 455 with its shadow.
+        withShadow(455);
+        return;
+    }
+    // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
+    // owner's nation archive.
+    withShadow(250 + 5 * buildingType(b.type).gfx());
 }
 
 std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, int screenH) const {

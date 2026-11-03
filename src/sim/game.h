@@ -43,13 +43,18 @@ struct BuildRoad {
     NodePos to;    // target node (a flag is placed there if needed)
     RoadType type = RoadType::Normal;
 };
+struct PlaceBuilding {
+    int player;
+    NodePos pos;
+    int type;
+};
 struct RemoveRoad {
     int player;
     NodePos node;  // any node of the road (not a flag)
 };
 }  // namespace cmd
 
-using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::RemoveRoad>;
+using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -106,8 +111,14 @@ public:
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
 
+    static constexpr int kStartGoodsFactor = 2;  // normal start-goods setting
+
+    // True if `type` may be placed at `pos` (building quality vs. its size).
+    bool buildingFits(NodePos pos, int type) const;
+
 private:
     void execute(const Command& c);
+    std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
 
     World world_;
     RoadNetwork network_;

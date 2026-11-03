@@ -3,6 +3,7 @@
 #include "core/types.h"
 
 #include <array>
+#include <vector>
 
 namespace s2 {
 
@@ -20,6 +21,10 @@ struct BuildingTypeInfo {
     // Graphics id: the building's sprites are 250 + 5 * gfx in its nation archive
     // (+0 building, +1 shadow, +2 construction skeleton, +3 its shadow, +4 extra).
     int gfx() const { return raw[1]; }
+    // Space it needs (byte 22): 1 small, 2 medium, 3 mine, 4 large.
+    int size() const { return raw[22]; }
+    // Amounts of the two construction materials (boards, stones).
+    int material(int k) const { return raw[static_cast<std::size_t>(16 + k)]; }
     bool military() const { return territoryRadius() > 0; }
 };
 
@@ -28,12 +33,31 @@ const BuildingTypeInfo& buildingType(int type);
 // Buildings occupy the object layer as 0x4000 | id (class 0x40..0x7F).
 constexpr u16 kObjectBuilding = 0x4000;
 
+// Ware and job ids (their names are the game's NAMES.ENG strings 0.. and 120..).
+constexpr int kWareTypes = 31;
+constexpr int kJobTypes = 30;
+
+struct Inventory {
+    std::array<int, kWareTypes> wares{};
+    std::array<int, kJobTypes> people{};
+};
+
 struct Building {
     bool used = false;
     int type = 0;
     int player = 0;
     int pos[2] = {0, 0};  // node x, y
+    u16 flag = 0xFFFF;
     bool finished = true;
+    Inventory stock;      // storehouses and the headquarters
 };
+
+// Starting stock of a headquarters, before multiplying by the start-goods
+// factor (2 at the normal setting): (kind 0 = ware / 1 = job, id, count).
+struct StockEntry {
+    u8 kind, id;
+    u8 count;
+};
+const std::vector<StockEntry>& headquartersStartStock();
 
 }  // namespace s2

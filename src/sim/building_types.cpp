@@ -41,6 +41,17 @@ constexpr BuildingTypeInfo kBuildingTypeTable[kBuildingTypes] = {
 
 }  // namespace
 
+const std::vector<StockEntry>& headquartersStartStock() {
+    static const std::vector<StockEntry> kStock = {
+        {0, 0, 12}, {0, 1, 22}, {0, 2, 34}, {0, 6, 2},  {0, 7, 3},  {0, 8, 4},  {0, 10, 3}, {0, 11, 8},
+        {0, 12, 8}, {0, 16, 0}, {0, 17, 3}, {0, 18, 1}, {0, 19, 1}, {0, 20, 8}, {0, 21, 2}, {0, 22, 2},
+        {0, 23, 3}, {0, 24, 4}, {0, 25, 1}, {0, 26, 1}, {0, 27, 1}, {0, 28, 3}, {0, 29, 3}, {0, 30, 6},
+        {1, 0, 26}, {1, 1, 4},  {1, 3, 2},  {1, 4, 2},  {1, 5, 2},  {1, 6, 1},  {1, 11, 5}, {1, 17, 1},
+        {1, 18, 2}, {1, 19, 5}, {1, 20, 3}, {1, 21, 3}, {1, 27, 1}, {1, 29, 4}, {1, 22, 23},
+    };
+    return kStock;
+}
+
 const BuildingTypeInfo& buildingType(int type) {
     return kBuildingTypeTable[static_cast<std::size_t>(type) % kBuildingTypes];
 }

@@ -9,7 +9,8 @@
 // Controls: drag (any mouse button / touch) to scroll, wheel or +/- to zoom,
 // arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits.
 // Click a node to place a flag (player 1); click a flag to select it, then
-// click another node to build a road there; right click cancels.
+// click another node to build a road there; right click cancels;
+// Shift+click places a woodcutter's construction site.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -179,6 +180,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         g.submit(BuildRoad{0, {cx - 4, cy}, {cx + 2, cy}});
         g.submit(BuildRoad{0, {cx + 2, cy}, {cx + 4, cy + 5}});
         g.submit(BuildRoad{0, {cx - 4, cy}, {cx - 3, cy - 6}});
+        g.submit(PlaceBuilding{0, {cx + 3, cy + 2}, 0});
         for (int i = 0; i < 4; ++i) g.tick();
     }
     app->view->centerOnNode(cx, cy);
@@ -245,6 +247,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 if (!(*node == *app->selectedFlag))
                     app->game->submit(s2::cmd::BuildRoad{kPlayer, *app->selectedFlag, *node});
                 app->selectedFlag.reset();
+            } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
+                app->game->submit(s2::cmd::PlaceBuilding{kPlayer, *node, 0});  // woodcutter
             } else if (net.flagAt(*node)) {
                 app->selectedFlag = *node;
             } else {

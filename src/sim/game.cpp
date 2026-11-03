@@ -34,19 +34,51 @@ Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world
     }
     recomputeTerritory(world_, sources);
     updateBuildQualityAll(world_);
-    // The headquarters and its flag are placed together: flag first, then the
-    // building occupies its node.
-    for (const auto& hq : headquarters_) network_.addFlag(world_.neighbour(hq.pos, Dir::SouthEast), hq.player);
+    // The headquarters and its flag are placed together.
     for (const auto& hq : headquarters_) {
-        Building b;
-        b.used = true;
-        b.type = kBuildingHeadquarters;
-        b.player = hq.player;
-        b.pos[0] = hq.pos.x, b.pos[1] = hq.pos.y;
-        world_.setObject(hq.pos, static_cast<u16>(kObjectBuilding | buildings_.size()));
-        buildings_.push_back(b);
+        auto id = addBuilding(hq.player, hq.pos, kBuildingHeadquarters, true);
+        if (!id) continue;
+        Inventory& inv = buildings_[*id].stock;
+        for (const StockEntry& e : headquartersStartStock()) {
+            int n = e.count * kStartGoodsFactor;
+            if (e.kind == 0) inv.wares[e.id] += n;
+            else inv.people[e.id] += n;
+        }
     }
     updateBuildQualityAll(world_);
+}
+
+bool Game::buildingFits(NodePos pos, int type) const {
+    BuildQuality q = qualityOf(world_.quality(pos));
+    switch (buildingType(type).size()) {
+        case 1: return q >= BuildQuality::Hut && q != BuildQuality::Mine;
+        case 2: return q >= BuildQuality::House && q != BuildQuality::Mine;
+        case 3: return q == BuildQuality::Mine;
+        case 4: return q == BuildQuality::Castle;
+        default: return false;
+    }
+}
+
+std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool finished) {
+    pos = world_.wrap(pos.x, pos.y);
+    // The building's flag is its south-east neighbour: reuse a flag there or place one.
+    NodePos flagPos = world_.neighbour(pos, Dir::SouthEast);
+    auto flag = network_.flagAt(flagPos);
+    if (!flag) flag = network_.addFlag(flagPos, player);
+    if (!flag) return std::nullopt;
+    Building b;
+    b.used = true;
+    b.type = type;
+    b.player = player;
+    b.pos[0] = pos.x, b.pos[1] = pos.y;
+    b.flag = *flag;
+    b.finished = finished;
+    auto id = static_cast<u16>(buildings_.size());
+    buildings_.push_back(b);
+    world_.setObject(pos, static_cast<u16>(kObjectBuilding | id));
+    updateBuildQualityNeighbourhood(world_, pos);
+    updateBuildQualityNeighbourhood(world_, pos);
+    return id;
 }
 
 void Game::submit(Command c, std::uint64_t atTick) {
@@ -85,6 +117,11 @@ void Game::execute(const Command& c) {
                 if (g.world_.owner(p) != r.player) return;
             }
             g.network_.connect(*from, r.to, r.type);
+        }
+        void operator()(const cmd::PlaceBuilding& b) {
+            if (b.type < 0 || b.type >= kBuildingTypes || b.type == kBuildingHeadquarters) return;
+            if (g.world_.owner(b.pos) != b.player || !g.buildingFits(b.pos, b.type)) return;
+            g.addBuilding(b.player, b.pos, b.type, false);
         }
         void operator()(const cmd::RemoveRoad& r) {
             NodePos p = g.world_.wrap(r.node.x, r.node.y);
@@ -133,6 +170,9 @@ std::uint64_t Game::stateHash() const {
             h.byte(static_cast<u8>(r->type));
         }
     for (const Building& b : buildings_) {
+        h.byte(static_cast<u8>(b.finished));
+        for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));
+        for (int v : b.stock.people) h.u16v(static_cast<u16>(v));
         h.byte(static_cast<u8>(b.type));
         h.byte(static_cast<u8>(b.player));
         h.u16v(static_cast<u16>(b.pos[0]));

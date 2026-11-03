@@ -84,3 +84,24 @@ TEST_CASE("game: headquarters claim land, commands need own land") {
     CHECK_FALSE(g.network().flagAt({2, 2}));
     CHECK(g.network().flagAt({16, 20}));
 }
+
+TEST_CASE("game: HQ starting stock and construction sites") {
+    Game g(flatMap(40, 40), 7);
+    REQUIRE(g.buildings().size() == 1);
+    const Building& hq = g.buildings()[0];
+    CHECK(hq.type == kBuildingHeadquarters);
+    CHECK(hq.stock.wares[1] == 44);   // boards
+    CHECK(hq.stock.wares[2] == 68);   // stones
+    CHECK(hq.stock.people[0] == 52);  // helpers
+    // a woodcutter (type 0, small) on flat meadow inside the land
+    NodePos site{16, 22};
+    CHECK(g.buildingFits(site, 0));
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.tick();
+    REQUIRE(g.buildings().size() == 2);
+    CHECK_FALSE(g.buildings()[1].finished);
+    CHECK((g.world().object(site) & 0xC000) == kObjectBuilding);
+    CHECK(g.network().flagAt(g.world().neighbour(site, Dir::SouthEast)));
+    // a mine needs mountain: refused on meadow
+    CHECK_FALSE(g.buildingFits({24, 18}, 18));
+}

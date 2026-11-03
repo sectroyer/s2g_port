@@ -11,8 +11,28 @@ is on its south-east neighbour.
 32 types of 27 bytes (see [territory.md](territory.md) for the radii). Known
 fields: byte 0 category (1 civil, 2 storage/harbour/headquarters, 3 military),
 byte 1 graphics id, bytes 16 and 17 the amounts of the two construction
-materials, byte 18 territory radius, byte 19 view radius. Type 24 is the
+materials, byte 18 territory radius, byte 19 view radius, byte 22 the size
+(1 small, 2 medium, 3 mine, 4 large). Type 24 is the
 headquarters.
+
+## Placing a building
+
+1. The node's building quality must fit the type's size (byte 22):
+   small needs quality 2..4, medium 3..4, large exactly 4 (castle), mines
+   exactly 5. The headquarters is placed by the game itself.
+2. The building's flag is its south-east neighbour: an existing flag is
+   used, otherwise one is placed there.
+3. A building record is created for the flag and the node gets the building
+   object; building quality is recomputed around it (node and six neighbours,
+   twice).
+4. A headquarters gets its starting stock: 24 ware and 15 job entries from a
+   table in the game, each count multiplied by the start-goods factor (2 at the
+   normal setting): for example 24 wood, 44 boards, 68 stones and 52 helpers.
+
+Ware ids are the game's `NAMES.ENG` strings 0–30 (wood, boards, stones, ...),
+building type t is string 50 + t, job ids are strings 120 + id (helper,
+woodcutter, ..., builder 19, planer 20, geologist 21, soldier ranks 22–26,
+scout 27, shipwright 28, donkey 29).
 
 ## Sprites
 
@@ -28,8 +48,8 @@ From the owner's nation archive, at `250 + 5 * gfx`:
 
 ## Drawing by state
 
-- ruin: map sprite 450;
-- construction site: site sprite 455 (map archive) with the delivered
+- ruin: nation sprite 450 (shadow 451);
+- construction site: nation sprite 455 (shadow 456) with the delivered
   materials stacked next to it (ware sprites 2200+); once work has started,
   the skeleton and then the building are drawn cut to the construction
   percentage (materials delivered against bytes 16/17 of the type, plus a
@@ -45,6 +65,7 @@ A military building marks the nine nodes of its footprint with influence bit
 0x80 (excluded from territory spreading), so they cannot be taken over; the
 marks are removed with the building.
 
-*In the port:* building records, headquarters at every start position, and
-finished buildings drawn with sprite and shadow. Construction sites, the
-other drawing details and the footprint marks are still to do.
+*In the port:* building records, headquarters at every start position with
+the original starting stock, placing construction sites (size check, flag),
+finished buildings and sites drawn with sprite and shadow. Construction
+progress, workers, smoke and flags, and the footprint marks are still to do.
