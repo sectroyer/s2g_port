@@ -25,6 +25,14 @@ struct BuildingTypeInfo {
     int size() const { return raw[22]; }
     // Amounts of the two construction materials (boards, stones).
     int material(int k) const { return raw[static_cast<std::size_t>(16 + k)]; }
+    // Worker job (byte 3) and product ware (byte 4); 255 = none.
+    int workerJob() const { return raw[3]; }
+    int product() const { return raw[4]; }
+    // Wait between work cycles, in units of 48 steps (byte 7).
+    int cycleWait() const { return raw[7]; }
+    // Input wares (bytes 8..11, 255 = none) and how many of each it stores (12..15).
+    int input(int k) const { return raw[static_cast<std::size_t>(8 + k)]; }
+    int inputCapacity(int k) const { return raw[static_cast<std::size_t>(12 + k)]; }
     bool military() const { return territoryRadius() > 0; }
 };
 
@@ -56,6 +64,12 @@ struct Building {
     int built = 0;
     int work = 0;         // steps worked on the current material
     u16 builder = 0xFFFF;
+    // Workers: the worker is on its way (requested), at home, or out working.
+    bool workerRequested = false;
+    bool workerHome = false;
+    bool waiting = false;  // between work cycles
+    int waitCount = 0;     // 48-step units waited
+    int output = 0;        // products waiting to be put on the flag
 };
 
 // Starting stock of a headquarters, before multiplying by the start-goods

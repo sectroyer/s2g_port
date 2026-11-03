@@ -20,7 +20,8 @@ private:
     int rotation_ = 0;  // shared by all figures, like the original's counter
 };
 
-enum class FigureJob : u8 { Carrier = 0, Builder = 19 };
+// Job ids are the game's (names: NAMES.ENG strings 120 + id).
+enum class FigureJob : u8 { Carrier = 0, Woodcutter = 1, Forester = 3, Builder = 19 };
 
 enum class FigureState : u8 {
     Idle,          // standing at `pos`
@@ -30,6 +31,10 @@ enum class FigureState : u8 {
     Building,      // builder working on a site
     GoingHome,     // walking back to the headquarters
     Gone,          // entered a building; record unused
+    GoingToWork,   // a worker walking from the headquarters to its building
+    GoingOut,      // a worker walking off-road to where it works
+    Working,       // working there (felling, planting...)
+    Returning,     // walking back to its building
 };
 
 struct Figure {
@@ -48,6 +53,8 @@ struct Figure {
     u16 building = kNone;        // construction site (builders)
     int workTimer = 0;
     u8 task = 0;                 // job-specific sub-state
+    u8 carryItem = 0xFF;         // ware graphic (CARRIER.BOB block) while carrying a product (0xFF: none)
+    NodePos workPos;             // where a worker works
     int target = 0;              // carriers: road index it heads for
 };
 
@@ -56,6 +63,7 @@ struct Figure {
 struct JobFigure {
     int item;
     int variant;
+    int extra = 0xFF;  // byte 3 of the job table; meaning not known yet
 };
 JobFigure jobFigure(int nation, int job);
 

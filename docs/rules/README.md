@@ -13,3 +13,4 @@ building-quality layer of every map), the tests compare against all of it.
 | [buildings.md](buildings.md) | building objects, types, sprites, drawing states |
 | [figures.md](figures.md) | scheduler, figure records, walking, figure drawing, carriers |
 | [economy.md](economy.md) | wares at flags, ware graphics, routing, construction |
+| [production.md](production.md) | workers, the 48-step production period, work-place search, tree growth |

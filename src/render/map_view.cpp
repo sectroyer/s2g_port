@@ -404,6 +404,11 @@ void MapView::drawFigures() {
             bob = carrierBob_;
             setId = 1;
             jf = {wareGraphic((*wares_)[f.ware].type), 0};
+        } else if (f.carryItem != 0xFF && carrierBob_) {
+            // A worker bringing its product home, drawn carrying the ware.
+            bob = carrierBob_;
+            setId = 1;
+            jf = {f.carryItem, 0};
         }
         // Body + overlay as the original composes them: body index
         // frame + 8 * dir + 48 * variant; link dir + 6 * variant + 12 * frame +

@@ -177,3 +177,59 @@ TEST_CASE("economy: wares are relayed flag to flag over several roads") {
     CHECK(g.buildings()[1].finished);
     CHECK(g.network().roadCount() == 2);
 }
+
+namespace {
+u16 grownTree(int species) { return static_cast<u16>((0xC4 | (species >> 2)) << 8 | (species & 3) << 6 | 0x30); }
+}  // namespace
+
+TEST_CASE("production: a woodcutter fells trees and its wood reaches the headquarters") {
+    MapFile m = flatMap(40, 40);
+    // a few grown trees west of the site
+    for (NodePos t : {NodePos{11, 22}, NodePos{12, 24}, NodePos{11, 26}}) {
+        std::size_t i = static_cast<std::size_t>(t.y * 40 + t.x);
+        u16 obj = grownTree(0);
+        m.layers[MapFile::ObjectIndex][i] = static_cast<u8>(obj & 0xFF);
+        m.layers[MapFile::ObjectType][i] = static_cast<u8>(obj >> 8);
+    }
+    Game g(m, 7);
+    NodePos site{16, 22};
+    REQUIRE(g.buildingFits(site, 0));
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    const int wood = g.buildings()[0].stock.wares[0];
+    const int woodcutters = g.buildings()[0].stock.people[1];
+    int trees = 3;
+    int ticks = 0;
+    while (ticks < 20000 && g.buildings()[0].stock.wares[0] < wood + 2) {
+        g.tick(), ++ticks;
+        trees = 0;
+        for (NodePos t : {NodePos{11, 22}, NodePos{12, 24}, NodePos{11, 26}})
+            if ((g.world().object(t) & 0xFC00) == 0xC400) ++trees;
+    }
+    CHECK(g.buildings()[1].finished);
+    CHECK(g.buildings()[0].stock.people[1] == woodcutters - 1);
+    CHECK(g.buildings()[0].stock.wares[0] == wood + 2);
+    CHECK(trees <= 1);
+    MESSAGE("two logs after " << ticks << " steps");
+}
+
+TEST_CASE("production: a forester plants trees that grow") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 1});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    int planted = 0, grown = 0;
+    for (int t = 0; t < 12000; ++t) g.tick();
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            u16 o = g.world().object({x, y});
+            if ((o & 0xFC00) != 0xC400) continue;
+            ++planted;
+            if (((o >> 4) & 3) == 3) ++grown;
+        }
+    CHECK(planted >= 3);
+    CHECK(grown >= 1);
+    MESSAGE(planted << " trees planted, " << grown << " grown");
+}

@@ -10,7 +10,10 @@ is on its south-east neighbour.
 
 32 types of 27 bytes (see [territory.md](territory.md) for the radii). Known
 fields: byte 0 category (1 civil, 2 storage/harbour/headquarters, 3 military),
-byte 1 graphics id, bytes 16 and 17 the amounts of the two construction
+byte 1 graphics id, byte 3 worker job (255 = none), byte 4 product ware
+(255 = none), byte 7 wait between work cycles in 48-step units, bytes 8–11
+input wares (255 = none), bytes 12–15 how many of each input it stores,
+bytes 16 and 17 the amounts of the two construction
 materials, byte 18 territory radius, byte 19 view radius, byte 22 the size
 (1 small, 2 medium, 3 mine, 4 large). Type 24 is the
 headquarters.

@@ -21,11 +21,13 @@ JobFigure jobFigure(int nation, int job) {
                                      4,  23, 22, 26, 30, 31, 32, 33, 34, 35, 25, 25, 13, 54, 55, 56, 57, 58};
     static constexpr u8 kVariant[36] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0,
                                         1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1};
+    static constexpr u8 kExtra[36] = {255, 17, 23, 21, 18, 19, 27, 24, 255, 26, 25, 19, 255, 255, 255, 22, 22, 16,
+                                      20,  20, 21, 20, 255, 255, 255, 255, 255, 27, 20, 255, 24, 255, 255, 255, 255, 255};
     if (job < 0 || job >= 36) return {0, 0};
     int item = kItem[job];
     // Soldiers: Romans 30.., Vikings 36.., Japanese 42.., Africans 48...
     if (job >= 22 && job <= 27) item = 30 + 6 * (nation & 3) + (job - 22);
-    return {item, kVariant[job]};
+    return {item, kVariant[job], kExtra[job]};
 }
 
 namespace {

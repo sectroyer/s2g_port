@@ -36,6 +36,14 @@ int Game::freeSlot(const Flag& f) const {
     return -1;
 }
 
+u16 Game::storehouseIndexOf(int player) const {
+    for (std::size_t i = 0; i < buildings_.size(); ++i) {
+        const Building& b = buildings_[i];
+        if (b.used && b.finished && b.player == player && b.type == kBuildingHeadquarters) return static_cast<u16>(i);
+    }
+    return kNone;
+}
+
 Building* Game::storehouseOf(int player) {
     for (Building& b : buildings_)
         if (b.used && b.finished && b.player == player && b.type == kBuildingHeadquarters) return &b;
@@ -97,6 +105,8 @@ void Game::dispatch() {
             break;  // one ware per site and round
         }
     }
+    requestWorkers();
+    putOutProducts();
     for (Ware& w : wares_)
         if (w.used && w.flag != kNone && w.nextRoad == kNone && w.carrier == kNone) {
             auto r = network_.nextRoadToward(w.flag, buildings_[w.destination].flag);
@@ -109,6 +119,7 @@ void Game::figureReady(u16 id) {
     switch (f.job) {
         case FigureJob::Carrier: carrierReady(id, f); break;
         case FigureJob::Builder: builderReady(id, f); break;
+        default: workerReady(id, f); break;
     }
 }
 

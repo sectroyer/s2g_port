@@ -96,6 +96,8 @@ void Game::tick() {
         execute(c);
     }
     if (tick_ % kDispatchPeriod == 0) dispatch();
+    if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
+    growTrees();
     for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }
@@ -158,6 +160,8 @@ std::uint64_t Game::stateHash() const {
     Fnv h;
     h.u64v(tick_);
     h.u32v(rng_.state());
+    h.u16v(static_cast<u16>(growthRow_));
+    h.u16v(static_cast<u16>(growthCall_));
     for (int y = 0; y < world_.height(); ++y)
         for (int x = 0; x < world_.width(); ++x) {
             NodePos p{x, y};
@@ -207,6 +211,9 @@ std::uint64_t Game::stateHash() const {
     for (const Building& b : buildings_) {
         h.byte(static_cast<u8>(b.finished));
         h.u16v(static_cast<u16>(b.built));
+        h.byte(static_cast<u8>(b.workerHome | b.waiting << 1 | b.workerRequested << 2));
+        h.u16v(static_cast<u16>(b.waitCount));
+        h.u16v(static_cast<u16>(b.output));
         h.u16v(static_cast<u16>(b.work));
         for (int v : b.delivered) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));

@@ -124,6 +124,12 @@ public:
     static constexpr int kWorkPerMaterial = 64;
     // How often storehouses look for sites to supply.
     static constexpr int kDispatchPeriod = 8;
+    // Production buildings decide every 48 steps (the game's period).
+    static constexpr int kProductionPeriod = 48;
+    // Outside work durations, in steps (see docs/rules/production.md).
+    static constexpr int kFellSteps = 64;
+    static constexpr int kFallStageSteps = 6;
+    static constexpr int kPlantSteps = 48;
 
 private:
     void execute(const Command& c);
@@ -141,6 +147,18 @@ private:
     std::optional<u16> newWare(int player, int type, u16 flag, u16 destination);
     int freeSlot(const Flag& f) const;
     Building* storehouseOf(int player);
+    u16 storehouseIndexOf(int player) const;
+
+    // Production (game_production.cpp).
+    void productionRound();
+    void growTrees();
+    bool startWork(u16 buildingId);
+    void workerReady(u16 id, Figure& f);
+    void requestWorkers();
+    void putOutProducts();
+    std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;
+    int growthRow_ = 0;
+    int growthCall_ = 0;
 
     World world_;
     RoadNetwork network_;
