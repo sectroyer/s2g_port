@@ -156,5 +156,7 @@ Woodcutter, forester, quarry, fisher and farm work as above:
 The donkey breeder's donkey goes to the storehouse (roads that need donkeys
 are not modelled yet).
 
-Still to do: hunter (needs animals), donkeys on busy roads, and what is
+The hunter is described in [animals.md](animals.md).
+
+Still to do: donkeys on busy roads, and what is
 left of a harvested field.

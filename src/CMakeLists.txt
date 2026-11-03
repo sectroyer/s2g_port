@@ -36,6 +36,7 @@ add_library(s2sim STATIC
   sim/game.cpp
   sim/game_economy.cpp
   sim/game_production.cpp
+  sim/game_animals.cpp
   sim/building_types.cpp
   sim/territory.cpp
   sim/figures.cpp

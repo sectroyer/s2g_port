@@ -130,6 +130,8 @@ public:
     static constexpr int kFellSteps = 64;
     static constexpr int kFallStageSteps = 6;
     static constexpr int kPlantSteps = 48;
+    static constexpr int kShootSteps = 32;
+    static constexpr int kButcherSteps = 32;
 
 private:
     void execute(const Command& c);
@@ -159,6 +161,12 @@ private:
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
     std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;
+    // Animals (game_animals.cpp).
+    void placeMapAnimals(const MapFile& map);
+    u16 addAnimal(NodePos p, int species);
+    void animalReady(u16 id, Figure& f);
+    void spawnAnimals();
+    int spawnX_ = 0, spawnY_ = 0;
     int growthRow_ = 0;
     int growthCall_ = 0;
     int fieldRow_ = 0, fieldCount_ = 0;

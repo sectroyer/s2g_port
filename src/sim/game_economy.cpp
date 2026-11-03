@@ -124,6 +124,7 @@ void Game::figureReady(u16 id) {
         default: break;
     }
     switch (f.job) {
+        case FigureJob::Animal: animalReady(id, f); break;
         case FigureJob::Carrier: carrierReady(id, f); break;
         case FigureJob::Builder: builderReady(id, f); break;
         default: workerReady(id, f); break;

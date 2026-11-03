@@ -1,9 +1,11 @@
 // Workers and production. See docs/rules/production.md.
 #include "sim/game.h"
 
+#include "sim/animals.h"
 #include "sim/build_quality.h"
 
 #include <algorithm>
+#include <unordered_map>
 
 namespace s2 {
 
@@ -241,7 +243,7 @@ void Game::productionRound() {
 
 namespace {
 
-enum class Work : u8 { None, Fell, Plant, Quarry, Fish, Harvest, Sow };
+enum class Work : u8 { None, Fell, Plant, Quarry, Fish, Harvest, Sow, Hunt };
 
 constexpr u16 kFieldTypeMask = 0xFC00, kFieldType = 0xD000;
 
@@ -279,6 +281,7 @@ int workProduct(Work work) {
         case Work::Quarry: return 2;   // stones
         case Work::Fish: return 6;     // fish
         case Work::Harvest: return 4;  // grain
+        case Work::Hunt: return 7;     // meat
         default: return 0xFF;
     }
 }
@@ -302,7 +305,7 @@ bool Game::startWork(u16 buildingId) {
         case 2: searches = {{Work::Quarry, 8, 2, 5}}; exhaustible = true; break;
         case 3: searches = {{Work::Fish, 8, 3, 2}}; exhaustible = true; break;
         case 6: searches = {{Work::Harvest, 2, 3, 7}, {Work::Sow, 2, 4, 30}}; break;
-        case 4:  // hunter: needs animals, not yet
+        case 4: searches = {{Work::Hunt, 21, 1, 6}}; break;
         case 31:  // catapult
             return false;
         case 18: case 19: case 20: case 21:  // gold, iron, coal and granite mines
@@ -352,7 +355,17 @@ bool Game::startWork(u16 buildingId) {
     const Flag* flag = network_.flag(b.flag);
     if (!flag) return false;
     for (const Search& sr : searches) {
+        // Hunters look for a living, huntable animal nobody is after yet.
+        std::unordered_map<int, u16> animalAt;
+        if (sr.work == Work::Hunt)
+            for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+                const Figure& a = figures_.all()[i];
+                if (!a.used || a.job != FigureJob::Animal || (a.task & kAnimalDead) || a.hunter != kNone) continue;
+                if (!animalSpecies(a.species).huntable) continue;
+                animalAt.emplace(a.pos.y * world_.width() + a.pos.x, static_cast<u16>(i));
+            }
         std::vector<NodePos> places = spiralSearch(world_, home, sr.radius, sr.maxCount, [&](NodePos p) {
+            if (sr.work == Work::Hunt) return animalAt.count(p.y * world_.width() + p.x) > 0;
             if (sr.work == Work::Fell && !fellable(treeSpecies(world_.object(p)))) return false;
             return workValid(world_, sr.work, p, b.player);
         });
@@ -369,6 +382,11 @@ bool Game::startWork(u16 buildingId) {
         f.building = buildingId;
         f.workPos = target;
         f.task = static_cast<u8>(sr.work);
+        if (sr.work == Work::Hunt) {
+            u16 animal = animalAt[target.y * world_.width() + target.x];
+            f.hunter = animal;
+            figures_.at(animal).hunter = id;
+        }
         b.workerHome = false;
         b.waiting = true;
         b.waitCount = 0;
@@ -394,15 +412,23 @@ void Game::workerReady(u16 id, Figure& f) {
             return;
         case FigureState::GoingOut: {
             // Something else may have happened to the spot meanwhile.
-            bool ok = workValid(world_, work, f.workPos, f.player);
+            bool ok = work == Work::Hunt
+                          ? f.hunter < figures_.all().size() && figures_.all()[f.hunter].used &&
+                                figures_.all()[f.hunter].job == FigureJob::Animal
+                          : workValid(world_, work, f.workPos, f.player);
             f.state = FigureState::Working;
-            f.workTimer = !ok ? 0 : work == Work::Fell ? kFellSteps + 4 * kFallStageSteps : kPlantSteps;
+            f.workTimer = !ok                ? 0
+                          : work == Work::Fell ? kFellSteps + 4 * kFallStageSteps
+                          : work == Work::Hunt ? kShootSteps + kButcherSteps
+                                               : kPlantSteps;
             if (!ok) f.task = static_cast<u8>(Work::None);
             return;
         }
         case FigureState::Working: {
             if (f.workTimer > 0) {
                 --f.workTimer;
+                if (work == Work::Hunt && f.workTimer == kButcherSteps)
+                    figures_.at(f.hunter).task |= kAnimalDead;  // the shot
                 if (work == Work::Fell && f.workTimer < 4 * kFallStageSteps) {
                     // The tree falls: stages 0..3 of its falling sprites.
                     u16 o = world_.object(f.workPos);
@@ -427,9 +453,10 @@ void Game::workerReady(u16 id, Figure& f) {
                     break;
                 }
                 case Work::Fish: world_.setResources(f.workPos, static_cast<u8>(world_.resources(f.workPos) - 1)); break;
+                case Work::Hunt: figures_.at(f.hunter) = Figure{}; break;  // the animal is taken
                 default: break;
             }
-            if (work != Work::None) updateBuildQualityNeighbourhood(world_, f.workPos);
+            if (work != Work::None && work != Work::Hunt) updateBuildQualityNeighbourhood(world_, f.workPos);
             int product = workProduct(work);
             if (product != 0xFF) f.carryItem = static_cast<u8>(wareGraphic(product));
             // Back home: off-road to the flag, then into the building.

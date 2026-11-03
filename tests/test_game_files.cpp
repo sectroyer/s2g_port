@@ -123,3 +123,23 @@ TEST_CASE("game: standalone font") {
     Item it = parseSingleItem(vfs->read("DATA/IO/FONT14.FNT"));
     CHECK(std::holds_alternative<Font>(it));
 }
+
+#include "sim/animals.h"
+#include "sim/game.h"
+
+TEST_CASE("game: a map's animals are placed and wander") {
+    REQUIRE_GAME_DIR(vfs);
+    MapFile m = parseMap(vfs->read("WORLDS/003.SWD"));
+    int listed = 0;
+    for (u8 v : m.layers[MapFile::Animals]) listed += v != 0;
+    Game g(m, 3);
+    std::vector<NodePos> start;
+    for (const Figure& f : g.figures().all())
+        if (f.used && f.job == FigureJob::Animal) start.push_back(f.pos);
+    CHECK(static_cast<int>(start.size()) == listed);
+    for (int t = 0; t < 400; ++t) g.tick();
+    int moved = 0, i = 0;
+    for (const Figure& f : g.figures().all())
+        if (f.used && f.job == FigureJob::Animal && i < static_cast<int>(start.size())) moved += !(f.pos == start[static_cast<std::size_t>(i++)]);
+    CHECK(moved > listed / 2);
+}

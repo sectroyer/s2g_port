@@ -27,6 +27,12 @@ off   size
 the width/height fields (e.g. `MISS201.WLD`, `MISS203.WLD`). The authoritative
 dimensions are the ones at offset 2342 (and in every layer header).
 
+## After the layers
+
+A list of the map's animals follows the layers: 5-byte entries
+`u8 value, u16 x, u16 y`, ending with a single `0xFF`. The values are the
+same as layer 6; see [../rules/animals.md](../rules/animals.md).
+
 ## Layers
 
 14 layers follow, each:

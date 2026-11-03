@@ -46,6 +46,7 @@ Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world
         }
     }
     updateBuildQualityAll(world_);
+    placeMapAnimals(map);
 }
 
 bool Game::buildingFits(NodePos pos, int type) const {
@@ -98,6 +99,7 @@ void Game::tick() {
     if (tick_ % kDispatchPeriod == 0) dispatch();
     if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
+    if ((tick_ + 7) % 8 == 0) spawnAnimals();
     for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }
@@ -162,6 +164,8 @@ std::uint64_t Game::stateHash() const {
     h.u32v(rng_.state());
     h.u16v(static_cast<u16>(growthRow_));
     h.u16v(static_cast<u16>(growthCall_));
+    h.u16v(static_cast<u16>(spawnX_));
+    h.u16v(static_cast<u16>(spawnY_));
     h.u16v(static_cast<u16>(fieldRow_ | fieldCount_ << 8 | fieldPhase_ << 12));
     for (int y = 0; y < world_.height(); ++y)
         for (int x = 0; x < world_.width(); ++x) {
@@ -207,6 +211,8 @@ std::uint64_t Game::stateHash() const {
     }
     for (const Figure& f : figures_.all()) {
         h.byte(f.task);
+        h.byte(f.species);
+        h.u16v(f.hunter);
         h.u16v(f.ware);
         h.u16v(static_cast<u16>(f.roadIndex));
     }

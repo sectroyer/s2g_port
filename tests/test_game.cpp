@@ -365,3 +365,30 @@ TEST_CASE("production: farm and well supply a donkey breeder") {
     CHECK(g.buildings()[0].stock.people[29] > donkeys);
     MESSAGE("first donkey after " << t << " steps");
 }
+
+TEST_CASE("production: a hunter shoots an animal and brings meat") {
+    MapFile m = flatMap(40, 40);
+    m.layers[MapFile::Animals][static_cast<std::size_t>(28 * 40 + 14)] = 3;  // a roe deer south-west of the site
+    Game* g = nullptr;
+    int t = runProducer(m, 4, 7, 1, 20000, &g);
+    CHECK(t > 0);
+    int animals = 0;
+    for (const Figure& f : g->figures().all()) animals += f.used && f.job == FigureJob::Animal;
+    CHECK(animals == 0);  // the only one was taken (the flat map has no trees, so none spawn)
+    MESSAGE("meat after " << t << " steps");
+}
+
+TEST_CASE("animals: a dense forest gets new animals") {
+    MapFile m = flatMap(40, 40);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 16; x < 32; ++x)
+            if ((x + y) % 3 != 0) setObject(m, {x, y}, grownTree(0));  // about 170 trees in one block
+    Game g(m, 5);
+    int animals = 0;
+    for (int t = 0; t < 2100 && animals == 0; ++t) {
+        g.tick();
+        animals = 0;
+        for (const Figure& f : g.figures().all()) animals += f.used && f.job == FigureJob::Animal;
+    }
+    CHECK(animals == 1);
+}

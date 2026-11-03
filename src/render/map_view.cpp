@@ -1,5 +1,6 @@
 #include "render/map_view.h"
 
+#include "sim/animals.h"
 #include "sim/game.h"
 
 #include "assets/rgba.h"
@@ -393,6 +394,24 @@ void MapView::drawFigures() {
             if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
             at = {to.x + dx * t, to.y + dy * t};
             frame = ((256 - f.distance) * 8 / 256) & 7;
+        }
+        if (f.job == FigureJob::Animal) {
+            // Animals: map archive sprites 1600 + species values.
+            if (!sprites_) continue;
+            const AnimalSpecies& sp = animalSpecies(f.species);
+            int frames = std::max(1, sp.frames);
+            int af = f.walkDir && f.distance > 0 ? ((256 - f.distance) * frames / 256) % frames : 0;
+            int body = (f.task & kAnimalDead) ? sp.dead : sp.base + frames * dir + af;
+            auto blitAt = [&](const Sprite* s) {
+                if (!s || !s->texture) return;
+                SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                              static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+                SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+            };
+            const Sprite* shadow = sprites_->get(kAnimalSpriteBase + sp.shadowBase + sp.shadowPerDir[static_cast<std::size_t>(dir)]);
+            if (shadow && shadow->shadow && !(f.task & kAnimalDead)) blitAt(shadow);
+            blitAt(sprites_->get(kAnimalSpriteBase + body));
+            continue;
         }
         // Which figure set and block: a carrier with a ware uses CARRIER.BOB
         // with the ware's graphic, everybody else their job's JOBS.BOB block.

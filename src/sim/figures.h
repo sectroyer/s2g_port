@@ -21,7 +21,7 @@ private:
 };
 
 // Job ids are the game's (names: NAMES.ENG strings 120 + id).
-enum class FigureJob : u8 { Carrier = 0, Woodcutter = 1, Forester = 3, Builder = 19 };
+enum class FigureJob : u8 { Carrier = 0, Woodcutter = 1, Forester = 3, Hunter = 6, Builder = 19, Animal = 0xF0 };
 
 enum class FigureState : u8 {
     Idle,          // standing at `pos`
@@ -55,6 +55,8 @@ struct Figure {
     u8 task = 0;                 // job-specific sub-state
     u8 carryItem = 0xFF;         // ware graphic (CARRIER.BOB block) while carrying a product (0xFF: none)
     NodePos workPos;             // where a worker works
+    u8 species = 0;              // animals
+    u16 hunter = 0xFFFF;         // animals: the hunter after it; hunters: their animal
     int target = 0;              // carriers: road index it heads for
 };
 
