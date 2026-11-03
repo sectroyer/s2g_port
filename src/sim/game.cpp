@@ -95,7 +95,8 @@ void Game::tick() {
         pending_.pop_front();
         execute(c);
     }
-    figures_.step();
+    if (tick_ % kDispatchPeriod == 0) dispatch();
+    for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }
 
@@ -142,6 +143,9 @@ void Game::execute(const Command& c) {
                 if (!f || f->player != r.player) continue;
                 if (std::find(road->nodes.begin(), road->nodes.end(), p) != road->nodes.end()) {
                     g.network_.removeRoad(static_cast<u16>(i));
+                    // Wares that were to leave by it look for another way.
+                    for (Ware& w : g.wares_)
+                        if (w.used && w.flag != kNone && w.nextRoad == i) w.nextRoad = kNone, w.carrier = kNone;
                     return;
                 }
             }
@@ -187,8 +191,24 @@ std::uint64_t Game::stateHash() const {
         h.byte(static_cast<u8>(f.speed));
         h.u16v(static_cast<u16>(f.path.size()));
     }
+    for (const Ware& w : wares_) {
+        h.byte(static_cast<u8>(w.used));
+        h.byte(w.type);
+        h.u16v(w.flag);
+        h.u16v(w.carrier);
+        h.u16v(w.destination);
+        h.u16v(w.nextRoad);
+    }
+    for (const Figure& f : figures_.all()) {
+        h.byte(f.task);
+        h.u16v(f.ware);
+        h.u16v(static_cast<u16>(f.roadIndex));
+    }
     for (const Building& b : buildings_) {
         h.byte(static_cast<u8>(b.finished));
+        h.u16v(static_cast<u16>(b.built));
+        h.u16v(static_cast<u16>(b.work));
+        for (int v : b.delivered) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.people) h.u16v(static_cast<u16>(v));
         h.byte(static_cast<u8>(b.type));

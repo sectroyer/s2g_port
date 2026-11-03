@@ -20,12 +20,16 @@ private:
     int rotation_ = 0;  // shared by all figures, like the original's counter
 };
 
-enum class FigureJob : u8 { Carrier = 0 };
+enum class FigureJob : u8 { Carrier = 0, Builder = 19 };
 
 enum class FigureState : u8 {
     Idle,          // standing at `pos`
     GoingToRoad,   // walking from a storehouse to the road it will serve
-    OnRoad,        // waiting on its road
+    OnRoad,        // serving its road (carriers)
+    GoingToSite,   // builder walking to a construction site
+    Building,      // builder working on a site
+    GoingHome,     // walking back to the headquarters
+    Gone,          // entered a building; record unused
 };
 
 struct Figure {
@@ -39,7 +43,21 @@ struct Figure {
     int speed = 0;
     std::deque<Dir> path;        // steps still to walk
     u16 road = kNone;            // road it serves (carriers)
+    int roadIndex = -1;          // position along the road: 0 = start flag ... n+1 = end flag
+    u16 ware = kNone;            // ware carried
+    u16 building = kNone;        // construction site (builders)
+    int workTimer = 0;
+    u8 task = 0;                 // job-specific sub-state
+    int target = 0;              // carriers: road index it heads for
 };
+
+// How a job is drawn (the game's per-nation job table): a block of JOBS.BOB
+// and a body variant. Only the soldier blocks (jobs 22..27) differ by nation.
+struct JobFigure {
+    int item;
+    int variant;
+};
+JobFigure jobFigure(int nation, int job);
 
 // All settlers walking on the map.
 class Figures {
@@ -50,10 +68,21 @@ public:
     // walks along roads to the road's middle and stays there.
     std::optional<u16> sendCarrier(int player, NodePos from, u16 road);
 
-    // One simulation step for every figure.
-    void step();
+    // A settler of `job` walking from flag node `from` along `path`.
+    u16 spawn(int player, FigureJob job, FigureState state, NodePos from, std::vector<Dir> path);
+
+    // One simulation step: advances walking figures; returns ids of figures
+    // that are standing still (arrived or waiting) for the caller to decide.
+    std::vector<u16> step();
 
     const std::vector<Figure>& all() const { return figures_; }
+    Figure& at(u16 id) { return figures_[id]; }
+    // Starts walking one step in direction `d`.
+    void walk(Figure& f, Dir d);
+    // Starts walking along `path`.
+    void go(Figure& f, const std::vector<Dir>& path);
+    // Path along roads between two flag nodes (shortest by node count).
+    std::optional<std::vector<Dir>> pathBetweenFlags(NodePos from, NodePos to) const;
 
     // Directions along the road network from flag node `from` to the middle
     // node of `road` (flag-to-flag breadth-first search, then along the road).

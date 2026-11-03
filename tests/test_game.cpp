@@ -125,3 +125,55 @@ TEST_CASE("figures: walking speeds and a carrier reaching its road") {
     CHECK(ticks >= 45);
     CHECK(ticks <= 60);
 }
+
+TEST_CASE("economy: a site connected by road gets its builder and materials") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos siteFlag = g.world().neighbour(site, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, siteFlag}, 1);
+    const int boards = g.buildings()[0].stock.wares[kWareBoards];
+    const int builders = g.buildings()[0].stock.people[kJobBuilder];
+    const BuildingTypeInfo& info = buildingType(0);
+    REQUIRE(info.material(0) + info.material(1) > 0);
+
+    bool sawWareAtFlag = false, sawCarried = false;
+    int ticks = 0;
+    while (ticks < 4000 && !(g.buildings().size() > 1 && g.buildings()[1].finished)) {
+        g.tick(), ++ticks;
+        for (const Ware& w : g.wares()) {
+            if (!w.used) continue;
+            if (w.flag != kNone) sawWareAtFlag = true;
+            else sawCarried = true;
+        }
+    }
+    REQUIRE(g.buildings().size() == 2);
+    CHECK(g.buildings()[1].finished);
+    CHECK(sawWareAtFlag);
+    CHECK(sawCarried);
+    CHECK(g.buildings()[0].stock.wares[kWareBoards] == boards - info.material(0));
+    CHECK(g.buildings()[1].delivered[0] == info.material(0));
+    CHECK(g.buildings()[1].delivered[1] == info.material(1));
+    // the builder walks home again
+    for (int i = 0; i < 400; ++i) g.tick();
+    CHECK(g.buildings()[0].stock.people[kJobBuilder] == builders);
+}
+
+TEST_CASE("economy: wares are relayed flag to flag over several roads") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{13, 20};
+    REQUIRE(g.buildingFits(site, 0));
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos mid{hqFlag.x - 4, hqFlag.y};
+    NodePos siteFlag = g.world().neighbour(site, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, mid}, 1);
+    g.submit(cmd::BuildRoad{0, mid, siteFlag}, 2);
+    int ticks = 0;
+    g.tick();
+    REQUIRE(g.buildings().size() == 2);
+    while (ticks < 6000 && !g.buildings()[1].finished) g.tick(), ++ticks;
+    CHECK(g.buildings()[1].finished);
+    CHECK(g.network().roadCount() == 2);
+}

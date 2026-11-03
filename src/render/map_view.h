@@ -4,6 +4,7 @@
 #include "sim/building_types.h"
 #include "formats/bob.h"
 #include "sim/figures.h"
+#include "sim/wares.h"
 #include "sim/network.h"
 #include "render/sprite_cache.h"
 
@@ -32,7 +33,8 @@ public:
     void setPlayerNations(const std::array<int, 7>& n) { playerNation_ = n; }
     void setBuildings(const std::vector<Building>* b) { buildings_ = b; }
     // Figures to draw and the carrier figure set (CARRIER.BOB).
-    void setFigures(const Figures* f, const BobSet* carriers);
+    // jobs: JOBS.BOB, carriers: CARRIER.BOB (settlers carrying a ware).
+    void setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares);
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -73,8 +75,10 @@ private:
     const RoadNetwork* network_;
     const std::vector<Building>* buildings_ = nullptr;
     const Figures* figures_ = nullptr;
+    const BobSet* jobsBob_ = nullptr;
     const BobSet* carrierBob_ = nullptr;
-    std::unordered_map<int, Sprite> bobCache_;  // carrier body textures by index | player << 8
+    const std::vector<Ware>* wares_ = nullptr;
+    std::unordered_map<std::uint64_t, Sprite> bobCache_;  // figure textures by set, kind, index and player
     NationSprites nations_;
     std::array<std::unique_ptr<SpriteCache>, 4> nationCaches_;
     std::array<int, 7> playerNation_{};

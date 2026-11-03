@@ -50,6 +50,7 @@ struct App {
     std::unique_ptr<s2::Game> game;
     s2::StepClock clock;
     std::array<s2::ItemArchive, s2::kNations> nations;
+    s2::BobSet jobs;
     s2::BobSet carriers;
     std::optional<s2::NodePos> selectedFlag;
     float pressX = 0, pressY = 0;
@@ -71,6 +72,7 @@ struct Options {
     std::optional<std::pair<int, int>> center;
     std::optional<std::string> screenshot;
     bool demo = false;
+    int demoTicks = 40;
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -95,6 +97,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--map") o.map = *v;
         else if (a == "--zoom") o.zoom = std::stof(*v);
         else if (a == "--screenshot") o.screenshot = *v;
+        else if (a == "--ticks") o.demoTicks = std::stoi(*v);
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -125,7 +128,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -148,7 +151,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->map = s2::parseMap(app->vfs->read(opts->map));
         app->landscape = s2::loadLandscape(*app->vfs, app->map.landscape);
         app->nations = s2::loadNationSprites(*app->vfs, app->map.landscape);
-        app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));  // walking without a ware: job set
+        app->jobs = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));
+        app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/CARRIER.BOB"));
         app->game = std::make_unique<s2::Game>(app->map, 1);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
@@ -170,7 +174,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     for (int i = 0; i < 7; ++i) nations[static_cast<std::size_t>(i)] = app->map.nation[static_cast<std::size_t>(i)] & 3;
     app->view->setPlayerNations(nations);
     app->view->setBuildings(&app->game->buildings());
-    app->view->setFigures(&app->game->figures(), &app->carriers);
+    app->view->setFigures(&app->game->figures(), &app->jobs, &app->carriers, &app->game->wares());
     app->minimap = std::make_unique<s2::Minimap>(app->renderer, app->map, app->landscape);
     app->view->setZoom(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     int cx = app->map.width / 2, cy = app->map.height / 2;
@@ -185,8 +189,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         g.submit(BuildRoad{0, hqFlag, {hqFlag.x - 6, hqFlag.y}});
         g.submit(BuildRoad{0, hqFlag, {hqFlag.x + 5, hqFlag.y + 1}});
         g.submit(BuildRoad{0, {hqFlag.x + 5, hqFlag.y + 1}, {hqFlag.x + 7, hqFlag.y + 6}});
-        g.submit(PlaceBuilding{0, {hqFlag.x + 2, hqFlag.y + 3}, 0});
-        for (int i = 0; i < 40; ++i) g.tick();  // carriers are on their way
+        s2::NodePos site{hqFlag.x + 2, hqFlag.y + 3};
+        g.submit(PlaceBuilding{0, site, 0});
+        g.submit(BuildRoad{0, hqFlag, g.world().neighbour(site, s2::Dir::SouthEast)});
+        for (int i = 0; i < opts->demoTicks; ++i) g.tick();
     }
     app->view->centerOnNode(cx, cy);
     int w = 0, h = 0;

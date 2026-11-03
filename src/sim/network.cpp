@@ -1,5 +1,7 @@
 #include "sim/network.h"
 
+#include <algorithm>
+
 #include "sim/build_quality.h"
 #include "world/map_objects.h"
 
@@ -116,6 +118,42 @@ RoadError RoadNetwork::connect(u16 startFlag, NodePos target, RoadType type, u16
         if (!end) return RoadError::Invalid;
     }
     return addRoad(startFlag, *end, *route, type, outRoad);
+}
+
+std::optional<u16> RoadNetwork::nextRoadToward(u16 from, u16 to) const {
+    if (!flag(from) || !flag(to)) return std::nullopt;
+    if (from == to) return kNone;
+    // Distances from the destination, then the neighbour road that is shortest.
+    constexpr int kInf = 1 << 30;
+    std::vector<int> dist(flags_.size(), kInf);
+    std::vector<bool> done(flags_.size(), false);
+    dist[to] = 0;
+    auto length = [&](u16 r) { return static_cast<int>(roads_[r].nodes.size()) + 1; };
+    for (;;) {
+        u16 best = kNone;
+        for (std::size_t i = 0; i < dist.size(); ++i)
+            if (!done[i] && dist[i] < kInf && (best == kNone || dist[i] < dist[best])) best = static_cast<u16>(i);
+        if (best == kNone || best == from) break;
+        done[best] = true;
+        const Flag& f = flags_[best];
+        for (int d = 0; d < kDirections; ++d) {
+            u16 n = f.neighbourFlag[static_cast<std::size_t>(d)];
+            u16 r = f.road[static_cast<std::size_t>(d)];
+            if (n == kNone || r == kNone) continue;
+            dist[n] = std::min(dist[n], dist[best] + length(r));
+        }
+    }
+    if (dist[from] >= kInf) return std::nullopt;
+    const Flag& f = flags_[from];
+    u16 bestRoad = kNone;
+    int bestDist = kInf;
+    for (int d = 0; d < kDirections; ++d) {
+        u16 n = f.neighbourFlag[static_cast<std::size_t>(d)];
+        u16 r = f.road[static_cast<std::size_t>(d)];
+        if (n == kNone || r == kNone || dist[n] >= kInf) continue;
+        if (dist[n] + length(r) < bestDist) bestDist = dist[n] + length(r), bestRoad = r;
+    }
+    return bestRoad;
 }
 
 }  // namespace s2

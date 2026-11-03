@@ -3,6 +3,7 @@
 #include "sim/building_types.h"
 #include "sim/figures.h"
 #include "sim/network.h"
+#include "sim/wares.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -108,6 +109,7 @@ public:
     const Figures& figures() const { return figures_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
     const std::vector<Building>& buildings() const { return buildings_; }
+    const std::vector<Ware>& wares() const { return wares_; }
     Rng& rng() { return rng_; }
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -118,9 +120,27 @@ public:
     // True if `type` may be placed at `pos` (building quality vs. its size).
     bool buildingFits(NodePos pos, int type) const;
 
+    // Steps a builder works per material built in (see docs/rules/economy.md).
+    static constexpr int kWorkPerMaterial = 64;
+    // How often storehouses look for sites to supply.
+    static constexpr int kDispatchPeriod = 8;
+
 private:
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
+
+    // Economy (game_economy.cpp).
+    void dispatch();
+    void figureReady(u16 id);
+    void carrierReady(u16 id, Figure& f);
+    void builderReady(u16 id, Figure& f);
+    void carrierStepToward(Figure& f, const Road& r);
+    bool carrierTakeWaiting(u16 id, Figure& f, const Road& r, int end);
+    void carrierAfterDrop(u16 id, Figure& f, const Road& r);
+    void deliver(u16 ware);
+    std::optional<u16> newWare(int player, int type, u16 flag, u16 destination);
+    int freeSlot(const Flag& f) const;
+    Building* storehouseOf(int player);
 
     World world_;
     RoadNetwork network_;
@@ -130,6 +150,7 @@ private:
     std::deque<ScheduledCommand> pending_;
     std::vector<World::StartPos> headquarters_;
     std::vector<Building> buildings_;
+    std::vector<Ware> wares_;
 };
 
 }  // namespace s2

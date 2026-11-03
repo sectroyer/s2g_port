@@ -1,5 +1,7 @@
 #include "render/map_view.h"
 
+#include "sim/game.h"
+
 #include "assets/rgba.h"
 #include "sim/build_quality.h"
 #include "world/map_objects.h"
@@ -347,24 +349,34 @@ void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
     // Flag sprites 100..107 (type 2: 120.., type 3: 140..), shadows 10 later;
     // frame = (flag id + animation counter) & 7.
     int frame = ((flagId & 7) + animFrame) & 7;
-    auto blit = [&](const Sprite* s) {
+    auto blit = [&](const Sprite* s, SDL_FPoint at) {
         if (!s) return;
-        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+        SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
                       static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
         SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
     };
     const Sprite* shadow = cache->get(110 + frame);
-    if (shadow && shadow->shadow) blit(shadow);
-    blit(cache->get(100 + frame, kPlayerColorBase + 4 * (f->player % 7)));
+    if (shadow && shadow->shadow) blit(shadow, p);
+    blit(cache->get(100 + frame, kPlayerColorBase + 4 * (f->player % 7)), p);
+    // Wares lying at the flag: map sprite 2200 + the ware's graphic, at the slot's offset.
+    if (!wares_ || !sprites_) return;
+    for (int i = 0; i < kFlagWareSlots; ++i) {
+        u16 w = f->wares[static_cast<std::size_t>(i)];
+        if (w == kNone || w >= wares_->size()) continue;
+        blit(sprites_->get(2200 + wareGraphic((*wares_)[w].type)),
+             {p.x + static_cast<float>(kFlagWareX[i]), p.y - static_cast<float>(kFlagWareY[i])});
+    }
 }
 
-void MapView::setFigures(const Figures* f, const BobSet* carriers) {
+void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares) {
     figures_ = f;
+    jobsBob_ = jobs;
     carrierBob_ = carriers;
+    wares_ = wares;
 }
 
 void MapView::drawFigures() {
-    if (!figures_ || !carrierBob_) return;
+    if (!figures_ || !jobsBob_) return;
     for (const Figure& f : figures_->all()) {
         if (!f.used) continue;
         // Position: between the previous node and `pos`, by the step's progress.
@@ -375,26 +387,32 @@ void MapView::drawFigures() {
         if (f.walkDir && f.distance > 0) {
             NodePos from = world_.neighbour(f.pos, static_cast<Dir>((dir + 3) % kDirections));
             SDL_FPoint p0 = nodePos(from.x, from.y);
-            // nodePos of a wrapped neighbour may jump across the map; use the
-            // offset from `pos` instead.
-            NodePos fu{f.pos.x, f.pos.y};
-            (void)fu;
             float t = static_cast<float>(f.distance) / 256.0f;
             float dx = p0.x - to.x, dy = p0.y - to.y;
+            // nodePos of a wrapped neighbour may jump across the map.
             if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
             at = {to.x + dx * t, to.y + dy * t};
             frame = ((256 - f.distance) * 8 / 256) & 7;
         }
+        // Which figure set and block: a carrier with a ware uses CARRIER.BOB
+        // with the ware's graphic, everybody else their job's JOBS.BOB block.
+        const BobSet* bob = jobsBob_;
+        int setId = 0;
+        int nation = playerNation_[static_cast<std::size_t>(f.player % 7)] & 3;
+        JobFigure jf = jobFigure(nation, static_cast<int>(f.job));
+        if (f.ware != kNone && wares_ && f.ware < wares_->size() && carrierBob_) {
+            bob = carrierBob_;
+            setId = 1;
+            jf = {wareGraphic((*wares_)[f.ware].type), 0};
+        }
         // Body + overlay as the original composes them: body index
         // frame + 8 * dir + 48 * variant; link dir + 6 * variant + 12 * frame +
         // 96 * item gives the overlay (from blob `dir`) and a y offset.
-        // Walking carriers without a ware use the job set, item 0 (helper).
-        constexpr int kVariant = 0;
-        constexpr int kItem = 0;
-        int bodyIndex = frame + 8 * dir + 48 * kVariant;
-        int linkIndex = dir + 6 * kVariant + 12 * frame + 96 * kItem;
-        auto draw = [&](const Bitmap* bm, int key, float yOffset) {
+        int bodyIndex = frame + 8 * dir + 48 * jf.variant;
+        int linkIndex = dir + 6 * jf.variant + 12 * frame + 96 * jf.item;
+        auto draw = [&](const Bitmap* bm, std::uint64_t key, float yOffset) {
             if (!bm) return;
+            key |= static_cast<std::uint64_t>(setId) << 40 | static_cast<std::uint64_t>(f.player) << 32;
             auto it = bobCache_.find(key);
             if (it == bobCache_.end()) {
                 Sprite sp;
@@ -408,13 +426,12 @@ void MapView::drawFigures() {
                           static_cast<float>(sp.width) * zoom_, static_cast<float>(sp.height) * zoom_};
             SDL_RenderTexture(renderer_, sp.texture, nullptr, &dst);
         };
-        const BobSet& bob = *carrierBob_;
-        if (bodyIndex < static_cast<int>(bob.bodies.size()))
-            draw(&bob.bodies[static_cast<std::size_t>(bodyIndex)], bodyIndex | (f.player << 16), 0);
-        if (linkIndex < static_cast<int>(bob.links.size())) {
-            const BobSet::Link& l = bob.links[static_cast<std::size_t>(linkIndex)];
-            if (l.overlay < bob.overlays.size() && bob.overlayUsed[l.overlay])
-                draw(&bob.overlays[l.overlay], (1 << 24) | l.overlay | (f.player << 16), static_cast<float>(static_cast<s16>(l.flag)));
+        if (bodyIndex < static_cast<int>(bob->bodies.size()))
+            draw(&bob->bodies[static_cast<std::size_t>(bodyIndex)], static_cast<std::uint64_t>(bodyIndex), 0);
+        if (linkIndex < static_cast<int>(bob->links.size())) {
+            const BobSet::Link& l = bob->links[static_cast<std::size_t>(linkIndex)];
+            if (l.overlay < bob->overlays.size() && bob->overlayUsed[l.overlay])
+                draw(&bob->overlays[l.overlay], (1ULL << 24) | l.overlay, static_cast<float>(static_cast<s16>(l.flag)));
         }
     }
 }
@@ -438,8 +455,29 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         blit(cache->get(sprite, kPlayerColorBase + 4 * (b.player % 7)));
     };
     if (!b.finished) {
-        // Construction site (not started yet): nation sprite 455 with its shadow.
-        withShadow(455);
+        // Construction site: nation sprite 455 with its shadow; once material
+        // is built in, the skeleton (+2) and then the building rise from the
+        // ground in proportion to the work done.
+        const BuildingTypeInfo& info = buildingType(b.type);
+        int total = info.material(0) + info.material(1);
+        float progress = total > 0 ? (static_cast<float>(b.built) + static_cast<float>(b.work) / Game::kWorkPerMaterial) / static_cast<float>(total) : 0.0f;
+        if (progress <= 0.0f) {
+            withShadow(455);
+            return;
+        }
+        auto rising = [&](const Sprite* s, float part) {
+            if (!s || part <= 0.0f) return;
+            part = std::min(part, 1.0f);
+            float h = static_cast<float>(s->height) * part;
+            SDL_FRect src{0, static_cast<float>(s->height) - h, static_cast<float>(s->width), h};
+            SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_,
+                          (p.y - static_cast<float>(s->ny) + src.y - camY_) * zoom_, static_cast<float>(s->width) * zoom_, h * zoom_};
+            SDL_RenderTexture(renderer_, s->texture, &src, &dst);
+        };
+        int base = 250 + 5 * info.gfx();
+        int colour = kPlayerColorBase + 4 * (b.player % 7);
+        rising(cache->get(base + 2, colour), progress * 2.0f);
+        rising(cache->get(base, colour), progress * 2.0f - 1.0f);
         return;
     }
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the

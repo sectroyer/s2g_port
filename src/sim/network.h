@@ -10,6 +10,7 @@ namespace s2 {
 
 constexpr u16 kNone = 0xFFFF;
 constexpr int kMaxRoads = 8000;
+constexpr int kFlagWareSlots = 8;  // wares a flag can hold
 
 struct Flag {
     bool used = false;
@@ -17,6 +18,7 @@ struct Flag {
     NodePos pos;
     std::array<u16, kDirections> neighbourFlag{kNone, kNone, kNone, kNone, kNone, kNone};
     std::array<u16, kDirections> road{kNone, kNone, kNone, kNone, kNone, kNone};
+    std::array<u16, kFlagWareSlots> wares{kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone};
 };
 
 struct Road {
@@ -53,7 +55,12 @@ public:
 
     const Flag* flag(u16 id) const { return id < flags_.size() && flags_[id].used ? &flags_[id] : nullptr; }
     const Road* road(u16 id) const { return id < roads_.size() && roads_[id].used ? &roads_[id] : nullptr; }
+    Flag* mutableFlag(u16 id) { return id < flags_.size() && flags_[id].used ? &flags_[id] : nullptr; }
     std::optional<u16> flagAt(NodePos p) const;
+
+    // First road on the shortest way (road length in nodes) from flag `from`
+    // to flag `to`: kNone when already there, nullopt when unreachable.
+    std::optional<u16> nextRoadToward(u16 from, u16 to) const;
 
     std::size_t flagCount() const { return flags_.size(); }
     std::size_t roadCount() const { return roads_.size(); }

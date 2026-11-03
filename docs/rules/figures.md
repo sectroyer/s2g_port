@@ -49,12 +49,60 @@ settlers by job, `CARRIER.BOB` for carriers with a ware):
   carried ware) gives the overlay picture (from overlay blob `dir`) and its
   y offset.
 
+### Which set and block
+
+A per-nation job table (8 bytes per job, 72 jobs per nation) chooses the
+figure set (byte 0: 1 = `JOBS.BOB`), the block `item` (byte 1) and the body
+variant (byte 2). A carrier with a ware uses `CARRIER.BOB` with the ware's
+graphic as the item; without one it uses `JOBS.BOB` block 0.
+
+| job | block | variant | job | block | variant |
+|---|---|---|---|---|---|
+| 0 helper | 0 | 0 | 18 | 4 | 1 |
+| 1 | 5 | 0 | 19 builder | 23 | 0 |
+| 2 | 12 | 0 | 20 | 22 | 0 |
+| 3 | 8 | 0 | 21 | 26 | 0 |
+| 4 | 6 | 0 | 22–27 soldiers | nation base + rank | 0 |
+| 5 | 7 | 0 | 28 | 25 | 0 |
+| 6 | 20 | 0 | 29 donkey | 25 | 0 |
+| 7 | 13 | 0 | 30 | 13 | 0 |
+| 8 | 16 | 1 | 31–35 | 54–58 | 1 |
+| 9 | 17 | 1 | | | |
+| 10 | 15 | 0 | | | |
+| 11 | 10 | 0 | | | |
+| 12 | 3 | 1 | | | |
+| 13 | 14 | 0 | | | |
+| 14 | 24 | 0 | | | |
+| 15 | 11 | 0 | | | |
+| 16 | 9 | 0 | | | |
+| 17 | 18 | 0 | | | |
+
+Soldier blocks: Romans 30–35, Vikings 36–41, Japanese 42–47, Africans 48–53.
+
 ## Carriers
 
 Building a road requests a carrier: a helper leaves the player's
 headquarters, walks along the road network to the new road and waits in its
-middle.
+middle. Its position on the road is an index: 0 = start flag, 1..n = road
+nodes, n + 1 = end flag; the middle is (n + 1) / 2.
 
-*In the port:* walking with the original speeds, carriers sent to new roads
-and drawn as body and overlay. Carrying wares, other jobs and the other
-scheduler periods are still to do.
+Carrier sub-states: idle, fetching, carrying, delivering into a building,
+returning out of it.
+
+- **Idle** in the middle: every third step (offset by the figure's number)
+  it looks at both end flags for a ware that is to leave by its road, and
+  goes to fetch it.
+- **Fetching:** at the flag it takes the ware off the flag and carries it to
+  the other end.
+- **Carrying:** if the ware's destination is the building at that flag, the
+  carrier walks into the building (north-west), hands it over and walks back
+  out. Otherwise it puts the ware down on the flag (a flag holds 8 wares);
+  if the flag is full it waits one node short of it.
+- After putting a ware down it takes a ware waiting at that flag for its own
+  road right away if there is one, else it goes back to the middle.
+
+See [economy.md](economy.md) for where wares come from and how they find
+their way.
+
+*In the port:* all of the above. Donkeys, other jobs and the other scheduler
+periods are still to do.

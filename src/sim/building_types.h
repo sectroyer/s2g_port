@@ -50,6 +50,12 @@ struct Building {
     u16 flag = 0xFFFF;
     bool finished = true;
     Inventory stock;      // storehouses and the headquarters
+    // Construction sites: materials (boards, stones) ordered, arrived and built in.
+    std::array<int, 2> ordered{};
+    std::array<int, 2> delivered{};
+    int built = 0;
+    int work = 0;         // steps worked on the current material
+    u16 builder = 0xFFFF;
 };
 
 // Starting stock of a headquarters, before multiplying by the start-goods
