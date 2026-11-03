@@ -34,6 +34,8 @@
 #include "render/action_window.h"
 #include "render/info_window.h"
 #include "render/menu_bar.h"
+#include "platform/music.h"
+#include "formats/xmidi.h"
 #include "render/ui.h"
 
 #include <SDL3/SDL.h>
@@ -74,6 +76,7 @@ struct App {
     s2::ActionWindow action;
     s2::InfoWindow info;
     s2::MenuBar menu;
+    std::unique_ptr<s2::MusicPlayer> music;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -103,6 +106,7 @@ struct Options {
     bool openAction = false;   // open the action window next to the headquarters (for screenshots)
     bool openInfo = false;     // open a building's window (for screenshots)
     int openInfoType = s2::kBuildingHeadquarters;
+    bool music = true;
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -115,6 +119,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--no-music") {
+            o.music = false;
             continue;
         }
         if (a == "--open-info") {
@@ -177,7 +185,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -314,6 +322,23 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 app->action.open(*app->game, 0, n, 40, 40);
             }
         app->action.hover(70, 75);  // over the first button: its name in the title
+    }
+    // Music: the game's songs (DATA/SOUNDDAT/SNG/SNG_0001.DAT ...), one after another.
+    if (opts->music && !app->screenshotPath) {
+        std::vector<s2::Bytes> songs;
+        for (int i = 1; i <= 99; ++i) {
+            char path[64];
+            std::snprintf(path, sizeof path, "DATA/SOUNDDAT/SNG/SNG_%04d.DAT", i);
+            auto d = app->vfs->tryRead(path);
+            if (!d) continue;
+            try {
+                for (auto& smf : s2::xmidiToSmf(*d)) songs.push_back(std::move(smf));
+            } catch (const std::exception&) {
+            }
+        }
+        app->music = s2::createMusicPlayer();
+        app->music->setSongs(std::move(songs));
+        app->music->start();
     }
     app->buildMode = opts->buildMode;
     updateTitle(*app);
@@ -525,6 +550,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
     }
+    if (app->music) app->music->update();
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->setQualityOverlay(app->buildMode ? 0 : -1);
     app->view->draw(w, h, SDL_GetTicks());

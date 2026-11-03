@@ -179,3 +179,57 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
     int f2, o2, l2;
     CHECK(run(20000, &f2, &o2, &l2) == h1);
 }
+
+#include "formats/xmidi.h"
+
+#include <fstream>
+
+TEST_CASE("game: music converts to standard MIDI") {
+    REQUIRE_GAME_DIR(vfs);
+    int songs = 0;
+    for (const std::string& f : filesWithExt(*vfs, {".dat"})) {
+        if (toLowerAscii(f).find("sng_") == std::string::npos) continue;
+        auto smfs = xmidiToSmf(vfs->read(f));
+        REQUIRE_FALSE(smfs.empty());
+        for (const Bytes& smf : smfs) {
+            REQUIRE(smf.size() > 22);
+            CHECK(std::string(smf.begin(), smf.begin() + 4) == "MThd");
+            // Walk the track: running status is not used, so every event is complete.
+            std::size_t p = 22, ons = 0, offs = 0;
+            u32 len = static_cast<u32>(smf[18]) << 24 | static_cast<u32>(smf[19]) << 16 | static_cast<u32>(smf[20]) << 8 | smf[21];
+            CHECK(len == smf.size() - 22);
+            while (p < smf.size()) {
+                while (smf[p] & 0x80) ++p;  // delta
+                ++p;
+                u8 s = smf[p++];
+                if (s == 0xFF) {
+                    ++p;  // meta type
+                    u32 l = 0;
+                    while (smf[p] & 0x80) l = l << 7 | (smf[p++] & 0x7F);
+                    l = l << 7 | smf[p++];
+                    p += l;
+                } else if (s == 0xF0 || s == 0xF7) {
+                    u32 l = 0;
+                    while (smf[p] & 0x80) l = l << 7 | (smf[p++] & 0x7F);
+                    l = l << 7 | smf[p++];
+                    p += l;
+                } else {
+                    u8 t = s & 0xF0;
+                    if (t == 0x90) ++ons;
+                    if (t == 0x80) ++offs;
+                    p += (t == 0xC0 || t == 0xD0) ? 1 : 2;
+                }
+            }
+            CHECK(p == smf.size());
+            CHECK(ons == offs);
+            CHECK(ons > 50);
+        }
+        if (songs == 0) {
+            std::ofstream out("song1.mid", std::ios::binary);
+            out.write(reinterpret_cast<const char*>(smfs[0].data()), static_cast<std::streamsize>(smfs[0].size()));
+        }
+        ++songs;
+    }
+    CHECK(songs >= 10);
+    MESSAGE(songs << " songs converted");
+}
