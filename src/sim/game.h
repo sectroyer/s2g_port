@@ -54,6 +54,14 @@ struct PlaceBuilding {
     NodePos pos;
     int type;
 };
+struct DestroyBuilding {
+    int player;
+    NodePos pos;  // the building's node
+};
+struct RemoveFlag {
+    int player;
+    NodePos pos;
+};
 struct Attack {
     int player;
     NodePos target;  // the enemy building's node
@@ -65,7 +73,8 @@ struct RemoveRoad {
 };
 }  // namespace cmd
 
-using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack>;
+using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
+                             cmd::DestroyBuilding, cmd::RemoveFlag>;
 
 struct ScheduledCommand {
     std::uint64_t tick;

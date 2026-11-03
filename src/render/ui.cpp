@@ -3,6 +3,7 @@
 #include "assets/rgba.h"
 #include "core/vfs.h"
 #include "render/sprite_cache.h"
+#include "sim/wares.h"
 
 namespace s2 {
 
@@ -28,13 +29,13 @@ Ui::~Ui() {
         if (t.texture) SDL_DestroyTexture(t.texture);
 }
 
-const Ui::Tex* Ui::tex(const ItemArchive& a, std::size_t index, int color) {
+const Ui::Tex* Ui::tex(const ItemArchive& a, std::size_t index, int color, const Palette* pal) {
     std::uint64_t key = reinterpret_cast<std::uintptr_t>(&a) * 31 + index * 1024 + static_cast<std::uint64_t>(color);
     auto it = cache_.find(key);
     if (it == cache_.end()) {
         Tex t;
         if (const Bitmap* b = a.bitmap(index)) {
-            t.texture = createRgbaTexture(renderer_, b->width, b->height, bitmapToRgba(*b, assets_.palette, color));
+            t.texture = createRgbaTexture(renderer_, b->width, b->height, bitmapToRgba(*b, pal ? *pal : assets_.palette, color));
             t.w = b->width, t.h = b->height, t.nx = b->nx, t.ny = b->ny;
         }
         it = cache_.emplace(key, t).first;
@@ -111,6 +112,14 @@ void Ui::buildingIcon(int nation, int gfx, SDL_FRect r) {
     const Tex* t = tex(assets_.icons[static_cast<std::size_t>(nation & 3)], static_cast<std::size_t>(gfx));
     if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
 }
+
+void Ui::mapIcon(int index, SDL_FRect r) {
+    if (!map_ || !mapPalette_) return;
+    const Tex* t = tex(*map_, static_cast<std::size_t>(index), 128, mapPalette_);
+    if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
+}
+
+void Ui::wareIcon(int wareType, SDL_FRect r) { mapIcon(2250 + wareGraphic(wareType), r); }
 
 const Font* Ui::font(FontSize size) const {
     const char* name = size == FontSize::Small ? "font09" : size == FontSize::Large ? "font14" : "font11";

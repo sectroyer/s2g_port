@@ -50,6 +50,10 @@ public:
     // A picture centred in `r`.
     void ioIcon(int index, SDL_FRect r);
     void buildingIcon(int nation, int gfx, SDL_FRect r);
+    // Pictures from the landscape's map archive (ware icons are 2250 + graphic).
+    void setMapArchive(const ItemArchive* archive, const Palette* palette) { map_ = archive, mapPalette_ = palette; }
+    void mapIcon(int index, SDL_FRect r);
+    void wareIcon(int wareType, SDL_FRect r);
 
     // Text in game encoding; `color` is the player-colour ramp used to tint it.
     void text(float x, float y, std::string_view gameText, FontSize size = FontSize::Normal, int color = kTextYellow);
@@ -61,7 +65,7 @@ private:
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0, nx = 0, ny = 0;
     };
-    const Tex* tex(const ItemArchive& a, std::size_t index, int color = 128);
+    const Tex* tex(const ItemArchive& a, std::size_t index, int color = 128, const Palette* pal = nullptr);
     const Tex* resource(std::string_view name);
     const Font* font(FontSize size) const;
     void blit(const Tex* t, float x, float y);
@@ -70,6 +74,8 @@ private:
     SDL_Renderer* renderer_;
     const UiAssets& assets_;
     float scale_ = 1;
+    const ItemArchive* map_ = nullptr;
+    const Palette* mapPalette_ = nullptr;
     std::unordered_map<std::uint64_t, Tex> cache_;
 };
 

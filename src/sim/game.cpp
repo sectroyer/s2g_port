@@ -146,6 +146,31 @@ void Game::execute(const Command& c) {
             g.addBuilding(b.player, b.pos, b.type, false);
         }
         void operator()(const cmd::Attack& a) { g.attack(a); }
+        void operator()(const cmd::DestroyBuilding& d) {
+            u16 word = g.world_.object(g.world_.wrap(d.pos.x, d.pos.y));
+            if ((word & 0xC000) != kObjectBuilding) return;
+            u16 id = word & 0x3FFF;
+            if (id >= g.buildings_.size() || !g.buildings_[id].used || g.buildings_[id].player != d.player) return;
+            if (g.buildings_[id].type == kBuildingHeadquarters) return;  // the headquarters cannot be pulled down
+            g.destroyBuilding(id);
+            if (buildingType(g.buildings_[id].type).military()) {
+                g.updateTerritory();
+                g.resolveLandLoss();
+            }
+        }
+        void operator()(const cmd::RemoveFlag& r) {
+            auto f = g.network_.flagAt(r.pos);
+            if (!f || g.network_.flag(*f)->player != r.player) return;
+            // A building's flag goes with its building.
+            for (std::size_t i = 0; i < g.buildings_.size(); ++i)
+                if (g.buildings_[i].used && g.buildings_[i].flag == *f) {
+                    if (g.buildings_[i].type == kBuildingHeadquarters) return;
+                    g.destroyBuilding(static_cast<u16>(i));
+                }
+            for (Ware& w : g.wares_)
+                if (w.used && w.flag == *f) w = Ware{};
+            g.network_.removeFlag(*f);
+        }
         void operator()(const cmd::RemoveRoad& r) {
             NodePos p = g.world_.wrap(r.node.x, r.node.y);
             for (std::size_t i = 0; i < g.network_.roadCount(); ++i) {

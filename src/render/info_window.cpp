@@ -1,0 +1,165 @@
+#include "render/info_window.h"
+
+#include <string>
+
+namespace s2 {
+
+namespace {
+
+constexpr float kWidth = 240;
+constexpr float kLine = 22;
+constexpr int kBack = 4;  // green button texture
+// IO.DAT icons.
+constexpr int kIconRoad = 22;      // flag with arrows: build a road
+constexpr int kIconDemolish = 23;  // burning house
+constexpr int kIconAttack = 25;    // crossed swords
+constexpr int kIconRemove = 40;    // red cross
+
+std::string gameName(const TextArchive* names, std::size_t i) {
+    if (names && i < names->strings.size() && names->strings[i]) return *names->strings[i];
+    return {};
+}
+
+int countSoldiers(const Building& b) {
+    int n = 0;
+    for (int k : b.soldiers) n += k;
+    return n;
+}
+
+}  // namespace
+
+void InfoWindow::openBuilding(u16 building, float x, float y) {
+    kind_ = Kind::Building, building_ = building, x_ = x, y_ = y;
+}
+
+void InfoWindow::openFlag(u16 flag, float x, float y) { kind_ = Kind::Flag, flag_ = flag, x_ = x, y_ = y; }
+
+void InfoWindow::layout(const Game& game, int viewer) {
+    buttons_.clear();
+    float rows = 0;
+    std::vector<std::pair<Action, int>> buttons;
+    if (kind_ == Kind::Flag) {
+        const Flag* f = game.network().flag(flag_);
+        if (!f) {
+            close();
+            return;
+        }
+        buttons = {{Action::BuildRoad, kIconRoad}, {Action::RemoveFlag, kIconRemove}};
+        rows = 1;
+    } else {
+        if (building_ >= game.buildings().size() || !game.buildings()[building_].used) {
+            close();
+            return;
+        }
+        const Building& b = game.buildings()[building_];
+        const BuildingTypeInfo& info = buildingType(b.type);
+        if (b.player != viewer) {
+            if (info.military() || b.type == kBuildingHeadquarters) buttons = {{Action::Attack, kIconAttack}};
+            rows = 1;
+        } else {
+            if (b.type != kBuildingHeadquarters) buttons = {{Action::Demolish, kIconDemolish}};
+            if (info.category() == 2) rows = 8;  // the stock: 31 wares in rows of 4
+            else rows = 3;
+        }
+    }
+    float h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + rows * kLine + (buttons.empty() ? 0 : 40);
+    frame_ = {x_, y_, kWidth, h};
+    float bx = frame_.x + Ui::kSideWidth + 6;
+    for (auto [a, icon] : buttons) {
+        buttons_.push_back({a, icon, {bx, frame_.y + h - Ui::kBottomHeight - 38, 36, 34}});
+        bx += 40;
+    }
+}
+
+void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names) {
+    if (!isOpen()) return;
+    layout(game, viewer);
+    if (!isOpen()) return;
+    const float x0 = frame_.x + Ui::kSideWidth + 6;
+    float y = frame_.y + Ui::kTitleHeight + 6;
+    auto line = [&](const std::string& s, float dx = 0) { ui.text(x0 + dx, y + 4, s); };
+    if (kind_ == Kind::Flag) {
+        const Flag* f = game.network().flag(flag_);
+        ui.window(frame_, "");
+        int wares = 0;
+        for (u16 w : f->wares) wares += w != kNone;
+        line(std::to_string(wares) + " / 8");
+    } else {
+        const Building& b = game.buildings()[building_];
+        const BuildingTypeInfo& info = buildingType(b.type);
+        ui.window(frame_, gameName(names, static_cast<std::size_t>(50 + b.type)));
+        if (info.category() != 2)
+            ui.buildingIcon(nation, info.gfx(), {frame_.x + frame_.w - Ui::kSideWidth - 50, frame_.y + Ui::kTitleHeight + 2, 46, 40});
+        if (b.player != viewer) {
+            if (info.military()) line(std::to_string(countSoldiers(b)));
+        } else if (!b.finished) {
+            // Construction: boards and stones built in / needed.
+            for (int k = 0; k < 2; ++k) {
+                ui.wareIcon(k == 0 ? kWareBoards : kWareStones, {x0, y, 20, kLine});
+                line(std::to_string(b.builtIn[static_cast<std::size_t>(k)]) + " / " + std::to_string(info.material(k)) + "  (" +
+                         std::to_string(b.delivered[static_cast<std::size_t>(k)]) + ")",
+                     26);
+                y += kLine;
+            }
+        } else if (info.category() == 2) {
+            // The stock, four wares per row.
+            for (int wt = 0; wt < kWareTypes; ++wt) {
+                float cx = x0 + static_cast<float>(wt % 4) * 52, cy = y + static_cast<float>(wt / 4) * kLine;
+                ui.wareIcon(wt, {cx, cy, 20, kLine});
+                ui.text(cx + 22, cy + 4, std::to_string(b.stock.wares[static_cast<std::size_t>(wt)]), Ui::FontSize::Small);
+            }
+        } else if (info.military()) {
+            std::string ranks;
+            for (int k : b.soldiers) ranks += std::to_string(k) + " ";
+            line(ranks);
+            y += kLine;
+            ui.wareIcon(15, {x0, y, 20, kLine});  // coins
+            line(std::to_string(b.inputs[0]), 26);
+        } else {
+            // Inputs (in store / capacity), then the product.
+            float cx = x0;
+            for (int k = 0; k < 4; ++k) {
+                int ware = info.input(k);
+                if (ware == 0xFF) break;
+                ui.wareIcon(ware, {cx, y, 20, kLine});
+                ui.text(cx + 22, y + 4, std::to_string(b.inputs[static_cast<std::size_t>(k)]) + "/" + std::to_string(info.inputCapacity(k)),
+                        Ui::FontSize::Small);
+                cx += 56;
+            }
+            y += kLine;
+            if (info.product() != 0xFF) {
+                ui.wareIcon(info.product(), {x0, y, 20, kLine});
+                int out = 0;
+                for (u8 o : b.outputs) out += o != 0xFF;
+                line(std::to_string(out), 26);
+            }
+            y += kLine;
+            line(b.workerHome || b.waiting ? (b.waiting ? "..." : "") : "?");
+        }
+    }
+    for (const Button& bt : buttons_) {
+        ui.button(bt.r, kBack);
+        ui.ioIcon(bt.icon, bt.r);
+    }
+}
+
+std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game& game, int viewer, bool* inside) {
+    *inside = false;
+    if (!isOpen()) return std::nullopt;
+    layout(game, viewer);
+    *inside = x >= frame_.x && x < frame_.x + frame_.w && y >= frame_.y && y < frame_.y + frame_.h;
+    if (!*inside) return std::nullopt;
+    SDL_FRect c = Ui::closeButton(frame_);
+    if (x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h) {
+        close();
+        return std::nullopt;
+    }
+    for (const Button& b : buttons_)
+        if (x >= b.r.x && x < b.r.x + b.r.w && y >= b.r.y && y < b.r.y + b.r.h) {
+            close();
+            return b.action;
+        }
+    return std::nullopt;
+}
+
+}  // namespace s2

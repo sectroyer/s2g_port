@@ -607,3 +607,29 @@ TEST_CASE("military: a destroyed headquarters burns, then leaves ashes") {
     CHECK(g.world().object(hq1) == 0);
     MESSAGE("headquarters destroyed after " << t << " steps");
 }
+
+TEST_CASE("commands: demolish a building, remove a flag") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos site{16, 22};
+    NodePos siteFlag = g.world().neighbour(site, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, siteFlag}, 1);
+    g.tick(), g.tick();
+    REQUIRE(g.buildings().size() == 2);
+    REQUIRE(g.network().roadCount() == 1);
+    g.submit(cmd::DestroyBuilding{1, site});  // not player 1's
+    g.tick();
+    CHECK(g.buildings()[1].used);
+    g.submit(cmd::DestroyBuilding{0, site});
+    g.tick();
+    CHECK_FALSE(g.buildings()[1].used);
+    CHECK((g.world().object(site) & 0xFC00) == 0xDC00);  // it burns
+    g.submit(cmd::RemoveFlag{0, siteFlag});
+    g.tick();
+    CHECK_FALSE(g.network().flagAt(siteFlag));
+    CHECK(g.network().road(0) == nullptr);  // its road went with it
+    g.submit(cmd::DestroyBuilding{0, {20, 20}});  // the headquarters stays
+    g.tick();
+    CHECK(g.buildings()[0].used);
+}

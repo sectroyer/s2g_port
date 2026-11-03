@@ -9,7 +9,8 @@
 // Controls: drag (any mouse button / touch) to scroll, wheel or +/- to zoom,
 // arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits
 // (when no road is being laid out).
-// Click a free node of your land for the action window (flag or building). Click a flag to start a road, then
+// Click a free node of your land for the action window (flag or building), a
+// flag or building for its window (build a road, remove, demolish, attack). Click a flag to start a road, then
 // click nodes to lay it out segment by segment; clicking a flag (or the
 // current end again) builds it. Backspace takes back the last segment, right
 // click or Esc cancels the road. B toggles build mode (building-quality icons;
@@ -31,6 +32,7 @@
 #include "sim/road_plan.h"
 #include "sim/ai.h"
 #include "render/action_window.h"
+#include "render/info_window.h"
 #include "render/ui.h"
 
 #include <SDL3/SDL.h>
@@ -68,6 +70,7 @@ struct App {
     s2::UiAssets uiAssets;
     std::unique_ptr<s2::Ui> ui;
     s2::ActionWindow action;
+    s2::InfoWindow info;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -95,6 +98,7 @@ struct Options {
     bool buildMode = false;
     bool computerAll = false;  // player 0 is played by the computer too
     bool openAction = false;   // open the action window next to the headquarters (for screenshots)
+    bool openInfo = false;     // open the headquarters' window (for screenshots)
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -107,6 +111,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--open-info") {
+            o.openInfo = true;
             continue;
         }
         if (a == "--open-action") {
@@ -283,6 +291,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         }
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
+    app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
+    if (opts->openInfo)
+        for (std::size_t i = 0; i < app->game->buildings().size(); ++i)
+            if (app->game->buildings()[i].used && app->game->buildings()[i].player == 0 &&
+                app->game->buildings()[i].type == s2::kBuildingHeadquarters)
+                app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
     if (opts->openAction) {
         // A free node near the first headquarters.
         s2::NodePos hq{cx, cy};
@@ -383,6 +397,32 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             if (ev->button.button == SDL_BUTTON_RIGHT) {
                 app->roadPlan.reset();
                 app->action.close();
+                app->info.close();
+                break;
+            }
+            if (app->info.isOpen()) {
+                bool inside = false;
+                float us = app->ui->scale();
+                if (auto a = app->info.click(sx / us, sy / us, *app->game, 0, &inside)) {
+                    s2::Game& game = *app->game;
+                    const s2::Flag* fl = game.network().flag(app->info.flag());
+                    const s2::Building* b = app->info.building() < game.buildings().size() ? &game.buildings()[app->info.building()] : nullptr;
+                    switch (*a) {
+                        case s2::InfoWindow::Action::BuildRoad:
+                            if (fl) app->roadPlan.emplace(game.world(), game.network(), 0, fl->pos);
+                            break;
+                        case s2::InfoWindow::Action::RemoveFlag:
+                            if (fl) game.submit(s2::cmd::RemoveFlag{0, fl->pos});
+                            break;
+                        case s2::InfoWindow::Action::Demolish:
+                            if (b) game.submit(s2::cmd::DestroyBuilding{0, {b->pos[0], b->pos[1]}});
+                            break;
+                        case s2::InfoWindow::Action::Attack:
+                            if (b) game.submit(s2::cmd::Attack{0, {b->pos[0], b->pos[1]}, 10});
+                            break;
+                    }
+                }
+                if (!inside) app->info.close();
                 break;
             }
             if (app->action.isOpen()) {
@@ -413,7 +453,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             } else if (app->buildMode) {
                 game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
             } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {
-                app->roadPlan.emplace(game.world(), net, kPlayer, *node);
+                float us = app->ui->scale();
+                app->info.openFlag(*f, sx / us, sy / us);
+            } else if ((game.world().object(*node) & 0xC000) == s2::kObjectBuilding) {
+                float us = app->ui->scale();
+                app->info.openBuilding(game.world().object(*node) & 0x3FFF, sx / us, sy / us);
             } else {
                 // A free node: the action window (flag, buildings).
                 float us = app->ui->scale();
@@ -452,6 +496,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);
+    app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
         float mw = static_cast<float>(w) * kMinimapFraction;

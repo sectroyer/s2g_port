@@ -26,6 +26,13 @@ of the game screen:
 | `iocon_000`… | menu icons (tools, wares, soldiers, arrows, flags, settings...) |
 | `iobob_*`, `cast_*` | pictures (portraits of the opponents, mission banners...) |
 
+## Ware icons
+
+The landscape's map archive holds two pictures per ware: `2200 + graphic`
+for a ware lying at a flag, and `2250 + graphic` for the larger icon used in
+stock lists (the graphic from the ware table, see
+[../rules/economy.md](../rules/economy.md)).
+
 ## Building icons
 
 `MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in
@@ -43,6 +50,15 @@ sawmill 33, fortress 9, headquarters 0.
 - text with the game fonts, tinted through their player-colour pixels.
   Starting the ramp at palette index 1 gives the game's yellow text
   (`roemerpal` 1–4 run from yellow to orange).
+
+The building window shows what is in a building:
+- construction materials built in / needed (delivered);
+- a workshop's inputs (in store / capacity) and products;
+- a storehouse's whole stock;
+- a military building's soldiers by rank and its coins.
+
+It has buttons to demolish the building, or to attack it if it is an
+enemy's. The flag window has "build road" and "remove flag".
 
 The action window opens on a free node of the player's land and offers a
 flag and every building that fits there, with the building's name in the

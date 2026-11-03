@@ -56,6 +56,7 @@ if(S2_BUILD_GAME)
     render/minimap.cpp
     render/ui.cpp
     render/action_window.cpp
+    render/info_window.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)

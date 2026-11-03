@@ -1,0 +1,48 @@
+#pragma once
+
+#include "formats/text.h"
+#include "render/ui.h"
+#include "sim/game.h"
+
+#include <optional>
+#include <vector>
+
+namespace s2 {
+
+// The window for a building or a flag the player clicked: what is in the
+// building, built from the live game state every frame, and buttons for
+// what can be done with it.
+class InfoWindow {
+public:
+    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack };
+
+    void openBuilding(u16 building, float x, float y);
+    void openFlag(u16 flag, float x, float y);
+    void close() { kind_ = Kind::None; }
+    bool isOpen() const { return kind_ != Kind::None; }
+    u16 building() const { return building_; }
+    u16 flag() const { return flag_; }
+
+    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names);
+    // A click: the action of a button, if one was hit; `inside` tells whether
+    // the click belonged to the window.
+    std::optional<Action> click(float x, float y, const Game& game, int viewer, bool* inside);
+
+private:
+    enum class Kind { None, Building, Flag };
+    struct Button {
+        Action action;
+        int icon;  // IO.DAT
+        SDL_FRect r;
+    };
+    // Lays out the window for the current state; fills buttons_.
+    void layout(const Game& game, int viewer);
+
+    Kind kind_ = Kind::None;
+    u16 building_ = 0xFFFF, flag_ = 0xFFFF;
+    float x_ = 0, y_ = 0;
+    SDL_FRect frame_{};
+    std::vector<Button> buttons_;
+};
+
+}  // namespace s2
