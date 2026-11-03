@@ -158,6 +158,7 @@ void Game::dispatch() {
 
 void Game::figureReady(u16 id) {
     Figure& f = figures_.at(id);
+    if (f.job == static_cast<FigureJob>(21)) return geologistReady(id, f);
     switch (f.state) {
         case FigureState::GoingToWork:
         case FigureState::GoingOut:

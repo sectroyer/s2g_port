@@ -672,3 +672,38 @@ TEST_CASE("fog of war: the headquarters and military buildings look around") {
     for (int t = 0; t < 8000 && !g.world().seen({48, 30}, 0); ++t) g.tick();
     CHECK(g.world().seen({48, 30}, 0));  // the guardhouse sees 12 nodes around it
 }
+
+TEST_CASE("geologist: examines the land around a flag and puts up signs") {
+    MapFile m = flatMap(40, 40);
+    // a mountain with coal west of the headquarters
+    for (int y = 14; y <= 28; ++y)
+        for (int x = 8; x <= 15; ++x) {
+            std::size_t i = static_cast<std::size_t>(y * 40 + x);
+            m.layers[MapFile::TerrainRsu][i] = 0x01;
+            m.layers[MapFile::TerrainUsd][i] = 0x01;
+            m.layers[MapFile::Resources][i] = 0x45;  // coal, amount 5
+        }
+    Game g(m, 2);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos flag{hqFlag.x - 5, hqFlag.y};
+    g.submit(cmd::BuildRoad{0, hqFlag, flag});
+    g.tick();
+    REQUIRE(g.network().flagAt(flag));
+    const int geologists = g.buildings()[0].stock.people[21];
+    g.submit(cmd::SendGeologist{0, flag});
+    int t = 0;
+    for (; t < 20000 && !g.found(0, 2); ++t) g.tick();
+    CHECK(g.found(0, 2));  // coal
+    CHECK_FALSE(g.found(0, 1));  // no gold here
+    int coalSigns = 0;
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            u16 o = g.world().object({x, y});
+            if ((o & 0xFC00) == 0xD800 && ((o >> 7) & 7) == 2) ++coalSigns;
+        }
+    CHECK(coalSigns >= 1);
+    // he comes home after his fifteen places
+    for (int i = 0; i < 20000 && g.buildings()[0].stock.people[21] != geologists; ++i) g.tick();
+    CHECK(g.buildings()[0].stock.people[21] == geologists);
+    MESSAGE("coal found after " << t << " steps, " << coalSigns << " coal signs");
+}

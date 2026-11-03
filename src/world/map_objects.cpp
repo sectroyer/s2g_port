@@ -10,6 +10,7 @@ constexpr u8 kClassDecoration = 0x08;
 constexpr u8 kClassGranite = 0x0C;
 constexpr u8 kClassField = 0x10;
 constexpr u8 kClassLandscape = 0x14;
+constexpr u8 kClassSign = 0x18;   // a geologist's sign (kind, size, time left)
 constexpr u8 kClassFire = 0x1C;   // a burning building (index bits 0-4: time left)
 constexpr u8 kClassAshes = 0x20;  // what is left of it
 
@@ -112,6 +113,7 @@ MapObject decodeMapObject(u8 index, u8 type) {
         case kClassGranite: o.kind = MapObjectKind::Granite; break;
         case kClassField: o.kind = MapObjectKind::Field; break;
         case kClassLandscape: o.kind = MapObjectKind::Landscape; break;
+        case kClassSign: o.kind = MapObjectKind::Sign; break;
         case kClassFire: o.kind = MapObjectKind::Fire; break;
         case kClassAshes: o.kind = MapObjectKind::Ashes; break;
         default: o.kind = MapObjectKind::Other; break;
@@ -157,6 +159,12 @@ MapObjectSprite mapObjectSprite(const MapObject& obj, int animFrame) {
             int sprite = kFieldSprite + kind * 5 + (obj.index & 7);
             s.sprite = mapSprite(sprite);
             s.shadow = mapSprite(sprite + kShadowOffset);
+            break;
+        }
+        case MapObjectKind::Sign: {
+            // 680 + 3 * kind + size: iron, gold, coal, granite, water, nothing.
+            int signKind = (kind << 1) | (obj.index >> 7), size = (obj.index >> 5) & 3;
+            s.sprite = mapSprite(680 + 3 * signKind + size);
             break;
         }
         case MapObjectKind::Fire: s.sprite = mapSprite(kFireSprite + 8 * kind + (animFrame & 7)); break;

@@ -155,6 +155,7 @@ void Game::execute(const Command& c) {
             g.addBuilding(b.player, b.pos, b.type, false);
         }
         void operator()(const cmd::Attack& a) { g.attack(a); }
+        void operator()(const cmd::SendGeologist& c) { g.sendGeologist(c); }
         void operator()(const cmd::DestroyBuilding& d) {
             u16 word = g.world_.object(g.world_.wrap(d.pos.x, d.pos.y));
             if ((word & 0xC000) != kObjectBuilding) return;

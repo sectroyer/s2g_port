@@ -7,7 +7,7 @@ namespace s2 {
 // Static map objects from map layers 4 (index) and 5 (type). The game keeps
 // them as one 16-bit value (type << 8 | index); bits 2..5 of the type select
 // the class. See docs/formats/terrain.md.
-enum class MapObjectKind : u8 { None, Tree, Decoration, Granite, Field, Landscape, Fire, Ashes, Other };
+enum class MapObjectKind : u8 { None, Tree, Decoration, Granite, Field, Landscape, Sign, Fire, Ashes, Other };
 
 struct MapObject {
     MapObjectKind kind = MapObjectKind::None;

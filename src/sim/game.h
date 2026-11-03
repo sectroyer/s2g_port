@@ -91,6 +91,14 @@ struct RemoveFlag {
         io(a, player), io(a, pos);
     }
 };
+struct SendGeologist {
+    int player;
+    NodePos flag;  // one of the player's flags
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, flag);
+    }
+};
 struct Attack {
     int player;
     NodePos target;  // the enemy building's node
@@ -111,7 +119,7 @@ struct RemoveRoad {
 }  // namespace cmd
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
-                             cmd::DestroyBuilding, cmd::RemoveFlag>;
+                             cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -130,6 +138,7 @@ struct ScheduledCommand {
                 case 4: command = cmd::Attack{}; break;
                 case 5: command = cmd::DestroyBuilding{}; break;
                 case 6: command = cmd::RemoveFlag{}; break;
+                case 7: command = cmd::SendGeologist{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -201,6 +210,8 @@ public:
     std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
     // Computer players a mission asks for (player numbers).
     const std::vector<int>& missionComputers() const { return missionComputers_; }
+    // What a player's geologists have found: iron, gold, coal, granite, water.
+    bool found(int player, int kind) const { return found_[static_cast<std::size_t>(player & 7)][static_cast<std::size_t>(kind % 5)]; }
     // Whether `player` may build `type` (missions allow buildings step by step).
     bool buildingAllowed(int player, int type) const { return allowed_[static_cast<std::size_t>(player & 7)][static_cast<std::size_t>(type & 31)]; }
 
@@ -216,7 +227,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 3;
+    static constexpr u32 kSaveVersion = 4;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -246,7 +257,7 @@ private:
         io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
-        io(a, mission_), io(a, missionComputers_), io(a, allowed_);
+        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -300,6 +311,11 @@ private:
     void reveal(NodePos center, int radius, int player);
     void promoteSoldiers();
     void startBuildingAnimation(Building& b);
+    // Geologists (game_geologist.cpp).
+    void sendGeologist(const cmd::SendGeologist& c);
+    void geologistReady(u16 id, Figure& f);
+    void geologistNextSpot(Figure& f);
+    void geologistFinds(Figure& f);
     void advanceBuildingAnimations();
     void burnSweep();
     int burnRow_ = 0;
@@ -334,6 +350,7 @@ private:
     std::vector<Ware> wares_;
     std::array<u8, 8> nations_{};
     MissionState mission_;
+    std::array<std::array<bool, 5>, 8> found_{};
     std::vector<MissionMessage> missionMessages_;
     std::vector<int> missionComputers_;
     std::array<std::array<bool, 32>, 8> allowed_ = [] {

@@ -108,6 +108,11 @@ void Game::growTrees() {
             for (int x = 0; x < world_.width(); ++x) {
                 u16 obj = world_.object({x, fy});
                 if ((obj & 0xFC00) == 0xD000 && (obj & 7) != 3) world_.setObject({x, fy}, static_cast<u16>(obj + 1));
+                // Geologists' signs (class 0x18) count down and go.
+                if ((obj & 0xFC00) == 0xD800) {
+                    if (obj & 0x1F) world_.setObject({x, fy}, static_cast<u16>(obj - 1));
+                    else world_.setObject({x, fy}, 0), updateBuildQualityNeighbourhood(world_, {x, fy});
+                }
             }
     }
     int y = growthRow_;

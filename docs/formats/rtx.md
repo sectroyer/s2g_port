@@ -81,8 +81,6 @@ each watched event is checked, for the human player:
 *Approximations:*
 - Explored means within 6 nodes of the player's land, since there is no
   fog of war yet.
-- Found means the resource lies in the player's land, since there are no
-  geologists yet.
 - Contact means the two lands touch.
 - People are counted in the storehouses only.
 - The game does not wait for an open message.

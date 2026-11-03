@@ -14,6 +14,7 @@ constexpr int kIconRoad = 44;      // a road: build a road
 constexpr int kIconDemolish = 23;  // burning house
 constexpr int kIconAttack = 25;    // crossed swords
 constexpr int kIconRemove = 40;    // red cross
+constexpr int kIconGeologist = 20; // a settler: send a geologist
 
 std::string gameName(const TextArchive* names, std::size_t i) {
     if (names && i < names->strings.size() && names->strings[i]) return *names->strings[i];
@@ -44,7 +45,7 @@ void InfoWindow::layout(const Game& game, int viewer) {
             close();
             return;
         }
-        buttons = {{Action::BuildRoad, kIconRoad}, {Action::RemoveFlag, kIconRemove}};
+        buttons = {{Action::BuildRoad, kIconRoad}, {Action::SendGeologist, kIconGeologist}, {Action::RemoveFlag, kIconRemove}};
         rows = 1;
     } else {
         if (building_ >= game.buildings().size() || !game.buildings()[building_].used) {

@@ -45,6 +45,7 @@ add_library(s2sim STATIC
   sim/game_military.cpp
   sim/game_attack.cpp
   sim/game_mission.cpp
+  sim/game_geologist.cpp
   sim/building_types.cpp
   sim/territory.cpp
   sim/figures.cpp

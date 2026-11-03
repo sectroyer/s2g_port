@@ -142,19 +142,12 @@ bool Game::missionEventDone(MissionEvent& e) {
                 for (int x = 0; x < world_.width(); ++x) n += world_.owner({x, y}) == kPlayer;
             return n >= e.a;
         }
-        case MissionEvent::FoundGold:
-        case MissionEvent::FoundIron:
-        case MissionEvent::FoundCoal:
-        case MissionEvent::FoundGranite: {
-            // No geologists yet: found = the resource lies in the player's land.
-            static constexpr u8 kSub[4] = {0x10, 0x08, 0x00, 0x18};
-            const u8 sub = kSub[e.type - MissionEvent::FoundGold];
-            return ownedWith([&](NodePos p) {
-                u8 r = world_.resources(p);
-                return (r & 0xE0) == 0x40 && (r & 0x18) == sub && (r & 7) != 0;
-            });
-        }
-        case MissionEvent::FoundWater: return ownedWith([&](NodePos p) { return (world_.resources(p) & 0xE7) > 0x20 && (world_.resources(p) & 0xE0) == 0x20; });
+        // Found: one of the player's geologists put up such a sign.
+        case MissionEvent::FoundIron: return found(kPlayer, 0);
+        case MissionEvent::FoundGold: return found(kPlayer, 1);
+        case MissionEvent::FoundCoal: return found(kPlayer, 2);
+        case MissionEvent::FoundGranite: return found(kPlayer, 3);
+        case MissionEvent::FoundWater: return found(kPlayer, 4);
         case MissionEvent::Direct: return true;
         case MissionEvent::SetMapElement:
             world_.setObject(world_.wrap(e.a, e.b), static_cast<u16>(e.c | 0xC800));

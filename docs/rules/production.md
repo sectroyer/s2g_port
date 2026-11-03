@@ -166,3 +166,34 @@ The hunter is described in [animals.md](animals.md).
 
 Still to do: donkeys on busy roads, and what is
 left of a harvested field.
+
+## Geologists
+
+A geologist (job 21, tool hammer) is sent to a flag:
+- He examines 15 places, each found with the search kind 3: within 12 of
+  the flag, up to 20 candidates, one at random. A place must be passable
+  with no object.
+- At each place he plays his animation (record 3507: hammering, sounds 6
+  and 31), then puts up a sign.
+- After the fifteenth place he goes home.
+
+The sign says what lies there:
+- **On a mountain** (all six triangles mountain): the node's mountain
+  resource, if any. Coal, iron, gold and granite give sign kinds 2, 0, 1, 3.
+- **Elsewhere** on buildable or desert land: ground water gives sign kind 4.
+- **Otherwise** kind 5, nothing.
+
+The sign is object `0xD800 | kind << 7 | size << 5 | 12`:
+- its size is `(amount − 1) / 2`, at most 2 (water always 0);
+- the 12 counts down in the world sweep's field pass, and at 0 the sign
+  goes;
+- it is drawn as map archive `680 + 3 × kind + size` (iron rust-red, gold
+  yellow, coal black, granite grey, water blue, nothing blank).
+
+Every sign of a kind sets the player's "found" flag for it, which the
+missions' FOUND goals check.
+
+*In the port:* all of the above.
+- Without the animations he works 32 steps per place.
+- In the app, the flag window has a "send geologist" button.
+
