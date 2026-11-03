@@ -592,6 +592,10 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     for (int i = 0; i < steps; ++i) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
+        if (app->sound) {
+            const auto& v = app->view->visible();
+            app->sound->ambient(v.trees, v.ducks, v.sheep, v.water);
+        }
     }
     if (app->music) app->music->update();
     {

@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <cstdint>
 
 namespace s2 {
 
@@ -18,6 +19,11 @@ public:
     SoundPlayer& operator=(const SoundPlayer&) = delete;
 
     bool ok() const { return device_ != 0; }
+
+    // The game's ambient sounds, once per game step, from what is on screen:
+    // ducks, forest birds, waves, sheep. Each kind plays now and then, more
+    // often the more of it is visible.
+    void ambient(int trees, int ducks, int sheep, int water);
     void play(int effect);
 
     static constexpr int kSampleRate = 11025;
@@ -27,6 +33,8 @@ private:
     const ItemArchive& sounds_;
     SDL_AudioDeviceID device_ = 0;
     std::array<SDL_AudioStream*, kVoices> voices_{};
+    std::uint32_t rng_ = 12345;
+    unsigned random(unsigned n);  // 0..n
 };
 
 }  // namespace s2

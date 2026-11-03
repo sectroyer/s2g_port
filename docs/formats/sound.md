@@ -44,3 +44,30 @@ The songs use General MIDI orchestral instruments (strings, horns,
 woodwinds). The first song lasts 2:11.
 
 `DATA/SOUNDDAT/SAM/` is empty in this installation.
+
+## Which effect plays when
+
+Effect n is `SOUND.LST` item n + 50 (slots 51–114 hold effects 1–64).
+
+**Work and fight sounds** come from the animations (see [anim.md](anim.md)):
+- 3: an axe blow;
+- 35: a tree falling;
+- 51 and 53: blows in fights;
+- 55: being hit.
+
+**Ambient sounds** depend on what is on screen. While drawing, the game
+counts visible trees, ducks (animal species 6), sheep (species 8), water
+triangles (terrain groups 7 and 8) and one more kind of object. Then:
+
+| count | threshold | effect |
+|---|---|---|
+| ducks | 1 | 0x2D |
+| (a building part, not identified yet) | 1 | 0x24, 0x2A or 0x2B |
+| trees | 2 | 0x25–0x29 (0x29 twice as likely) |
+| water | 3 | 0x30, 0x31, 0x32, or none |
+| sheep | 3 | 0x2C |
+
+The first kind that wins plays. A kind wins with chance 1/51, or 1/21,
+1/16, 1/11, 1/8 once its count is above 3, 6, 9, 12 times its threshold.
+
+In the port this is checked once per game step.

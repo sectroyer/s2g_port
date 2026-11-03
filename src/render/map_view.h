@@ -44,6 +44,12 @@ public:
     void setQualityOverlay(int player) { qualityPlayer_ = player; }
     // Work animations (ROM_ANIM.DAT) and their pictures (CBOB/ROM_BOBS.LST).
     void setWorkAnimations(const Animations* anims, const ItemArchive* pictures);
+
+    // What was on screen in the last frame, for the ambient sounds.
+    struct Visible {
+        int trees = 0, ducks = 0, sheep = 0, water = 0;  // water: triangles
+    };
+    const Visible& visible() const { return visible_; }
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -80,6 +86,7 @@ private:
     void drawQuality(int x0, int y0, int x1, int y1);
     int qualityPlayer_ = -1;
     int animFrame_ = 0;  // object animation counter of the current frame
+    Visible visible_;
     const Animations* workAnims_ = nullptr;
     std::unique_ptr<SpriteCache> workPictures_;
     const std::vector<NodePos>* roadPlan_ = nullptr;

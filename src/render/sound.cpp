@@ -30,4 +30,34 @@ void SoundPlayer::play(int effect) {
         }
 }
 
+unsigned SoundPlayer::random(unsigned n) {
+    rng_ ^= rng_ << 13, rng_ ^= rng_ >> 17, rng_ ^= rng_ << 5;
+    return rng_ % (n + 1);
+}
+
+void SoundPlayer::ambient(int trees, int ducks, int sheep, int water) {
+    // The game's chance: 1 in 51, rising to 1 in 8 as the count passes 3, 6,
+    // 9 and 12 times the kind's threshold.
+    auto chance = [&](int count, int threshold) {
+        if (count <= 0) return false;
+        unsigned n = 50;
+        if (count > 3 * threshold) n = 20;
+        if (count > 6 * threshold) n = 15;
+        if (count > 9 * threshold) n = 10;
+        if (count > 12 * threshold) n = 7;
+        return random(n) == 0;
+    };
+    if (chance(ducks, 1)) return play(0x2D);
+    if (chance(trees, 2)) {
+        static constexpr int kBirds[6] = {0x25, 0x26, 0x27, 0x28, 0x29, 0x29};
+        return play(kBirds[random(5)]);
+    }
+    if (chance(water, 3)) {
+        unsigned r = random(3);
+        if (r < 3) play(0x30 + static_cast<int>(r));
+        return;
+    }
+    if (chance(sheep, 3)) play(0x2C);
+}
+
 }  // namespace s2

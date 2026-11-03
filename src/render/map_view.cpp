@@ -123,6 +123,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     int x1 = floorDiv(static_cast<int>(camX_ + viewW), geom::kTriangleWidth) + 1;
     int y0 = floorDiv(static_cast<int>(camY_), geom::kTriangleHeight) - 2;
     int y1 = floorDiv(static_cast<int>(camY_ + viewH), geom::kTriangleHeight) + kAltitudeMarginRows;
+    visible_ = {};
     updateTerrainTexture(timeMs);
     drawTerrain(x0, y0, x1, y1);
     SDL_SetRenderColorScale(renderer_, kColorScale);
@@ -180,6 +181,8 @@ void MapView::drawTerrain(int x0, int y0, int x1, int y1) {
             for (int i = 0; i < 3; ++i)
                 verts_.push_back(vertex(t.up[i].x, t.up[i].y, up.up[i].u / kFixed, up.up[i].v / kFixed, up.unlit));
             const TerrainInfo& down = terrainInfo(world_.terrainDown({wx, wy}));
+            // Water triangles (terrain groups 7 and 8) for the wave sounds.
+            visible_.water += (up.group == 7 || up.group == 8) + (down.group == 7 || down.group == 8);
             for (int i = 0; i < 3; ++i)
                 verts_.push_back(vertex(t.down[i].x, t.down[i].y, down.down[i].u / kFixed, down.down[i].v / kFixed, down.unlit));
         }
@@ -269,6 +272,7 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             }
             MapObject obj = decodeMapObject(static_cast<u8>(word & 0xFF), static_cast<u8>(word >> 8));
             if (obj.kind == MapObjectKind::None) continue;
+            if (obj.kind == MapObjectKind::Tree) ++visible_.trees;
             // Desynchronize trees a little so a forest doesn't sway in lockstep.
             MapObjectSprite ms = mapObjectSprite(obj, animFrame + wx * 3 + wy * 5);
             if (ms.sprite.archive != SpriteArchive::Map) continue;  // mission sprites not loaded yet
@@ -456,6 +460,8 @@ void MapView::drawFigures() {
             // Animals: map archive sprites 1600 + species values.
             if (!sprites_) continue;
             const AnimalSpecies& sp = animalSpecies(f.species);
+            visible_.ducks += f.species == 6;
+            visible_.sheep += f.species == 8;
             int frames = std::max(1, sp.frames);
             int af = f.walkDir && f.distance > 0 ? ((256 - f.distance) * frames / 256) % frames : 0;
             int body = (f.task & kAnimalDead) ? sp.dead : sp.base + frames * dir + af;
