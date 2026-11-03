@@ -126,6 +126,7 @@ struct Options {
     bool campaign = false;     // start with the campaign window
     int campaignStart = -1;    // start mission N the way the campaign window does
     int openInfoType = s2::kBuildingHeadquarters;
+    int openInfoPage = 0;
     bool music = true;
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
     std::optional<std::string> load;  // a saved game to start from
@@ -155,6 +156,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--campaign") {
             o.campaign = true;
+            continue;
+        }
+        if (a == "--info-page" && i + 1 < argc) {
+            o.openInfoPage = std::stoi(argv[++i]);
             continue;
         }
         if (a == "--open-info") {
@@ -401,6 +406,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             if (app->game->buildings()[i].used && app->game->buildings()[i].player == 0 &&
                 app->game->buildings()[i].type == opts->openInfoType && !app->info.isOpen())
                 app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
+    app->info.setPage(opts->openInfoPage);
     if (opts->openAction) {
         // A free node near the first headquarters.
         s2::NodePos hq{cx, cy};

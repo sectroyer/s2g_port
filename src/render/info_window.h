@@ -14,11 +14,12 @@ namespace s2 {
 // what can be done with it.
 class InfoWindow {
 public:
-    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist };
+    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage };
 
     void openBuilding(u16 building, float x, float y);
     void openFlag(u16 flag, float x, float y);
     void close() { kind_ = Kind::None; }
+    void setPage(int page) { page_ = page & 1; }
     bool isOpen() const { return kind_ != Kind::None; }
     u16 building() const { return building_; }
     u16 flag() const { return flag_; }
@@ -39,6 +40,7 @@ private:
     void layout(const Game& game, int viewer);
 
     Kind kind_ = Kind::None;
+    int page_ = 0;  // a storehouse: 0 wares, 1 people
     u16 building_ = 0xFFFF, flag_ = 0xFFFF;
     float x_ = 0, y_ = 0;
     SDL_FRect frame_{};

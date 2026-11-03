@@ -39,6 +39,9 @@ for a ware lying at a flag, and `2250 + graphic` for the larger icon used in
 stock lists (the graphic from the ware table, see
 [../rules/economy.md](../rules/economy.md)).
 
+Job icons follow at `2300 + job` (30 pictures, helper 0 to general 29),
+used on the people page of a storehouse's window.
+
 ## Building icons
 
 `MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in

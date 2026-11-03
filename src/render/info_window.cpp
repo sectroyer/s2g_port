@@ -15,6 +15,8 @@ constexpr int kIconDemolish = 23;  // burning house
 constexpr int kIconAttack = 25;    // crossed swords
 constexpr int kIconRemove = 40;    // red cross
 constexpr int kIconGeologist = 20; // a settler: send a geologist
+constexpr int kIconPeople = 20;    // the same settler: the people page
+constexpr int kJobIcons = 2300;    // map archive: one picture per job
 
 std::string gameName(const TextArchive* names, std::size_t i) {
     if (names && i < names->strings.size() && names->strings[i]) return *names->strings[i];
@@ -30,7 +32,7 @@ int countSoldiers(const Building& b) {
 }  // namespace
 
 void InfoWindow::openBuilding(u16 building, float x, float y) {
-    kind_ = Kind::Building, building_ = building, x_ = x, y_ = y;
+    kind_ = Kind::Building, building_ = building, x_ = x, y_ = y, page_ = 0;
 }
 
 void InfoWindow::openFlag(u16 flag, float x, float y) { kind_ = Kind::Flag, flag_ = flag, x_ = x, y_ = y; }
@@ -59,7 +61,10 @@ void InfoWindow::layout(const Game& game, int viewer) {
             rows = 1;
         } else {
             if (b.type != kBuildingHeadquarters) buttons = {{Action::Demolish, kIconDemolish}};
-            if (info.category() == 2) rows = 8;  // the stock: 31 wares in rows of 4
+            if (info.category() == 2 && b.finished) {
+                rows = 8;  // the stock: 31 wares or 30 jobs in rows of 4
+                buttons.insert(buttons.begin(), {Action::NextPage, kIconPeople});
+            }
             else if (info.military()) rows = 4;
             else rows = 3;
         }
@@ -104,11 +109,14 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
                 y += kLine;
             }
         } else if (info.category() == 2) {
-            // The stock, four wares per row.
-            for (int wt = 0; wt < kWareTypes; ++wt) {
-                float cx = x0 + static_cast<float>(wt % 4) * 52, cy = y + static_cast<float>(wt / 4) * kLine;
-                ui.wareIcon(wt, {cx, cy, 20, kLine});
-                ui.text(cx + 22, cy + 4, std::to_string(b.stock.wares[static_cast<std::size_t>(wt)]), Ui::FontSize::Small);
+            // The stock, four wares (or jobs) per row.
+            const int n = page_ == 0 ? kWareTypes : kJobTypes;
+            for (int i = 0; i < n; ++i) {
+                float cx = x0 + static_cast<float>(i % 4) * 52, cy = y + static_cast<float>(i / 4) * kLine;
+                const auto k = static_cast<std::size_t>(i);
+                if (page_ == 0) ui.wareIcon(i, {cx, cy, 20, kLine});
+                else ui.mapIcon(kJobIcons + i, {cx, cy, 20, kLine});
+                ui.text(cx + 22, cy + 4, std::to_string(page_ == 0 ? b.stock.wares[k] : b.stock.people[k]), Ui::FontSize::Small);
             }
         } else if (info.military()) {
             // Soldiers by rank, with the game's rank names (texts 142..146).
@@ -146,7 +154,8 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
     }
     for (const Button& bt : buttons_) {
         ui.button(bt.r, kBack);
-        ui.ioIcon(bt.icon, bt.r);
+        if (bt.action == Action::NextPage && page_ == 1) ui.wareIcon(kWareBoards, bt.r);
+        else ui.ioIcon(bt.icon, bt.r);
     }
 }
 
@@ -163,6 +172,10 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
     }
     for (const Button& b : buttons_)
         if (x >= b.r.x && x < b.r.x + b.r.w && y >= b.r.y && y < b.r.y + b.r.h) {
+            if (b.action == Action::NextPage) {
+                page_ ^= 1;
+                return std::nullopt;
+            }
             close();
             return b.action;
         }
