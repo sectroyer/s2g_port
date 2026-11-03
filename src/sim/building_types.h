@@ -84,6 +84,7 @@ struct Building {
     std::array<int, 5> soldiers{};
     int soldiersComing = 0;
     int defendersOut = 0;  // soldiers outside fighting for it (still its own)
+    int promotionCounter = 0;  // grows by the building's size every 48 steps; > 20: promote
     bool occupied = false;
 };
 

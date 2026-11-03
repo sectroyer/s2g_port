@@ -56,6 +56,21 @@ radius (see [territory.md](territory.md)).
 - Land is recomputed from the headquarters, harbours and every occupied
   military building, in building order.
 
+## Promotion
+
+- Every 48 steps an occupied military building's counter grows by its size
+  (byte 22: 1 barracks/guardhouse, 2 watchtower, 4 fortress), up to 100.
+- Every 32 steps, a building whose counter is past 20 resets it. If it has
+  a gold coin, one soldier of every rank below general moves up one rank,
+  checked from the top so nobody moves up twice, and the coin is used up.
+- So a guardhouse can promote about every 1000 steps, a fortress about
+  every 290.
+- Coins come through the normal input requests (byte 8 = coins, byte 12 =
+  how many the building keeps).
+
+Soldiers inside a building are kept only as a count per rank, without hit
+points, so a soldier who goes back in is healed.
+
 ## Attacks and fights
 
 The game's rules:
@@ -85,14 +100,25 @@ The game's rules:
   strongest first, from the player's headquarters and military buildings
   within 20 nodes of the target. Each military building keeps one.
   The soldiers walk off-road to the target's flag.
-- Approximations: the 20-node range, one round every 16 steps, a defender
-  who wins goes back in healed, and fights are not animated yet. A
-  destroyed building simply disappears; the original burns it.
+- Approximations: the 20-node range and one round every 16 steps. Fights
+  are not animated yet.
+
+## Burning
+
+A destroyed building's node becomes a fire. Huts and mines get the small
+fire, every other building the big one.
+
+- Fire: object `0xDC05 | size << 8`; index bits 0–4 count down. Drawn as
+  map archive sprite `2500 + 8 * size + frame` (8 animation frames).
+- At 0 it turns into ashes, `0xE002 | size << 8`, drawn as
+  `2524 + size`. These count down the same way and then disappear.
+- Both count down in the world sweep, which takes one map row per step, so
+  each count lasts 256 steps: about 1280 steps of fire and 512 of ashes.
 
 Still to do:
 - the original's order of territory sources (building field +26);
 - destroying objects on land that is lost;
-- promotion with coins;
-- fight animations and burning buildings;
+- fight animations;
 - the original attack range and who may be sent;
-- soldiers healing in buildings.
+- the player's military settings (occupation per border zone, sending
+  the strongest or the weakest).

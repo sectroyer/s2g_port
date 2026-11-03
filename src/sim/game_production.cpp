@@ -210,7 +210,8 @@ void Game::requestInputs() {
         Building& b = buildings_[i];
         if (!b.used || !b.finished || isStorehouse(b)) continue;
         const BuildingTypeInfo& info = buildingType(b.type);
-        if (info.category() == 2 || (!b.workerHome && !b.workerRequested)) continue;
+        if (info.category() == 2) continue;
+        if (info.military() ? !b.occupied : (!b.workerHome && !b.workerRequested)) continue;
         int best = -1, bestCount = 0xFF, onTheWay = 0;
         for (std::size_t k = 0; k < 4; ++k) {
             if (info.input(static_cast<int>(k)) == 0xFF) break;
@@ -294,6 +295,8 @@ void Game::productionRound() {
             constructionRound(b);
             continue;
         }
+        if (b.used && b.finished && b.occupied && buildingType(b.type).military() && b.promotionCounter < 100)
+            b.promotionCounter += buildingType(b.type).size();
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
         bool hasOutput = std::any_of(b.outputs.begin(), b.outputs.end(), [](u8 v) { return v != 0xFF; });
         if (hasOutput && b.workerHome) {

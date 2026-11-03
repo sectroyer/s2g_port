@@ -69,4 +69,50 @@ void Game::updateTerritory() {
     updateBuildQualityAll(world_);
 }
 
+// Every 32 steps: an occupied military building whose counter is past 20
+// promotes one soldier of every rank below general (highest first, so none
+// moves up twice) for one gold coin.
+void Game::promoteSoldiers() {
+    for (Building& b : buildings_) {
+        if (!b.used || !b.finished || !b.occupied || !buildingType(b.type).military()) continue;
+        if (b.promotionCounter <= 20) continue;
+        b.promotionCounter = 0;
+        const BuildingTypeInfo& info = buildingType(b.type);
+        std::size_t coinSlot = 4;
+        for (std::size_t k = 0; k < 4; ++k)
+            if (info.input(static_cast<int>(k)) == 15) coinSlot = k;
+        if (coinSlot == 4 || b.inputs[coinSlot] <= 0) continue;
+        bool promoted = false;
+        for (int r = 3; r >= 0; --r)
+            if (b.soldiers[static_cast<std::size_t>(r)] > 0) {
+                --b.soldiers[static_cast<std::size_t>(r)];
+                ++b.soldiers[static_cast<std::size_t>(r + 1)];
+                promoted = true;
+            }
+        if (promoted) --b.inputs[coinSlot];
+    }
+}
+
+// The world sweep's first part, one row per step: fires burn down and turn
+// into ashes, ashes disappear.
+void Game::burnSweep() {
+    int y = burnRow_;
+    burnRow_ = (burnRow_ + 1) & 0xFF;
+    if (y >= world_.height()) return;
+    for (int x = 0; x < world_.width(); ++x) {
+        NodePos p{x, y};
+        u16 o = world_.object(p);
+        u16 cls = o & 0xFC00;
+        if (cls != 0xDC00 && cls != 0xE000) continue;
+        if (o & 0x1F) {
+            world_.setObject(p, static_cast<u16>(o - 1));
+        } else if (cls == 0xDC00) {
+            world_.setObject(p, static_cast<u16>(0xE002 | (o & 0x0300)));  // ashes
+        } else {
+            world_.setObject(p, 0);
+            updateBuildQualityNeighbourhood(world_, p);
+        }
+    }
+}
+
 }  // namespace s2

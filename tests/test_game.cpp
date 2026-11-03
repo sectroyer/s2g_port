@@ -485,7 +485,7 @@ TEST_CASE("military: soldiers occupy a guardhouse and the land grows") {
 }
 
 namespace {
-MapFile twoPlayerMap() {
+MapFile twoPlayerMap(int eastX = 44) {
     MapFile m = flatMap(64, 40);
     // flatMap put player 0's headquarters in the middle; move it west, add player 1 east
     for (auto& v : m.layers[MapFile::ObjectType]) v = 0;
@@ -496,7 +496,7 @@ MapFile twoPlayerMap() {
         m.layers[MapFile::ObjectIndex][i] = static_cast<u8>(player);
     };
     hq(16, 20, 0);
-    hq(44, 20, 1);
+    hq(eastX, 20, 1);
     return m;
 }
 }  // namespace
@@ -549,4 +549,61 @@ TEST_CASE("military: blows follow the rank odds") {
     }
     double expected = 70.0 / 131.0 * (91.0 / 161.0);
     CHECK(std::abs(static_cast<double>(hits) / n - expected) < 0.02);
+}
+
+TEST_CASE("military: coins promote one soldier of every rank") {
+    Game g(flatMap(60, 60), 7);
+    NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
+    NodePos guard{37, 30};
+    g.submit(cmd::PlaceBuilding{0, guard, 26});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    g.tick();
+    REQUIRE(g.buildings().size() == 2);
+    for (int t = 0; t < 8000 && g.buildings()[1].soldiers[0] < 3; ++t) g.tick();
+    REQUIRE(g.buildings()[1].soldiers[0] == 3);
+    g.buildingForTesting(1).inputs[0] = 2;  // two gold coins delivered
+    // guardhouse size 1: the counter passes 20 after 21 rounds of 48 steps
+    for (int t = 0; t < 1200; ++t) g.tick();
+    const Building& b = g.buildings()[1];
+    CHECK(b.soldiers[0] == 2);
+    CHECK(b.soldiers[1] == 1);
+    CHECK(b.inputs[0] == 1);
+    for (int t = 0; t < 1200; ++t) g.tick();
+    CHECK(b.soldiers[0] == 1);
+    CHECK(b.soldiers[1] == 1);
+    CHECK(b.soldiers[2] == 1);
+    CHECK(b.inputs[0] == 0);
+}
+
+TEST_CASE("military: a destroyed headquarters burns, then leaves ashes") {
+    Game g(twoPlayerMap(40), 11);
+    // player 1's headquarters, all its soldiers sent away to attack nothing:
+    // empty it directly, then attack it
+    for (int r = 22; r <= 26; ++r) g.buildingForTesting(1).stock.people[static_cast<std::size_t>(r)] = 0;
+    NodePos hq1{40, 20};
+    // player 0 needs a soldier within reach: from its headquarters (24 nodes) it is too far,
+    // so build a guardhouse halfway first
+    NodePos guard{0, 0};
+    for (int x = 26; x > 18 && guard.x == 0; --x)
+        for (int y : {20, 22, 18})
+            if (guard.x == 0 && g.world().owner({x, y}) == 0 && g.buildingFits({x, y}, 26)) guard = {x, y};
+    REQUIRE(guard.x != 0);
+    NodePos hq0Flag = g.world().neighbour({16, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, guard, 26});
+    g.submit(cmd::BuildRoad{0, hq0Flag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    g.tick();
+    REQUIRE(g.buildings().size() == 3);
+    for (int t = 0; t < 8000 && !g.buildings()[2].occupied; ++t) g.tick();
+    REQUIRE(g.buildings()[2].occupied);
+    for (int t = 0; t < 2000; ++t) g.tick();
+    g.submit(cmd::Attack{0, hq1, 3});
+    int t = 0;
+    for (; t < 6000 && g.buildings()[1].used; ++t) g.tick();
+    REQUIRE_FALSE(g.buildings()[1].used);
+    CHECK((g.world().object(hq1) & 0xFC00) == 0xDC00);  // fire
+    for (int i = 0; i < 6 * 256; ++i) g.tick();
+    CHECK((g.world().object(hq1) & 0xFC00) == 0xE000);  // ashes
+    for (int i = 0; i < 3 * 256; ++i) g.tick();
+    CHECK(g.world().object(hq1) == 0);
+    MESSAGE("headquarters destroyed after " << t << " steps");
 }

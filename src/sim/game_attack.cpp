@@ -187,7 +187,11 @@ void Game::destroyBuilding(u16 id) {
     Building& b = buildings_[id];
     if (!b.used) return;
     NodePos p{b.pos[0], b.pos[1]};
-    if ((world_.object(p) & 0xC000) == kObjectBuilding) world_.setObject(p, 0);
+    // It burns: fire for 5 sweeps (small for huts and mines, big otherwise),
+    // then ashes for 2, then nothing.
+    int size = buildingType(b.type).size();
+    u16 fire = static_cast<u16>(0xDC05 | ((size == 2 || size == 4) ? 1 : 0) << 8);
+    if ((world_.object(p) & 0xC000) == kObjectBuilding) world_.setObject(p, fire);
     b.used = false;
     updateBuildQualityNeighbourhood(world_, p);
 }

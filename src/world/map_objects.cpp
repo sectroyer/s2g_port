@@ -10,6 +10,8 @@ constexpr u8 kClassDecoration = 0x08;
 constexpr u8 kClassGranite = 0x0C;
 constexpr u8 kClassField = 0x10;
 constexpr u8 kClassLandscape = 0x14;
+constexpr u8 kClassFire = 0x1C;   // a burning building (index bits 0-4: time left)
+constexpr u8 kClassAshes = 0x20;  // what is left of it
 
 constexpr int kTreeSprite = 200;         // + species * 15 + sway frame (grown tree)
 constexpr int kTreeGrowSprite = 208;     // + species * 15 + stage (growing)
@@ -19,6 +21,8 @@ constexpr int kTreeShadowOffset = 150;
 constexpr int kGraniteSprite = 515;      // + kind * 6 + size
 constexpr int kFieldSprite = 532;        // + kind * 5 + stage
 constexpr int kLandscapeSprite = 500;    // + index
+constexpr int kFireSprite = 2500;        // + 8 * size + frame
+constexpr int kAshesSprite = 2524;       // + size
 constexpr int kShadowOffset = 100;       // granite, fields, landscape objects
 constexpr int kDecorationBase = 500;     // map-archive decorations: base + table value
 
@@ -108,6 +112,8 @@ MapObject decodeMapObject(u8 index, u8 type) {
         case kClassGranite: o.kind = MapObjectKind::Granite; break;
         case kClassField: o.kind = MapObjectKind::Field; break;
         case kClassLandscape: o.kind = MapObjectKind::Landscape; break;
+        case kClassFire: o.kind = MapObjectKind::Fire; break;
+        case kClassAshes: o.kind = MapObjectKind::Ashes; break;
         default: o.kind = MapObjectKind::Other; break;
     }
     return o;
@@ -153,6 +159,8 @@ MapObjectSprite mapObjectSprite(const MapObject& obj, int animFrame) {
             s.shadow = mapSprite(sprite + kShadowOffset);
             break;
         }
+        case MapObjectKind::Fire: s.sprite = mapSprite(kFireSprite + 8 * kind + (animFrame & 7)); break;
+        case MapObjectKind::Ashes: s.sprite = mapSprite(kAshesSprite + kind); break;
         case MapObjectKind::Landscape: {
             int sprite = kLandscapeSprite + (obj.index & 0x7F);
             s.sprite = mapSprite(sprite);

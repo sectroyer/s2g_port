@@ -117,6 +117,7 @@ public:
     const RoadNetwork& network() const { return network_; }
     // Direct access for tests and the demo (bypasses the command queue).
     RoadNetwork& networkForTesting() { return network_; }
+    Building& buildingForTesting(u16 id) { return buildings_[id]; }
     const Figures& figures() const { return figures_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
     const std::vector<Building>& buildings() const { return buildings_; }
@@ -186,6 +187,9 @@ private:
     void requestSoldiers();
     void soldierArrived(Building& b, int job);
     void updateTerritory();
+    void promoteSoldiers();
+    void burnSweep();
+    int burnRow_ = 0;
     void attack(const cmd::Attack& a);
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);
