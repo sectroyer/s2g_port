@@ -116,6 +116,8 @@ void Game::tick() {
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
     if (tick_ % 240 == 0) requestInputs();
     if ((tick_ + 3) % 80 == 0) assignDestinations();
+    for (int s = 0; s < kStatScales; ++s)
+        if (tick_ % static_cast<std::uint64_t>(kStatPeriod[static_cast<std::size_t>(s)]) == 0) recordStatistics(s);
     for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }

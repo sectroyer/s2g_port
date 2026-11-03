@@ -218,6 +218,7 @@ void Game::fightRound(u16 id, Figure& f) {
     if (f.hp <= 0 || d.hp <= 0) {
         if (d.hp <= 0) {
             if (d.building < buildings_.size() && buildings_[d.building].defendersOut > 0) --buildings_[d.building].defendersOut;
+            ++stats_[static_cast<std::size_t>(f.player & 7)].kills;
             d = Figure{};
             f.hunter = kNone;
             f.state = FigureState::Attacking;  // at the flag again: next defender or the building
@@ -226,6 +227,7 @@ void Game::fightRound(u16 id, Figure& f) {
             d.animating = false;
             figures_.walk(d, Dir::NorthWest);
             (void)id;
+            ++stats_[static_cast<std::size_t>(d.player & 7)].kills;
             f = Figure{};
         }
         return;

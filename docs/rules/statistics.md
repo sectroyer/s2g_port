@@ -1,0 +1,50 @@
+# Statistics
+
+The game samples each player's statistics at four time scales and keeps
+the newest 40 samples of each (older ones move back one place):
+
+| scale | every | 40 samples cover |
+|---|---|---|
+| 0 | 180 steps | about 15 minutes |
+| 1 | 720 steps | about 1 hour |
+| 2 | 2880 steps | about 4 hours |
+| 3 | 11520 steps | about 16 hours |
+
+A sample is 60 bytes:
+
+| offset | contents |
+|---|---|
+| 0 | 14 × u16: wares made, by transport group (see [economy.md](economy.md)) |
+| 28 | land: nodes owned |
+| 32 | buildings |
+| 36 | inhabitants: everyone of the player, inside buildings or out |
+| 40 | merchandise: wares the player has |
+| 44 | military strength: soldiers weighted by rank (private 1 … general 5) |
+| 48 | gold: coins ever had (the start stock and every coin made) |
+| 52 | productivity: see below |
+| 56 | enemy soldiers defeated |
+
+At scale 0 the wares made are those made since the last sample; each
+coarser scale adds up the latest four samples of the finer one.
+
+## Productivity
+
+Every working building (category 1) counts its 48-step rounds: +1 when it
+puts a product out, +2 while it waits between cycles, +2 when it starts
+work. Every 960 steps (step + 2 ≡ 0 mod 960) its productivity becomes
+(3 × count + 2 × productivity) / 3, 100 from 97 up, and the count starts
+again. A building working all the time reaches 100.
+
+The statistic averages the productivity of these building types, over the
+types the player has: woodcutter 0, quarry 2, fisher 3, ... (types 0, 2, 3,
+4, 5, 10, 11, 30, 6, 7, 9, 13, 14, 15, 17, 16, 18, 19, 20, 21).
+
+## In the port
+
+All of the above; samples are taken for players with at least one
+building, from the first step on. The game keeps running counters for most
+values; the port counts them from the game state when it takes a sample
+(the same totals). The statistics window (T) shows one statistic over one
+time span, a line per player in the player's colour, with the game's icons
+(IO.DAT 167–173 and 217). *Approximations:* the productivity of a type is
+the average of its buildings; the window's grid and labels are the port's.

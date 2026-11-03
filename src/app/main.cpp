@@ -38,6 +38,7 @@
 #include "render/message_window.h"
 #include "render/campaign_window.h"
 #include "render/settings_window.h"
+#include "render/statistics_window.h"
 #include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
@@ -86,6 +87,7 @@ struct App {
     s2::MessageWindow messages;
     s2::CampaignWindow campaign;
     s2::SettingsWindow settings;
+    s2::StatisticsWindow stats;
     s2::CampaignProgress progress;
     int currentMission = -1;
     bool wonNoted = false;
@@ -128,6 +130,7 @@ struct Options {
     bool campaign = false;     // start with the campaign window
     int campaignStart = -1;    // start mission N the way the campaign window does
     int openSettings = -1;     // open the settings window at page N (for screenshots)
+    int openStats = -1;        // open the statistics window at statistic N (for screenshots)
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
     bool music = true;
@@ -198,6 +201,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--mission") o.mission = std::stoi(*v);
         else if (a == "--campaign-start") o.campaignStart = std::stoi(*v);
         else if (a == "--open-settings") o.openSettings = std::stoi(*v);
+        else if (a == "--open-stats") o.openStats = std::stoi(*v);
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -235,7 +239,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -457,6 +461,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         fillCampaign(*app);
         app->campaign.open();
     }
+    if (opts->openStats >= 0) {
+        app->stats.show(static_cast<s2::Stat>(opts->openStats % s2::kStats), 0);
+        app->stats.open();
+    }
     if (opts->openSettings >= 0) app->settings.open(static_cast<s2::SettingsWindow::Page>(opts->openSettings % 3));
     app->game->takeSoundEvents();  // nothing from the steps run before the first frame
     app->buildMode = opts->buildMode;
@@ -621,6 +629,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     fillCampaign(*app);
                     app->campaign.open();
                     break;
+                case SDLK_T:
+                    if (app->stats.isOpen()) app->stats.close();
+                    else app->stats.open();
+                    break;
                 case SDLK_S:
                     if (app->settings.isOpen()) app->settings.close();
                     else app->settings.open(s2::SettingsWindow::Page::Distribution);
@@ -729,6 +741,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 break;
             }
             if (app->messages.click()) break;  // a mission message is closed first
+            if (app->stats.isOpen()) {
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                float us = app->ui->scale();
+                bool inside = false;
+                app->stats.click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside);
+                if (inside) break;
+            }
             if (app->settings.isOpen()) {
                 int sw = 0, sh = 0;
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
@@ -859,6 +879,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
+    app->stats.draw(*app->ui, *app->game, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);

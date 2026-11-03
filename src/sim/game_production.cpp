@@ -407,6 +407,7 @@ void Game::endCycle(Building& b) {
     for (int i = 0; i < slots; ++i)
         if (b.outputs[static_cast<std::size_t>(i)] == 0xFF) {
             b.outputs[static_cast<std::size_t>(i)] = static_cast<u8>(product);
+            countProduced(b.player, product);
             return;
         }
 }
@@ -423,10 +424,18 @@ void Game::productionRound() {
         if (b.used && b.finished && b.occupied && buildingType(b.type).military() && b.promotionCounter < 100)
             b.promotionCounter += buildingType(b.type).size();
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
+        // Every 960 steps the work counted makes the new productivity.
+        if ((tick_ + 2) % 960 == 0) {
+            int p = (3 * b.workCount + 2 * b.productivity) / 3;
+            b.productivity = p >= 97 ? 100 : p;
+            b.workCount = 0;
+        }
         bool hasOutput = std::any_of(b.outputs.begin(), b.outputs.end(), [](u8 v) { return v != 0xFF; });
         if (hasOutput && b.workerHome) {
             putOutProduct(b);
+            ++b.workCount;
         } else if (b.waiting) {
+            b.workCount += 2;
             if (++b.waitCount >= buildingType(b.type).cycleWait()) {
                 if (b.workerHome) {
                     b.waiting = false, b.waitCount = 0;
@@ -436,7 +445,7 @@ void Game::productionRound() {
                 }
             }
         } else if (b.workerHome) {
-            startWork(static_cast<u16>(i));
+            if (startWork(static_cast<u16>(i))) b.workCount += 2;
         }
     }
 }
@@ -744,6 +753,7 @@ void Game::workerReady(u16 id, Figure& f) {
                 for (u8& slot : b.outputs)
                     if (slot == 0xFF) {
                         slot = static_cast<u8>(product);
+                        countProduced(b.player, product);
                         break;
                     }
             }

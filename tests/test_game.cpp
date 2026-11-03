@@ -243,6 +243,35 @@ TEST_CASE("economy: wood goes from the woodcutter straight to a sawmill that wan
     MESSAGE("first log sent to the sawmill after " << ticks << " steps");
 }
 
+TEST_CASE("statistics: samples count land, buildings and the wares made") {
+    MapFile m = flatMap(40, 40);
+    for (NodePos t : {NodePos{11, 22}, NodePos{12, 24}, NodePos{11, 26}, NodePos{12, 20}}) {
+        std::size_t i = static_cast<std::size_t>(t.y * 40 + t.x);
+        u16 obj = grownTree(0);
+        m.layers[MapFile::ObjectIndex][i] = static_cast<u8>(obj & 0xFF);
+        m.layers[MapFile::ObjectType][i] = static_cast<u8>(obj >> 8);
+    }
+    Game g(m, 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    for (int t = 0; t < 6000; ++t) g.tick();
+    const PlayerStatistics& st = g.statistics(0);
+    const StatSample& last = st.history[0][0];
+    CHECK(last.value[static_cast<std::size_t>(Stat::Land)] > 100);
+    CHECK(last.value[static_cast<std::size_t>(Stat::Buildings)] == 2);
+    CHECK(last.value[static_cast<std::size_t>(Stat::Inhabitants)] > 0);
+    CHECK(last.value[static_cast<std::size_t>(Stat::Gold)] == static_cast<u32>(g.buildings()[0].stock.wares[15]));
+    int wood = 0;
+    for (const StatSample& s : st.history[0]) wood += s.produced[0];
+    CHECK(wood >= 1);
+    // The coarser scale adds up the finer one's latest four samples.
+    CHECK(st.history[1][0].produced[0] <= wood);
+    CHECK(g.buildings()[1].productivity > 0);
+    MESSAGE(wood << " logs counted, woodcutter productivity " << g.buildings()[1].productivity);
+}
+
 TEST_CASE("production: a forester plants trees that grow") {
     Game g(flatMap(40, 40), 7);
     NodePos site{16, 22};

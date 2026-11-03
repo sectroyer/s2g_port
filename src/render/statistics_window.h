@@ -1,0 +1,33 @@
+#pragma once
+
+#include "render/ui.h"
+#include "sim/game.h"
+
+namespace s2 {
+
+// The statistics window: one of the game's eight statistics over one of four
+// time spans, a line per player in the player's colour.
+class StatisticsWindow {
+public:
+    void open() { open_ = true; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void show(Stat stat, int scale) { stat_ = stat, scale_ = scale; }
+
+    void draw(Ui& ui, const Game& game, float sw, float sh);
+    // A click; `inside` tells whether it belonged to the window.
+    void click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 260, kGraphH = 120;
+    SDL_FRect frame(float sw, float sh) const;
+    static SDL_FRect graph(SDL_FRect f);
+    static SDL_FRect statButton(SDL_FRect f, int i);
+    static SDL_FRect scaleButton(SDL_FRect f, int i);
+
+    bool open_ = false;
+    Stat stat_ = Stat::Land;
+    int scale_ = 0;
+};
+
+}  // namespace s2

@@ -186,4 +186,19 @@ void Ui::text(float x, float y, std::string_view s, FontSize size, int color) {
     }
 }
 
+void Ui::line(float x0, float y0, float x1, float y1, int paletteIndex) {
+    const Rgb& c = assets_.palette.colors[static_cast<std::size_t>(paletteIndex & 0xFF)];
+    SDL_SetRenderDrawColor(renderer_, c.r, c.g, c.b, 255);
+    // Two pixels wide at larger scales, like the game's lines on a 640x480 screen.
+    for (float o = 0; o < std::max(1.0f, scale_); o += 1.0f)
+        SDL_RenderLine(renderer_, x0 * scale_, y0 * scale_ + o, x1 * scale_, y1 * scale_ + o);
+}
+
+void Ui::fill(SDL_FRect r, int paletteIndex) {
+    const Rgb& c = assets_.palette.colors[static_cast<std::size_t>(paletteIndex & 0xFF)];
+    SDL_SetRenderDrawColor(renderer_, c.r, c.g, c.b, 255);
+    SDL_FRect f{r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_};
+    SDL_RenderFillRect(renderer_, &f);
+}
+
 }  // namespace s2

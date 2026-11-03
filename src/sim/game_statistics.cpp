@@ -1,0 +1,105 @@
+// Statistics: the samples behind the statistics window. See
+// docs/rules/statistics.md.
+#include "sim/game.h"
+
+namespace s2 {
+
+namespace {
+
+// Building types whose productivity is averaged.
+constexpr std::array<u8, 20> kProductiveTypes = {0, 2, 3, 4, 5, 10, 11, 30, 6, 7, 9, 13, 14, 15, 17, 16, 18, 19, 20, 21};
+
+}  // namespace
+
+void Game::countProduced(int player, int ware) {
+    if (player < 0 || player >= 8 || ware < 0 || ware >= kWareTypes) return;
+    PlayerStatistics& st = stats_[static_cast<std::size_t>(player)];
+    ++st.producedSince[static_cast<std::size_t>(ware)];
+    if (ware == 15) ++st.gold;
+}
+
+StatSample Game::currentSample(int player) const {
+    StatSample s;
+    auto& v = s.value;
+    for (int y = 0; y < world_.height(); ++y)
+        for (int x = 0; x < world_.width(); ++x)
+            if (world_.owner({x, y}) == player) ++v[static_cast<std::size_t>(Stat::Land)];
+    u32 people = 0, wares = 0, military = 0;
+    std::array<int, 32> typeSum{}, typeCount{};
+    for (const Building& b : buildings_) {
+        if (!b.used || b.player != player) continue;
+        ++v[static_cast<std::size_t>(Stat::Buildings)];
+        for (int n : b.stock.wares) wares += static_cast<u32>(n);
+        for (int j = 0; j < kJobTypes; ++j) {
+            const int n = b.stock.people[static_cast<std::size_t>(j)];
+            people += static_cast<u32>(n);
+            if (j >= 22 && j <= 26) military += static_cast<u32>(n * (j - 21));
+        }
+        for (int n : b.inputs) wares += static_cast<u32>(n);
+        for (u8 o : b.outputs) wares += o != 0xFF;
+        for (std::size_t r = 0; r < b.soldiers.size(); ++r) {
+            people += static_cast<u32>(b.soldiers[r]);
+            military += static_cast<u32>(b.soldiers[r]) * static_cast<u32>(r + 1);
+        }
+        if (b.workerHome) ++people;
+        if (b.finished && buildingType(b.type).category() == 1) {
+            typeSum[static_cast<std::size_t>(b.type)] += b.productivity;
+            ++typeCount[static_cast<std::size_t>(b.type)];
+        }
+    }
+    for (const Figure& f : figures_.all()) {
+        if (!f.used || f.player != player || f.job == FigureJob::Animal) continue;
+        ++people;
+        const int j = static_cast<int>(f.job);
+        if (j >= 22 && j <= 26) military += static_cast<u32>(j - 21);
+    }
+    for (const Ware& w : wares_) wares += w.used && w.player == player;
+    v[static_cast<std::size_t>(Stat::Inhabitants)] = people;
+    v[static_cast<std::size_t>(Stat::Merchandise)] = wares;
+    v[static_cast<std::size_t>(Stat::Military)] = military;
+    const PlayerStatistics& st = stats_[static_cast<std::size_t>(player)];
+    v[static_cast<std::size_t>(Stat::Gold)] = st.gold;
+    v[static_cast<std::size_t>(Stat::Kills)] = st.kills;
+    u32 sum = 0, types = 0;
+    for (u8 t : kProductiveTypes)
+        if (typeCount[t]) sum += static_cast<u32>(typeSum[t] / typeCount[t]), ++types;
+    v[static_cast<std::size_t>(Stat::Productivity)] = types ? sum / types : 0;
+    return s;
+}
+
+// A new sample at `scale` for every player with a building: older samples
+// move back one place. The finest scale counts the wares made since its
+// last sample; each coarser one adds up the latest four of the finer.
+void Game::recordStatistics(int scale) {
+    for (int p = 0; p < 8; ++p) {
+        bool present = false;
+        for (const Building& b : buildings_) present |= b.used && b.player == p;
+        if (!present) continue;
+        PlayerStatistics& st = stats_[static_cast<std::size_t>(p)];
+        if (tick_ == 0 && scale == 0)
+            for (const Building& b : buildings_)
+                if (b.used && b.player == p) st.gold += static_cast<u32>(b.stock.wares[15]);
+        auto& h = st.history[static_cast<std::size_t>(scale)];
+        for (std::size_t i = h.size() - 1; i > 0; --i) h[i] = h[i - 1];
+        StatSample s = currentSample(p);
+        if (scale == 0) {
+            for (int w = 0; w < kWareTypes; ++w) {
+                auto& n = s.produced[static_cast<std::size_t>(wareGroup(w))];
+                n = static_cast<u16>(std::min(0xFFFF, n + st.producedSince[static_cast<std::size_t>(w)]));
+            }
+            st.producedSince.fill(0);
+        } else {
+            const auto& finer = st.history[static_cast<std::size_t>(scale - 1)];
+            for (std::size_t g = 0; g < s.produced.size(); ++g) {
+                u32 n = 0;
+                for (std::size_t k = 0; k < 4; ++k) n += finer[k].produced[g];
+                s.produced[g] = static_cast<u16>(std::min<u32>(0xFFFF, n));
+            }
+        }
+        h[0] = s;
+        auto& n = st.samples[static_cast<std::size_t>(scale)];
+        if (n < kStatSamples) ++n;
+    }
+}
+
+}  // namespace s2

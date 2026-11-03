@@ -4,6 +4,7 @@
 #include "sim/figures.h"
 #include "sim/network.h"
 #include "sim/settings.h"
+#include "sim/statistics.h"
 #include "sim/wares.h"
 #include "formats/anim.h"
 #include "formats/rtx.h"
@@ -245,6 +246,11 @@ public:
     // Whether `player` may build `type` (missions allow buildings step by step).
     bool buildingAllowed(int player, int type) const { return allowed_[static_cast<std::size_t>(player & 7)][static_cast<std::size_t>(type & 31)]; }
 
+    // A player's statistics (sampled like the game, see statistics.h).
+    const PlayerStatistics& statistics(int player) const { return stats_[static_cast<std::size_t>(player & 7)]; }
+    // The values of a sample taken now.
+    StatSample currentSample(int player) const;
+
     // A player's economy settings (distribution, transport order, tools).
     const PlayerSettings& settings(int player) const { return settings_[static_cast<std::size_t>(player & 7)]; }
 
@@ -260,7 +266,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 5;
+    static constexpr u32 kSaveVersion = 6;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -290,7 +296,7 @@ private:
         io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
-        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_), io(a, settings_);
+        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -389,6 +395,9 @@ private:
     std::array<u8, 8> nations_{};
     MissionState mission_;
     std::array<std::array<bool, 5>, 8> found_{};
+    std::array<PlayerStatistics, 8> stats_{};
+    void countProduced(int player, int ware);
+    void recordStatistics(int scale);
     std::array<PlayerSettings, 8> settings_ = [] {
         std::array<PlayerSettings, 8> a;
         a.fill(PlayerSettings::defaults());
