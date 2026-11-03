@@ -24,6 +24,20 @@ constexpr int kToolTypes = 12;  // wares 16..27
 constexpr int kFirstTool = 16;
 constexpr int kTransportGroups = 14;
 
+// The military settings (0..100 each).
+enum MilitarySetting : u8 {
+    kRecruits,        // share of what could be recruited that is
+    kDefenseStrength, // below 50: weak soldiers defend and occupy, else strong
+    kDefenders,       // chance that a defender comes out
+    kAttackers,       // share of a building's soldiers (but one) that may attack
+    kOccupyInland,    // occupation of military buildings by zone
+    kOccupyCentre,
+    kOccupyBorder,
+};
+constexpr int kMilitarySettings = 7;
+// How far one click of the military window moves each setting.
+constexpr std::array<u8, kMilitarySettings> kMilitaryStep = {10, 25, 25, 25, 10, 10, 10};
+
 // The transport group of each ware (the ware table's byte 4).
 int wareGroup(int ware);
 
@@ -39,6 +53,7 @@ struct PlayerSettings {
     std::array<u8, kToolTypes> tools{};
     // The rank (0 first) of each transport group.
     std::array<u8, kTransportGroups> transport{};
+    std::array<u8, kMilitarySettings> military{};
 
     static PlayerSettings defaults();
     // Moves slider `slot` of `group` and applies it to the weights.
@@ -51,7 +66,7 @@ struct PlayerSettings {
 
     template <typename A>
     void serialize(A& a) {
-        io(a, weight), io(a, construction), io(a, distribution), io(a, tools), io(a, transport);
+        io(a, weight), io(a, construction), io(a, distribution), io(a, tools), io(a, transport), io(a, military);
     }
 };
 

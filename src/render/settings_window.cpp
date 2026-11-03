@@ -12,7 +12,10 @@ constexpr int kHammer = 20;  // ware icon for construction sites
 // One ware shown for each transport group.
 constexpr std::array<int, kTransportGroups> kGroupWare = {0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 20, 28, 30};
 // Page tabs: a ware icon each.
-constexpr std::array<int, 3> kTabWare = {4, 0, 20};
+constexpr std::array<int, 4> kTabWare = {4, 0, 20, 28};
+// The military page's labels (ONGAME.ENG): more recruits, stronger defence,
+// more defenders, more attackers, inland, centre, border.
+constexpr std::array<int, kMilitarySettings> kMilitaryText = {501, 511, 513, 515, 516, 517, 518};
 
 std::string gameName(const TextArchive* names, std::size_t i) {
     if (names && i < names->strings.size() && names->strings[i]) return *names->strings[i];
@@ -45,6 +48,10 @@ SDL_FRect SettingsWindow::slider(SDL_FRect f, int row, float top) {
     return {f.x + Ui::kSideWidth + 60, top + static_cast<float>(row) * kRow + 2, f.w - 2 * Ui::kSideWidth - 70, kRow - 4};
 }
 
+SDL_FRect SettingsWindow::militarySlider(SDL_FRect f, int k, float top) {
+    return {f.x + Ui::kSideWidth + 6, top + static_cast<float>(k) * kRow * 2 + kRow - 2, f.w - 2 * Ui::kSideWidth - 12, kRow - 4};
+}
+
 SDL_FRect SettingsWindow::tab(SDL_FRect f, int i) {
     return {f.x + Ui::kSideWidth + 6 + static_cast<float>(i) * 40, f.y + f.h - Ui::kBottomHeight - 38, 36, 34};
 }
@@ -57,7 +64,7 @@ SDL_FRect SettingsWindow::moveButton(SDL_FRect f, int i) {
     return {f.x + f.w - Ui::kSideWidth - 6 - static_cast<float>(2 - i) * 40, f.y + f.h - Ui::kBottomHeight - 38, 36, 34};
 }
 
-void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, float sw, float sh) {
+void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     const PlayerSettings& s = game.settings(viewer);
     SDL_FRect f = frame(sw, sh);
@@ -100,6 +107,14 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
                 ui.text(r.x + 13, r.y + 8, i == 0 ? "-" : "+", Ui::FontSize::Large);
             }
             break;
+        case Page::Military:
+            for (int k = 0; k < kMilitarySettings; ++k) {
+                const float y = top + static_cast<float>(k) * kRow * 2;
+                ui.text(x0, y + 1, gameName(texts, static_cast<std::size_t>(kMilitaryText[static_cast<std::size_t>(k)])), Ui::FontSize::Small);
+                SDL_FRect r = militarySlider(f, k, top);
+                drawSlider(ui, r, s.military[static_cast<std::size_t>(k)]);
+            }
+            break;
         case Page::Tools:
             for (int t = 0; t < kToolTypes; ++t) {
                 const float y = top + static_cast<float>(t) * kRow;
@@ -108,7 +123,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
             }
             break;
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         SDL_FRect r = tab(f, i);
         const bool on = static_cast<int>(page_) == i;
         ui.button(r, on ? kBackGreen : kBackStone, on);
@@ -126,7 +141,7 @@ std::optional<Command> SettingsWindow::click(float x, float y, const Game& game,
         close();
         return std::nullopt;
     }
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
         if (hit(tab(f, i), x, y)) {
             page_ = static_cast<Page>(i);
             return std::nullopt;
@@ -161,6 +176,16 @@ std::optional<Command> SettingsWindow::click(float x, float y, const Game& game,
             if (y >= top && y < top + kTransportGroups * kRow) selected_ = static_cast<int>((y - top) / kRow);
             break;
         }
+        case Page::Military:
+            for (int k = 0; k < kMilitarySettings; ++k) {
+                SDL_FRect r = militarySlider(f, k, top);
+                if (!hit(r, x, y)) continue;
+                // The game moves these in steps.
+                const int step = kMilitaryStep[static_cast<std::size_t>(k)];
+                const int v = std::clamp((sliderValue(r, x) + step / 2) / step * step, 0, 100);
+                return cmd::SetMilitary{viewer, k, v};
+            }
+            break;
         case Page::Tools:
             for (int t = 0; t < kToolTypes; ++t) {
                 SDL_FRect r = slider(f, t, top);

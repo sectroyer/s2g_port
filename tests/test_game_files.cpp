@@ -305,6 +305,8 @@ TEST_CASE("game: fights with the game's animations") {
     m.layers[MapFile::ObjectIndex][20 * 64 + 44] = 1;
     Game g(m, 11);
     g.setAnimations(&anims);
+    for (int k : {kOccupyInland, kOccupyCentre, kOccupyBorder}) g.submit(cmd::SetMilitary{1, k, 100});
+    g.submit(cmd::SetMilitary{1, kDefenseStrength, 0});
     NodePos guard{36, 20};
     g.submit(cmd::PlaceBuilding{1, guard, 26});
     g.submit(cmd::BuildRoad{1, g.world().neighbour({44, 20}, Dir::SouthEast), g.world().neighbour(guard, Dir::SouthEast)}, 1);
@@ -315,6 +317,20 @@ TEST_CASE("game: fights with the game's animations") {
     const Road* road = g.network().road(0);
     g.submit(cmd::RemoveRoad{1, road->nodes[road->nodes.size() / 2]});
     g.tick();
+    // Player 0 attacks from a guardhouse of its own, manned with generals.
+    NodePos guard0{0, 0};
+    for (int x = 26; x > 18 && guard0.x == 0; --x)
+        for (int y : {20, 22, 18})
+            if (guard0.x == 0 && g.world().owner({x, y}) == 0 && g.buildingFits({x, y}, 26)) guard0 = {x, y};
+    REQUIRE(guard0.x != 0);
+    g.submit(cmd::PlaceBuilding{0, guard0, 26});
+    g.submit(cmd::BuildRoad{0, g.world().neighbour({16, 20}, Dir::SouthEast), g.world().neighbour(guard0, Dir::SouthEast)}, g.currentTick() + 1);
+    g.submit(cmd::SetMilitary{0, kAttackers, 100});
+    g.tick();
+    const u16 own = static_cast<u16>(g.buildings().size() - 1);
+    for (int t = 0; t < 8000 && !g.buildings()[own].occupied; ++t) g.tick();
+    REQUIRE(g.buildings()[own].occupied);
+    g.buildingForTesting(own).soldiers = {0, 0, 0, 0, 3};
     g.submit(cmd::Attack{0, guard, 10});
     int blows = 0, hits = 0, t = 0;
     for (; t < 20000 && g.buildings()[2].player != 0; ++t) {

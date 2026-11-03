@@ -519,8 +519,61 @@ TEST_CASE("road plan: laid out in segments, undone, built along its steps") {
     CHECK_FALSE(back.extendTo({hqFlag.x - 8, hqFlag.y}));
 }
 
+namespace {
+// Full occupation everywhere, privates first.
+void fullOccupation(Game& g, int player) {
+    for (int k : {kOccupyInland, kOccupyCentre, kOccupyBorder}) g.submit(cmd::SetMilitary{player, k, 100});
+    g.submit(cmd::SetMilitary{player, kDefenseStrength, 0});
+}
+}  // namespace
+
+TEST_CASE("military: occupation follows the zone settings") {
+    Game g(flatMap(60, 60), 7);
+    NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
+    NodePos guard{37, 30};
+    g.submit(cmd::PlaceBuilding{0, guard, 26});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    g.tick();
+    for (int t = 0; t < 8000 && !g.buildings()[1].occupied; ++t) g.tick();
+    for (int t = 0; t < 2000; ++t) g.tick();
+    // No enemy anywhere: inland, 10% of 3 soldiers, at least one.
+    const Building& b = g.buildings()[1];
+    CHECK(b.zone == 0);
+    int inside = 0;
+    for (int n : b.soldiers) inside += n;
+    CHECK(inside == 1);
+    // More occupation inland: the building fills up; less again: soldiers go home.
+    g.submit(cmd::SetMilitary{0, kOccupyInland, 100});
+    for (int t = 0; t < 3000; ++t) g.tick();
+    inside = 0;
+    for (int n : b.soldiers) inside += n;
+    CHECK(inside == buildingType(26).soldierCapacity());
+    g.submit(cmd::SetMilitary{0, kOccupyInland, 0});
+    for (int t = 0; t < 3000; ++t) g.tick();
+    inside = 0;
+    for (int n : b.soldiers) inside += n;
+    CHECK(inside == 1);
+}
+
+TEST_CASE("military: storehouses get helpers and recruit privates") {
+    Game g(flatMap(60, 60), 7);
+    Building& hq = g.buildingForTesting(0);
+    hq.stock.wares[10] = 4, hq.stock.wares[28] = 3, hq.stock.wares[29] = 5;
+    hq.stock.people[0] = 10;
+    const int privates = hq.stock.people[22];
+    g.submit(cmd::SetMilitary{0, kRecruits, 100});
+    for (int t = 0; t < 240; ++t) g.tick();
+    // Three of each (the fewest swords) become privates; one new helper.
+    CHECK(g.buildings()[0].stock.people[22] == privates + 3);
+    CHECK(g.buildings()[0].stock.wares[28] == 0);
+    CHECK(g.buildings()[0].stock.wares[10] == 1);
+    CHECK(g.buildings()[0].stock.people[0] == 10 - 3 + 1);
+}
+
 TEST_CASE("military: soldiers occupy a guardhouse and the land grows") {
     Game g(flatMap(60, 60), 7);
+    fullOccupation(g, 0);
+    g.submit(cmd::SetMilitary{0, kRecruits, 0});  // count only the soldiers sent out
     // HQ at (30, 30); a guardhouse near the eastern edge of its land
     NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
     NodePos guard{37, 30};
@@ -567,6 +620,7 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     REQUIRE(g.world().owner(guard) == 1);
     REQUIRE(g.buildingFits(guard, 26));
     NodePos hq1Flag = g.world().neighbour({44, 20}, Dir::SouthEast);
+    fullOccupation(g, 1);
     g.submit(cmd::PlaceBuilding{1, guard, 26});
     g.submit(cmd::BuildRoad{1, hq1Flag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
     g.tick();
@@ -579,11 +633,24 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     g.submit(cmd::RemoveRoad{1, road->nodes[road->nodes.size() / 2]});
     g.tick();
     REQUIRE(g.network().road(0) == nullptr);
-    // player 0 attacks it from the headquarters with 10 privates
-    const int before = g.buildings()[0].stock.people[22];
+    // player 0 mans a guardhouse of its own (with generals) and attacks from it
+    NodePos guard0{0, 0};
+    for (int x = 26; x > 18 && guard0.x == 0; --x)
+        for (int y : {20, 22, 18})
+            if (guard0.x == 0 && g.world().owner({x, y}) == 0 && g.buildingFits({x, y}, 26)) guard0 = {x, y};
+    REQUIRE(guard0.x != 0);
+    g.submit(cmd::PlaceBuilding{0, guard0, 26});
+    g.submit(cmd::BuildRoad{0, g.world().neighbour({16, 20}, Dir::SouthEast), g.world().neighbour(guard0, Dir::SouthEast)}, g.currentTick() + 1);
+    g.submit(cmd::SetMilitary{0, kAttackers, 100});
+    for (int t = 0; t < 1; ++t) g.tick();
+    const u16 own = static_cast<u16>(g.buildings().size() - 1);
+    for (int t = 0; t < 8000 && !g.buildings()[own].occupied; ++t) g.tick();
+    REQUIRE(g.buildings()[own].occupied);
+    g.buildingForTesting(own).soldiers = {0, 0, 0, 0, 3};
     g.submit(cmd::Attack{0, guard, 10});
     g.tick();
-    CHECK(g.buildings()[0].stock.people[22] == before - 10);
+    // The guardhouse keeps one: two generals go.
+    CHECK(g.buildings()[own].soldiers[4] == 1);
     int t = 0;
     for (; t < 20000 && g.buildings()[2].player != 0; ++t) g.tick();
     CHECK(g.buildings()[2].player == 0);
@@ -611,6 +678,7 @@ TEST_CASE("military: blows follow the rank odds") {
 
 TEST_CASE("military: coins promote one soldier of every rank") {
     Game g(flatMap(60, 60), 7);
+    fullOccupation(g, 0);
     NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
     NodePos guard{37, 30};
     g.submit(cmd::PlaceBuilding{0, guard, 26});
@@ -639,6 +707,7 @@ TEST_CASE("military: a destroyed headquarters burns, then leaves ashes") {
     // empty it directly, then attack it
     for (int r = 22; r <= 26; ++r) g.buildingForTesting(1).stock.people[static_cast<std::size_t>(r)] = 0;
     NodePos hq1{40, 20};
+    g.submit(cmd::SetMilitary{1, kRecruits, 0});  // no new soldiers for the empty headquarters
     // player 0 needs a soldier within reach: from its headquarters (24 nodes) it is too far,
     // so build a guardhouse halfway first
     NodePos guard{0, 0};

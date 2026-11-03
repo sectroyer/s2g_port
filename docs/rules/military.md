@@ -47,16 +47,54 @@ Smoke is map archive `700 + 8 * (building number & 3) + frame` (translucent
 pictures, 4 styles × 8 frames), shown while the building is occupied and
 producing. The flag is `740 + frame` in player colour.
 
+## Military settings
+
+Each player has seven settings (0..100) in the player block at +9974; the
+military window moves each in steps:
+
+| # | setting | default | step | use |
+|---|---|---|---|---|
+| 0 | recruits | 100 | 10 | share of the possible recruits that is recruited |
+| 1 | defence strength | 50 | 25 | below 50: weak soldiers occupy and defend, else strong |
+| 2 | defenders | 100 | 25 | chance (%) that a neighbour sends a defender |
+| 3 | attackers | 50 | 25 | share of a building's soldiers (all but one) that may attack |
+| 4 | inland | 10 | 10 | occupation of buildings far from the enemy |
+| 5 | centre | 30 | 10 | occupation of buildings at middle distance |
+| 6 | border | 100 | 10 | occupation of buildings near the enemy |
+
+## Zones
+
+A military building's zone comes from the nearest enemy military building
+or headquarters on the same land: under 18 nodes away it is at the
+border, under 24 in the centre, otherwise inland. The zone is checked
+with the occupation.
+
 ## Occupation
 
-A finished military building asks for soldiers up to its capacity. They
-come from the nearest storehouse along the roads. The first soldier to
-arrive occupies the building, and from then on it claims land with its
-radius (see [territory.md](territory.md)).
+A finished military building wants its capacity × the setting of its zone
+/ 100 soldiers, at least one. They come from the nearest storehouse along
+the roads: privates first when the defence setting is below 50, generals
+first otherwise. The first soldier to arrive occupies the building, and
+from then on it claims land with its radius (see
+[territory.md](territory.md)).
+
+With the promotion round (every 32 steps) the game checks occupation: a
+building with more soldiers than it wants sends the extra ones (keeping
+one) home to the storehouse, the strongest when the defence setting is
+below 50, else the weakest; with too few it asks for more.
+
+## Recruits and helpers
+
+Every 240 steps (step + 1 ≡ 0 mod 240) each storehouse of a player:
+- gets land / 200 / (the player's storehouses) new helpers, at least 1,
+  but never more than 100 helpers in it;
+- recruits: of min(beer, swords, shields, helpers) the recruits setting's
+  share becomes privates, using up a beer, a sword, a shield and a helper
+  each.
 
 *In the port:*
-- Soldiers are sent from the nearest storehouse with soldiers, lowest rank
-  first; the original has a player setting for this.
+- All of the above. Zones use the map distance and ignore whether the
+  enemy is on the same land.
 - Land is recomputed from the headquarters, harbours and every occupied
   military building, in building order.
 
@@ -89,7 +127,8 @@ The game's rules:
   - A private hits a private with chance 70/131 × 91/161 ≈ 0.30 per blow.
 - **Turns:** attacker and defender strike in turn, round by round.
 - **Defenders:** when an attacker reaches the building's flag, a defender
-  comes out (the strongest inside). Others wait their turn; a winning
+  comes out: the weakest inside when the defence setting is below 50, else
+  the strongest. Others wait their turn; a winning
   attacker takes on the next defender.
 - **Capture:** with no defender left, a military building changes owner:
   the winner goes in, the building's roads go, and its flag passes to the
@@ -100,10 +139,12 @@ The game's rules:
   Its defenders that are outside still count as its own.
 
 *In the port:*
-- An attack (`Attack` command; Alt+click in the app) takes soldiers,
-  strongest first, from the player's headquarters and military buildings
-  within 20 nodes of the target. Each military building keeps one.
-  The soldiers walk off-road to the target's flag.
+- An attack (`Attack` command; Alt+click in the app) takes soldiers from
+  the player's occupied military buildings in rings 2..47 around the
+  target, nearest first (the headquarters sends none). Each building gives
+  (its soldiers − 1) × the attackers setting / 100, the strongest or the
+  weakest first as the player chose. The soldiers walk off-road to the
+  target's flag.
 - With the game's animations loaded, a round lasts as long as its
   animations. The first round is both getting ready; then the striker plays
   its blow and the other a dodge (after a miss, one of two at random), a
@@ -115,7 +156,7 @@ The game's rules:
   side 1 = 3694, 0, 460, 471, 482, 631, 5420 (the rest are in
   `src/sim/game_attack.cpp`).
 - The sounds are 53 (blow) and 55 (being hit).
-- Approximations: the 20-node range; without animations one round every 16
+- Approximations: rings are taken as the map distance; without animations one round every 16
   steps; attackers waiting their turn stand on the flag instead of next to
   it.
 
@@ -135,6 +176,6 @@ Still to do:
 - the original's order of territory sources (building field +26);
 - destroying objects on land that is lost;
 - fight animations;
-- the original attack range and who may be sent;
-- the player's military settings (occupation per border zone, sending
-  the strongest or the weakest).
+- defenders sent by neighbouring buildings (the defenders setting);
+- the attack window's count of available soldiers (farther buildings
+  count less).

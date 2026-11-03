@@ -35,6 +35,14 @@ public:
     int landscape() const { return landscape_; }
 
     NodePos wrap(int x, int y) const;
+    // Distance on the wrapping map, roughly in nodes (the larger of the two
+    // axis distances).
+    int distance(NodePos a, NodePos b) const {
+        int dx = a.x > b.x ? a.x - b.x : b.x - a.x, dy = a.y > b.y ? a.y - b.y : b.y - a.y;
+        dx = dx < width() - dx ? dx : width() - dx;
+        dy = dy < height() - dy ? dy : height() - dy;
+        return dx > dy ? dx : dy;
+    }
     NodePos neighbour(NodePos p, Dir d) const;
 
     u8 altitude(NodePos p) const { return altitude_[idx(p)]; }

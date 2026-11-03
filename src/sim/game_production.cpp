@@ -234,8 +234,9 @@ void Game::requestInputs() {
 
 // How much building `bi` wants a ware (the game's rule): a construction
 // site waiting for it, its construction weight; a working building with the
-// ware as an input that is not full, (3 x weight + 100 - filled %) / 4; a
-// storehouse, 5; otherwise 0.
+// ware as an input that is not full, (3 x weight + 100 - filled %) / 4 (a
+// military building: + 40 per zone, nothing when only generals are inside);
+// a storehouse, 5; otherwise 0.
 int Game::wareWant(u16 bi, int ware) const {
     const Building& b = buildings_[bi];
     const PlayerSettings& st = settings(b.player);
@@ -254,7 +255,16 @@ int Game::wareWant(u16 bi, int ware) const {
         const auto ks = static_cast<std::size_t>(k);
         const int filled = 100 * (b.inputs[ks] + b.inputsOrdered[ks]) / cap;
         if (filled >= 100) return 0;
-        return (3 * st.weight[static_cast<std::size_t>(b.type)][w] + 100 - filled) / 4;
+        int want = (3 * st.weight[static_cast<std::size_t>(b.type)][w] + 100 - filled) / 4;
+        if (info.military()) {
+            // Closer to the border, coins are wanted more; with nothing but
+            // generals inside, not at all.
+            want = std::min(100, want + 40 * b.zone);
+            bool lower = false;
+            for (std::size_t r = 0; r + 1 < b.soldiers.size(); ++r) lower |= b.soldiers[r] > 0;
+            if (!lower && b.soldiers.back() > 0) return 0;
+        }
+        return want;
     }
     return 0;
 }

@@ -102,6 +102,7 @@ struct App {
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
+    s2::TextArchive texts;                 // ONGAME.ENG (window texts)
     std::string baseTitle;
     float pressX = 0, pressY = 0;
     bool pressed = false;
@@ -296,6 +297,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->game = std::make_unique<s2::Game>(app->map, 1);
         if (!script.empty()) app->game->startMission(script);
         if (auto t = app->vfs->tryRead("DATA/TXT/NAMES.ENG")) app->names = s2::parseTextArchive(*t);
+        if (auto t = app->vfs->tryRead("DATA/TXT/ONGAME.ENG")) app->texts = s2::parseTextArchive(*t);
         app->uiAssets = s2::loadUiAssets(*app->vfs);
         if (auto d = app->vfs->tryRead("DATA/ANIMDAT/ROM_ANIM.DAT")) {
             app->anims = s2::parseAnimations(*d);
@@ -465,7 +467,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->stats.show(static_cast<s2::Stat>(opts->openStats % s2::kStats), 0);
         app->stats.open();
     }
-    if (opts->openSettings >= 0) app->settings.open(static_cast<s2::SettingsWindow::Page>(opts->openSettings % 3));
+    if (opts->openSettings >= 0) app->settings.open(static_cast<s2::SettingsWindow::Page>(opts->openSettings % 4));
     app->game->takeSoundEvents();  // nothing from the steps run before the first frame
     app->buildMode = opts->buildMode;
     updateTitle(*app);
@@ -880,7 +882,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
     app->stats.draw(*app->ui, *app->game, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
-    app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
     app->messages.draw(*app->ui, app->missionTexts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

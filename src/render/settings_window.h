@@ -13,14 +13,15 @@ namespace s2 {
 // metalworks makes. Changes come back as commands for the game.
 class SettingsWindow {
 public:
-    enum class Page { Distribution, Transport, Tools };
+    enum class Page { Distribution, Transport, Tools, Military };
 
     void open(Page page) { open_ = true, page_ = page; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     void setGroup(int group) { group_ = group; }
 
-    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, float sw, float sh);
+    // `names`: NAMES.ENG; `texts`: ONGAME.ENG (the military page's labels).
+    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts, float sw, float sh);
     // A click: the command it makes, if any; `inside` tells whether the click
     // belonged to the window.
     std::optional<Command> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
@@ -32,6 +33,7 @@ private:
     static SDL_FRect slider(SDL_FRect f, int row, float top);
     float contentTop(SDL_FRect f) const;
     static SDL_FRect tab(SDL_FRect f, int i);
+    static SDL_FRect militarySlider(SDL_FRect f, int k, float top);
     static SDL_FRect groupTab(SDL_FRect f, int i);
     static SDL_FRect moveButton(SDL_FRect f, int i);
 

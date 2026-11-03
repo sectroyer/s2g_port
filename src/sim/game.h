@@ -103,11 +103,12 @@ struct SendGeologist {
 };
 struct Attack {
     int player;
-    NodePos target;  // the enemy building's node
-    int soldiers;    // how many to send at most
+    NodePos target;      // the enemy building's node
+    int soldiers;        // how many to send at most
+    bool strong = true;  // the strongest soldiers first, else the weakest
     template <typename A>
     void serialize(A& a) {
-        io(a, player), io(a, target), io(a, soldiers);
+        io(a, player), io(a, target), io(a, soldiers), io(a, strong);
     }
 };
 struct RemoveRoad {
@@ -143,11 +144,19 @@ struct SetTool {
         io(a, player), io(a, tool), io(a, value);
     }
 };
+struct SetMilitary {
+    int player;
+    int setting, value;  // a MilitarySetting, 0..100
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, setting), io(a, value);
+    }
+};
 }  // namespace cmd
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
                              cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
-                             cmd::SetTool>;
+                             cmd::SetTool, cmd::SetMilitary>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -170,6 +179,7 @@ struct ScheduledCommand {
                 case 8: command = cmd::SetDistribution{}; break;
                 case 9: command = cmd::SetTransportRank{}; break;
                 case 10: command = cmd::SetTool{}; break;
+                case 11: command = cmd::SetMilitary{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -266,7 +276,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 6;
+    static constexpr u32 kSaveVersion = 7;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -274,7 +284,7 @@ public:
     static constexpr int kStartGoodsFactor = 2;  // normal start-goods setting
 
     // Soldiers are sent from buildings within this many nodes of the target.
-    static constexpr int kAttackRange = 20;
+    static constexpr int kAttackRange = 47;
 
     // True if `type` may be placed at `pos` (building quality vs. its size).
     bool buildingFits(NodePos pos, int type) const;
@@ -354,6 +364,12 @@ private:
     // `radius` of `center`.
     void reveal(NodePos center, int radius, int player);
     void promoteSoldiers();
+    // Military buildings: zone, wanted soldiers, the occupation check.
+    void updateZone(Building& b);
+    int wantedSoldiers(const Building& b) const;
+    void checkOccupation(u16 building);
+    // Every 240 steps: storehouses get new helpers and recruit soldiers.
+    void recruitRound();
     void startBuildingAnimation(Building& b);
     // Geologists (game_geologist.cpp).
     void sendGeologist(const cmd::SendGeologist& c);

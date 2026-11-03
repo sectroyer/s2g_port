@@ -96,6 +96,8 @@ struct Building {
     u16 animIndex = 0, animBack = 0;
     // Productivity (0..100), updated every 960 steps from the work counted.
     int productivity = 0;
+    // Military buildings: 0 inland, 1 centre, 2 border (from the nearest enemy).
+    int zone = 0;
     int workCount = 0;
     template <typename A>
     void serialize(A& a) {
@@ -103,7 +105,7 @@ struct Building {
         io(a, builtIn), io(a, counter), io(a, builder), io(a, builderPresent), io(a, workerRequested), io(a, workerHome), io(a, waiting);
         io(a, waitCount), io(a, exhausted), io(a, outputs), io(a, inputs), io(a, inputsOrdered), io(a, alternate), io(a, soldiers);
         io(a, soldiersComing), io(a, defendersOut), io(a, promotionCounter), io(a, occupied), io(a, animating), io(a, animIndex), io(a, animBack);
-        io(a, productivity), io(a, workCount);
+        io(a, productivity), io(a, workCount), io(a, zone);
     }
 };
 

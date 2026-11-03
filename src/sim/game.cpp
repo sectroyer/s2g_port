@@ -115,6 +115,7 @@ void Game::tick() {
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
     if (tick_ % 240 == 0) requestInputs();
+    if ((tick_ + 1) % 240 == 0) recruitRound();
     if ((tick_ + 3) % 80 == 0) assignDestinations();
     for (int s = 0; s < kStatScales; ++s)
         if (tick_ % static_cast<std::uint64_t>(kStatPeriod[static_cast<std::size_t>(s)]) == 0) recordStatistics(s);
@@ -163,6 +164,10 @@ void Game::execute(const Command& c) {
         void operator()(const cmd::SendGeologist& c) { g.sendGeologist(c); }
         void operator()(const cmd::SetDistribution& c) { g.settings_[static_cast<std::size_t>(c.player & 7)].setDistribution(c.group, c.slot, c.value); }
         void operator()(const cmd::SetTransportRank& c) { g.settings_[static_cast<std::size_t>(c.player & 7)].setTransportRank(c.group, c.rank); }
+        void operator()(const cmd::SetMilitary& c) {
+            if (c.setting < 0 || c.setting >= kMilitarySettings) return;
+            g.settings_[static_cast<std::size_t>(c.player & 7)].military[static_cast<std::size_t>(c.setting)] = static_cast<u8>(std::clamp(c.value, 0, 100));
+        }
         void operator()(const cmd::SetTool& c) {
             if (c.tool < 0 || c.tool >= kToolTypes) return;
             g.settings_[static_cast<std::size_t>(c.player & 7)].tools[static_cast<std::size_t>(c.tool)] = static_cast<u8>(std::clamp(c.value, 0, 100));

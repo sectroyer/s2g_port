@@ -11,8 +11,55 @@ constexpr int kFirstSoldierJob = 22;  // private; 23..26 the higher ranks
 constexpr int kSoldierRanks = 5;
 }  // namespace
 
-// Finished military buildings ask for soldiers up to their capacity; the
-// nearest storehouse with soldiers sends them, lowest rank first.
+// A military building's zone, from the nearest enemy military building or
+// headquarters: under 18 nodes away the border (2), under 24 the centre (1),
+// else inland (0).
+void Game::updateZone(Building& b) {
+    int nearest = 1 << 30;
+    for (const Building& o : buildings_) {
+        if (!o.used || !o.finished || o.player == b.player) continue;
+        if (!buildingType(o.type).military() && o.type != kBuildingHeadquarters) continue;
+        nearest = std::min(nearest, world_.distance({b.pos[0], b.pos[1]}, {o.pos[0], o.pos[1]}));
+    }
+    b.zone = nearest < 18 ? 2 : nearest < 24 ? 1 : 0;
+}
+
+// How many soldiers a military building wants: its capacity times the
+// player's occupation setting for its zone, at least one.
+int Game::wantedSoldiers(const Building& b) const {
+    const int setting = settings(b.player).military[static_cast<std::size_t>(kOccupyInland + std::clamp(b.zone, 0, 2))];
+    return std::max(1, buildingType(b.type).soldierCapacity() * setting / 100);
+}
+
+// The occupation check (with the promotion round): a building with more
+// soldiers than it wants sends the extra ones home (keeping one): the
+// strongest when the defence setting asks for weak soldiers, else the
+// weakest. Too few are asked for by the dispatch.
+void Game::checkOccupation(u16 bi) {
+    Building& b = buildings_[bi];
+    updateZone(b);
+    const int wanted = wantedSoldiers(b);
+    int inside = 0;
+    for (int n : b.soldiers) inside += n;
+    if (wanted >= inside) return;
+    int leave = std::min(inside + b.soldiersComing - wanted, inside - 1);
+    const bool weakStay = settings(b.player).military[kDefenseStrength] < 50;
+    for (; leave > 0; --leave) {
+        int rank = -1;
+        for (int k = 0; k < kSoldierRanks && rank < 0; ++k) {
+            int r = weakStay ? kSoldierRanks - 1 - k : k;
+            if (b.soldiers[static_cast<std::size_t>(r)] > 0) rank = r;
+        }
+        if (rank < 0) break;
+        --b.soldiers[static_cast<std::size_t>(rank)];
+        u16 id = figures_.spawn(b.player, static_cast<FigureJob>(kFirstSoldierJob + rank), FigureState::SoldierHome, {b.pos[0], b.pos[1]}, {});
+        sendSoldierHome(figures_.at(id));
+    }
+}
+
+// Finished military buildings ask for soldiers up to what they want (see
+// wantedSoldiers); the nearest storehouse with soldiers sends them: privates
+// first when the defence setting asks for weak soldiers, else generals first.
 void Game::requestSoldiers() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
@@ -21,7 +68,7 @@ void Game::requestSoldiers() {
         if (!info.military()) continue;
         int inside = 0;
         for (int n : b.soldiers) inside += n;
-        if (inside + b.soldiersComing + b.defendersOut >= info.soldierCapacity()) continue;
+        if (inside + b.soldiersComing + b.defendersOut >= wantedSoldiers(b)) continue;
         u16 storeId = nearestStorehouse(b.player, b.flag, [](const Building& st) {
             for (int r = 0; r < kSoldierRanks; ++r)
                 if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] > 0) return true;
@@ -29,8 +76,9 @@ void Game::requestSoldiers() {
         });
         if (storeId == kNone) continue;
         Building& store = buildings_[storeId];
-        int job = kFirstSoldierJob;
-        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) ++job;
+        const bool weak = settings(b.player).military[kDefenseStrength] < 50;
+        int job = weak ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1;
+        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;
         const Flag* from = network_.flag(store.flag);
         const Flag* to = network_.flag(b.flag);
         if (!from || !to) continue;
@@ -92,8 +140,10 @@ void Game::reveal(NodePos c, int radius, int player) {
 // promotes one soldier of every rank below general (highest first, so none
 // moves up twice) for one gold coin.
 void Game::promoteSoldiers() {
-    for (Building& b : buildings_) {
+    for (std::size_t i = 0; i < buildings_.size(); ++i) {
+        Building& b = buildings_[i];
         if (!b.used || !b.finished || !b.occupied || !buildingType(b.type).military()) continue;
+        checkOccupation(static_cast<u16>(i));
         if (b.promotionCounter <= 20) continue;
         b.promotionCounter = 0;
         const BuildingTypeInfo& info = buildingType(b.type);
@@ -109,6 +159,36 @@ void Game::promoteSoldiers() {
                 promoted = true;
             }
         if (promoted) --b.inputs[coinSlot];
+    }
+}
+
+// Every 240 steps (step + 1 = 0 mod 240), for each player: every storehouse
+// gets new helpers, land / 200 / storehouses of them (at least 1), up to 100
+// helpers in it; and recruits privates from helpers with a beer, a sword and
+// a shield each: the recruits setting's share of what it could.
+void Game::recruitRound() {
+    std::array<int, 8> land{};
+    for (int y = 0; y < world_.height(); ++y)
+        for (int x = 0; x < world_.width(); ++x)
+            if (int o = world_.owner({x, y}); o >= 0 && o < 7) ++land[static_cast<std::size_t>(o)];
+    for (int p = 0; p < 7; ++p) {
+        int stores = 0;
+        for (const Building& b : buildings_)
+            if (isStorehouse(b) && b.player == p) ++stores;
+        if (stores == 0) continue;
+        const int share = std::max(1, land[static_cast<std::size_t>(p)] / 200 / stores);
+        for (Building& b : buildings_) {
+            if (!isStorehouse(b) || b.player != p) continue;
+            Inventory& s = b.stock;
+            int& helpers = s.people[kJobHelper];
+            const int fresh = std::max(0, std::min(share, 100 - helpers));
+            int n = std::min({s.wares[10], s.wares[28], s.wares[29], helpers});
+            n = settings(p).military[kRecruits] * n / 100;
+            s.wares[10] -= n, s.wares[28] -= n, s.wares[29] -= n;
+            helpers -= n;
+            s.people[kFirstSoldierJob] += n;
+            helpers += fresh;
+        }
     }
 }
 

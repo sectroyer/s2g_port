@@ -13,14 +13,6 @@ constexpr int kFirstSoldierJob = 22;
 
 int rankOf(const Figure& f) { return std::clamp(static_cast<int>(f.job) - kFirstSoldierJob, 0, 4); }
 
-// Distance on the wrapping map, roughly in nodes.
-int mapDistance(const World& w, NodePos a, NodePos b) {
-    int dx = std::abs(a.x - b.x), dy = std::abs(a.y - b.y);
-    dx = std::min(dx, w.width() - dx);
-    dy = std::min(dy, w.height() - dy);
-    return std::max(dx, dy);
-}
-
 }  // namespace
 
 // Soldiers leave the attacker's military buildings (keeping one in each) and
@@ -36,26 +28,34 @@ void Game::attack(const cmd::Attack& a) {
     if (!buildingType(target.type).military() && target.type != kBuildingHeadquarters) return;
     const Flag* targetFlag = network_.flag(target.flag);
     if (!targetFlag) return;
+    // The attacker's occupied military buildings in rings 2..47 around the
+    // target, nearest first.
+    std::vector<std::pair<int, std::size_t>> from;
+    for (std::size_t i = 0; i < buildings_.size(); ++i) {
+        const Building& b = buildings_[i];
+        if (!b.used || !b.finished || !b.occupied || b.player != a.player || !buildingType(b.type).military()) continue;
+        int d = world_.distance({b.pos[0], b.pos[1]}, tp);
+        if (d >= 2 && d <= kAttackRange) from.emplace_back(d, i);
+    }
+    std::stable_sort(from.begin(), from.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
     int left = a.soldiers;
-    for (std::size_t i = 0; i < buildings_.size() && left > 0; ++i) {
+    for (auto [dist, i] : from) {
+        if (left <= 0) break;
         Building& b = buildings_[i];
-        if (!b.used || !b.finished || b.player != a.player) continue;
-        const bool hq = b.type == kBuildingHeadquarters;
-        if (!hq && !buildingType(b.type).military()) continue;
-        if (mapDistance(world_, {b.pos[0], b.pos[1]}, tp) > kAttackRange) continue;
-        const Flag* from = network_.flag(b.flag);
-        if (!from) continue;
-        for (;;) {
-            if (left <= 0) break;
-            // Strongest first; a military building keeps one soldier.
-            int rank = -1, inside = 0;
-            for (int r = 4; r >= 0; --r) {
-                int n = hq ? b.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] : b.soldiers[static_cast<std::size_t>(r)];
-                inside += n;
-                if (n > 0 && rank < 0) rank = r;
+        const Flag* fl = network_.flag(b.flag);
+        if (!fl) continue;
+        int inside = 0;
+        for (int n : b.soldiers) inside += n;
+        // Each building gives the attackers setting's share of its soldiers but one.
+        int quota = inside < 2 ? 0 : (inside - 1) * settings(a.player).military[kAttackers] / 100;
+        for (; quota > 0 && left > 0; --quota) {
+            int rank = -1;
+            for (int k = 0; k < 5 && rank < 0; ++k) {
+                int r = a.strong ? 4 - k : k;
+                if (b.soldiers[static_cast<std::size_t>(r)] > 0) rank = r;
             }
-            if (rank < 0 || (!hq && inside <= 1)) break;
-            auto path = offRoadPath(from->pos, targetFlag->pos, 60);
+            if (rank < 0) break;
+            auto path = offRoadPath(fl->pos, targetFlag->pos, 120);
             if (!path) break;
             std::vector<Dir> steps{Dir::SouthEast};
             steps.insert(steps.end(), path->begin(), path->end());
@@ -64,8 +64,7 @@ void Game::attack(const cmd::Attack& a) {
             Figure& f = figures_.at(id);
             f.building = targetId;
             f.hp = kFirstSoldierJob + rank - 19;  // 3 (private) .. 7 (general)
-            if (hq) --b.stock.people[static_cast<std::size_t>(kFirstSoldierJob + rank)];
-            else --b.soldiers[static_cast<std::size_t>(rank)];
+            --b.soldiers[static_cast<std::size_t>(rank)];
             --left;
         }
     }
@@ -122,10 +121,13 @@ void Game::soldierReady(u16 id, Figure& f) {
         if (o.used && &o != &f && o.state == FigureState::Fighting && o.building == f.building && o.player == f.player) return;
     for (const Figure& o : figures_.all())
         if (o.used && o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone) return;
-    // A defender comes out: the strongest inside.
+    // A defender comes out: the weakest inside when the defence setting asks
+    // for weak soldiers, else the strongest.
     int rank = -1;
     const bool hq = target.type == kBuildingHeadquarters;
-    for (int r = 4; r >= 0 && rank < 0; --r) {
+    const bool weak = settings(target.player).military[kDefenseStrength] < 50;
+    for (int k = 0; k < 5 && rank < 0; ++k) {
+        int r = weak ? k : 4 - k;
         int n = hq ? target.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] : target.soldiers[static_cast<std::size_t>(r)];
         if (n > 0) rank = r;
     }

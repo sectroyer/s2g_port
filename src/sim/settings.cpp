@@ -38,6 +38,7 @@ PlayerSettings PlayerSettings::defaults() {
     }
     s.tools = kToolWeight;
     s.transport = kTransportRank;
+    s.military = {100, 50, 100, 50, 10, 30, 100};
     return s;
 }
 
