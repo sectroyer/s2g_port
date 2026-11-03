@@ -9,7 +9,7 @@
 // Controls: drag (any mouse button / touch) to scroll, wheel or +/- to zoom,
 // arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits
 // (when no road is being laid out).
-// Click a node to place a flag (player 1). Click a flag to start a road, then
+// Click a free node of your land for the action window (flag or building). Click a flag to start a road, then
 // click nodes to lay it out segment by segment; clicking a flag (or the
 // current end again) builds it. Backspace takes back the last segment, right
 // click or Esc cancels the road. B toggles build mode (building-quality icons;
@@ -30,6 +30,8 @@
 #include "sim/game.h"
 #include "sim/road_plan.h"
 #include "sim/ai.h"
+#include "render/action_window.h"
+#include "render/ui.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -63,6 +65,9 @@ struct App {
     s2::BobSet carriers;
     std::optional<s2::RoadPlan> roadPlan;  // a road being laid out
     std::vector<s2::ComputerPlayer> computers;
+    s2::UiAssets uiAssets;
+    std::unique_ptr<s2::Ui> ui;
+    s2::ActionWindow action;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -89,6 +94,7 @@ struct Options {
     int demoTicks = 40;
     bool buildMode = false;
     bool computerAll = false;  // player 0 is played by the computer too
+    bool openAction = false;   // open the action window next to the headquarters (for screenshots)
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -101,6 +107,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--open-action") {
+            o.openAction = true;
             continue;
         }
         if (a == "--computer") {
@@ -181,6 +191,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/CARRIER.BOB"));
         app->game = std::make_unique<s2::Game>(app->map, 1);
         if (auto t = app->vfs->tryRead("DATA/TXT/NAMES.ENG")) app->names = s2::parseTextArchive(*t);
+        app->uiAssets = s2::loadUiAssets(*app->vfs);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
     }
@@ -270,6 +281,19 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
             app->game->tick();
         }
+    app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
+    app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
+    if (opts->openAction) {
+        // A free node near the first headquarters.
+        s2::NodePos hq{cx, cy};
+        for (const auto& h : app->game->headquarters())
+            if (h.player == 0) hq = h.pos;
+        for (int r = 2; r < 8 && !app->action.isOpen(); ++r)
+            for (int d = 0; d < 6 && !app->action.isOpen(); ++d) {
+                s2::NodePos n = app->game->world().wrap(hq.x + (d % 3 - 1) * r, hq.y + (d / 3 == 0 ? r : -r));
+                app->action.open(*app->game, 0, n, 40, 40);
+            }
+    }
     app->buildMode = opts->buildMode;
     updateTitle(*app);
     app->view->centerOnNode(cx, cy);
@@ -357,6 +381,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             if (!click) break;
             if (ev->button.button == SDL_BUTTON_RIGHT) {
                 app->roadPlan.reset();
+                app->action.close();
+                break;
+            }
+            if (app->action.isOpen()) {
+                bool inside = false;
+                float us = app->ui->scale();
+                if (auto c = app->action.click(sx / us, sy / us, &inside)) app->game->submit(*c);
+                if (!inside) app->action.close();
                 break;
             }
             int w = 0, h = 0;
@@ -382,11 +414,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {
                 app->roadPlan.emplace(game.world(), net, kPlayer, *node);
             } else {
-                game.submit(s2::cmd::PlaceFlag{kPlayer, *node});
+                // A free node: the action window (flag, buildings).
+                float us = app->ui->scale();
+                app->action.open(game, kPlayer, *node, sx / us, sy / us);
             }
             break;
         }
         case SDL_EVENT_MOUSE_MOTION:
+            if (app->action.isOpen()) app->action.hover(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
             if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
             break;
         case SDL_EVENT_MOUSE_WHEEL:
@@ -414,6 +449,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->setQualityOverlay(app->buildMode ? 0 : -1);
     app->view->draw(w, h, SDL_GetTicks());
+    int nation = app->map.nation[0] & 3;
+    app->action.draw(*app->ui, nation, &app->names);
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
         float mw = static_cast<float>(w) * kMinimapFraction;

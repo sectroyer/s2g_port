@@ -1,0 +1,47 @@
+# User-interface graphics
+
+## RESOURCE.DAT / RESOURCE.IDX
+
+A named item archive (see [idx_dat.md](idx_dat.md)) with the window parts
+of the game screen:
+
+| names | content |
+|---|---|
+| `font09`, `font11`, `font14` | fonts (see [font.md](font.md)) |
+| `roemerpal` | the palette for these pictures |
+| `msk_6_*`, `msk_8_*`, `msk10_*`, `msk12_*` | screen frame masks for 640×480 … 1280×1024 |
+| `dskbobol/or/ul/ur`, `dskov*`, `dskbobic` | the desktop frame's corner statues and parts |
+| `handa`…`handl` | mouse pointers (hands) |
+| `leftbord` (35×20), `titleact`/`titlepas`/`titleslc` (64×20), `rghtbord` (34×20) | a window's title bar: left end with the close button, middle (active, passive, selected), right end |
+| `leftfram`, `rghtfram` (10×64), `bottfram` (64×11) | a window's sides and bottom |
+| `patter01` (32×32) | window background |
+| `closicup/dn/sl`, `zoomic*`, `iconic*`, `dmmyic*` (16×16) | title-bar buttons, up/down/selected |
+
+## IO.DAT / IO.IDX
+
+| names | content |
+|---|---|
+| `back_00`…`back_11` (64×64) | textures for buttons and panels (stone, red, green, sand, wood, brick) |
+| `rahm_00`…`rahm_05` (32×32) | frame textures |
+| `iocon_000`… | menu icons (tools, wares, soldiers, arrows, flags, settings...) |
+| `iobob_*`, `cast_*` | pictures (portraits of the opponents, mission banners...) |
+
+## Building icons
+
+`MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in
+the maps' nation order (Romans, Vikings, Japanese, Africans): the picture
+of every building type for the building menu, at the index of the type's
+graphics id (building table byte 1). For example woodcutter 17,
+sawmill 33, fortress 9, headquarters 0.
+
+## In the port
+
+`src/render/ui.h` draws windows from these parts:
+- the title bar from its three pieces, sides and bottom tiled, the
+  background tiled;
+- buttons as a background texture with a light and dark edge;
+- text with the game fonts, tinted through their player-colour pixels.
+
+The action window opens on a free node of the player's land and offers a
+flag and every building that fits there, with the building's name in the
+title bar while hovering.

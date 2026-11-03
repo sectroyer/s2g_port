@@ -1,0 +1,154 @@
+#include "render/ui.h"
+
+#include "assets/rgba.h"
+#include "core/vfs.h"
+#include "render/sprite_cache.h"
+
+namespace s2 {
+
+UiAssets loadUiAssets(const Vfs& vfs) {
+    UiAssets a;
+    a.resource = parseIdxDat(vfs.read("DATA/RESOURCE.IDX"), vfs.read("DATA/RESOURCE.DAT"));
+    a.io = parseIdxDat(vfs.read("DATA/IO/IO.IDX"), vfs.read("DATA/IO/IO.DAT"));
+    static constexpr const char* kNation[4] = {"ROM", "VIK", "JAP", "AFR"};  // the nation order of the maps
+    for (std::size_t i = 0; i < 4; ++i)
+        if (auto d = vfs.tryRead(std::string("DATA/MBOB/") + kNation[i] + "_ICON.LST")) a.icons[i] = parseLst(*d);
+    for (std::size_t i = 0; i < a.resource.size(); ++i)
+        if (const Palette* p = a.resource.palette(i)) {
+            a.palette = *p;
+            break;
+        }
+    return a;
+}
+
+Ui::Ui(SDL_Renderer* renderer, const UiAssets& assets) : renderer_(renderer), assets_(assets) {}
+
+Ui::~Ui() {
+    for (auto& [k, t] : cache_)
+        if (t.texture) SDL_DestroyTexture(t.texture);
+}
+
+const Ui::Tex* Ui::tex(const ItemArchive& a, std::size_t index, int color) {
+    std::uint64_t key = reinterpret_cast<std::uintptr_t>(&a) * 31 + index * 1024 + static_cast<std::uint64_t>(color);
+    auto it = cache_.find(key);
+    if (it == cache_.end()) {
+        Tex t;
+        if (const Bitmap* b = a.bitmap(index)) {
+            t.texture = createRgbaTexture(renderer_, b->width, b->height, bitmapToRgba(*b, assets_.palette, color));
+            t.w = b->width, t.h = b->height, t.nx = b->nx, t.ny = b->ny;
+        }
+        it = cache_.emplace(key, t).first;
+    }
+    return it->second.texture ? &it->second : nullptr;
+}
+
+const Ui::Tex* Ui::resource(std::string_view name) {
+    auto i = assets_.resource.find(name);
+    return i ? tex(assets_.resource, *i) : nullptr;
+}
+
+void Ui::blit(const Tex* t, float x, float y) {
+    if (!t) return;
+    SDL_FRect dst{x * scale_, y * scale_, static_cast<float>(t->w) * scale_, static_cast<float>(t->h) * scale_};
+    SDL_RenderTexture(renderer_, t->texture, nullptr, &dst);
+}
+
+// Repeats `t` over `r`, cutting the last row and column.
+void Ui::tile(const Tex* t, SDL_FRect r) {
+    if (!t || t->w <= 0 || t->h <= 0) return;
+    for (float y = r.y; y < r.y + r.h; y += static_cast<float>(t->h))
+        for (float x = r.x; x < r.x + r.w; x += static_cast<float>(t->w)) {
+            float w = std::min(static_cast<float>(t->w), r.x + r.w - x), h = std::min(static_cast<float>(t->h), r.y + r.h - y);
+            SDL_FRect src{0, 0, w, h};
+            SDL_FRect dst{x * scale_, y * scale_, w * scale_, h * scale_};
+            SDL_RenderTexture(renderer_, t->texture, &src, &dst);
+        }
+}
+
+SDL_FRect Ui::window(SDL_FRect o, std::string_view title) {
+    SDL_FRect client{o.x + kSideWidth, o.y + kTitleHeight, o.w - 2 * kSideWidth, o.h - kTitleHeight - kBottomHeight};
+    tile(resource("patter01"), client);
+    // Sides and bottom.
+    tile(resource("leftfram"), {o.x, o.y + kTitleHeight, kSideWidth, o.h - kTitleHeight});
+    tile(resource("rghtfram"), {o.x + o.w - kSideWidth, o.y + kTitleHeight, kSideWidth, o.h - kTitleHeight});
+    tile(resource("bottfram"), {o.x + kSideWidth, o.y + o.h - kBottomHeight, o.w - 2 * kSideWidth, kBottomHeight});
+    // Title bar: left end (with the close button), middle, right end.
+    const Tex* left = resource("leftbord");
+    const Tex* right = resource("rghtbord");
+    float lw = left ? static_cast<float>(left->w) : 0, rw = right ? static_cast<float>(right->w) : 0;
+    tile(resource("titleact"), {o.x + lw, o.y, o.w - lw - rw, kTitleHeight});
+    blit(left, o.x, o.y);
+    blit(right, o.x + o.w - rw, o.y);
+    SDL_FRect c = closeButton(o);
+    blit(resource("closicup"), c.x, c.y);
+    if (!title.empty()) {
+        float tw = textWidth(title);
+        text(o.x + (o.w - tw) / 2, o.y + 4, title);
+    }
+    return client;
+}
+
+void Ui::button(SDL_FRect r, int back, bool pressed) {
+    tile(tex(assets_.io, static_cast<std::size_t>(back)), r);
+    // Bevel: light top and left, dark bottom and right (swapped when pressed).
+    auto line = [&](float x0, float y0, float x1, float y1, bool light) {
+        SDL_SetRenderDrawColor(renderer_, light ? 230 : 40, light ? 220 : 35, light ? 180 : 30, 255);
+        SDL_FRect f{x0 * scale_, y0 * scale_, std::max(1.0f, (x1 - x0) * scale_), std::max(1.0f, (y1 - y0) * scale_)};
+        SDL_RenderFillRect(renderer_, &f);
+    };
+    line(r.x, r.y, r.x + r.w, r.y + 1, !pressed);
+    line(r.x, r.y, r.x + 1, r.y + r.h, !pressed);
+    line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h, pressed);
+    line(r.x + r.w - 1, r.y, r.x + r.w, r.y + r.h, pressed);
+}
+
+void Ui::ioIcon(int index, SDL_FRect r) {
+    const Tex* t = tex(assets_.io, static_cast<std::size_t>(index));
+    if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
+}
+
+void Ui::buildingIcon(int nation, int gfx, SDL_FRect r) {
+    const Tex* t = tex(assets_.icons[static_cast<std::size_t>(nation & 3)], static_cast<std::size_t>(gfx));
+    if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
+}
+
+const Font* Ui::font(FontSize size) const {
+    const char* name = size == FontSize::Small ? "font09" : size == FontSize::Large ? "font14" : "font11";
+    auto i = assets_.resource.find(name);
+    return i ? assets_.resource.font(*i) : nullptr;
+}
+
+float Ui::textWidth(std::string_view s, FontSize size) const {
+    const Font* f = font(size);
+    if (!f) return 0;
+    float w = 0;
+    for (unsigned char c : s) {
+        const auto& g = f->glyphs[c];
+        w += g ? static_cast<float>(g->width) : static_cast<float>(f->dx);
+    }
+    return w;
+}
+
+void Ui::text(float x, float y, std::string_view s, FontSize size, int color) {
+    const Font* f = font(size);
+    if (!f) return;
+    for (unsigned char c : s) {
+        const auto& g = f->glyphs[c];
+        if (!g) {
+            x += static_cast<float>(f->dx);
+            continue;
+        }
+        std::uint64_t key = (0xF0ULL << 56) | static_cast<std::uint64_t>(size) << 48 | static_cast<std::uint64_t>(color) << 16 | c;
+        auto it = cache_.find(key);
+        if (it == cache_.end()) {
+            Tex t;
+            t.texture = createRgbaTexture(renderer_, g->width, g->height, bitmapToRgba(*g, assets_.palette, color));
+            t.w = g->width, t.h = g->height;
+            it = cache_.emplace(key, t).first;
+        }
+        blit(&it->second, x, y);
+        x += static_cast<float>(g->width);
+    }
+}
+
+}  // namespace s2

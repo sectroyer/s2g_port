@@ -1,0 +1,76 @@
+#pragma once
+
+#include "formats/archive.h"
+
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <string_view>
+#include <unordered_map>
+
+namespace s2 {
+
+class Vfs;
+
+// The game's user-interface graphics: RESOURCE.DAT (fonts, window pieces,
+// cursors), IO.DAT (backgrounds, frames, icons) and the nations' building
+// icons (MBOB/<nation>_ICON.LST, indexed by the building's graphics id).
+struct UiAssets {
+    ItemArchive resource;
+    ItemArchive io;
+    std::array<ItemArchive, 4> icons;
+    Palette palette;
+};
+UiAssets loadUiAssets(const Vfs& vfs);
+
+// Draws windows, buttons, icons and text the way the game does, in screen
+// pixels times a scale factor.
+class Ui {
+public:
+    Ui(SDL_Renderer* renderer, const UiAssets& assets);
+    ~Ui();
+    Ui(const Ui&) = delete;
+    Ui& operator=(const Ui&) = delete;
+
+    void setScale(float s) { scale_ = s; }
+    float scale() const { return scale_; }
+
+    // Game font sizes (RESOURCE.DAT font09, font11, font14).
+    enum class FontSize { Small, Normal, Large };
+
+    static constexpr float kTitleHeight = 20, kSideWidth = 10, kBottomHeight = 11;
+    // A window frame with title bar (and its close button on the left);
+    // `outer` in unscaled UI pixels. Returns the client area.
+    SDL_FRect window(SDL_FRect outer, std::string_view gameTitle);
+    // Where the close button is, for a window at `outer`.
+    static SDL_FRect closeButton(SDL_FRect outer) { return {outer.x + 10, outer.y + 2, 16, 16}; }
+
+    // A raised button filled with background texture `back` (IO back_00..11).
+    void button(SDL_FRect r, int back, bool pressed = false);
+    // A picture centred in `r`.
+    void ioIcon(int index, SDL_FRect r);
+    void buildingIcon(int nation, int gfx, SDL_FRect r);
+
+    // Text in game encoding; `color` is the player-colour ramp used to tint it.
+    void text(float x, float y, std::string_view gameText, FontSize size = FontSize::Normal, int color = kTextYellow);
+    float textWidth(std::string_view gameText, FontSize size = FontSize::Normal) const;
+    static constexpr int kTextYellow = 0x40;
+
+private:
+    struct Tex {
+        SDL_Texture* texture = nullptr;
+        int w = 0, h = 0, nx = 0, ny = 0;
+    };
+    const Tex* tex(const ItemArchive& a, std::size_t index, int color = 128);
+    const Tex* resource(std::string_view name);
+    const Font* font(FontSize size) const;
+    void blit(const Tex* t, float x, float y);
+    void tile(const Tex* t, SDL_FRect r);
+
+    SDL_Renderer* renderer_;
+    const UiAssets& assets_;
+    float scale_ = 1;
+    std::unordered_map<std::uint64_t, Tex> cache_;
+};
+
+}  // namespace s2
