@@ -128,14 +128,7 @@ bool Game::missionEventDone(MissionEvent& e) {
     switch (e.type) {
         case MissionEvent::End: return e.counter >= e.a;
         case MissionEvent::PositionOccupied: return world_.owner(world_.wrap(e.a, e.b)) == kPlayer;
-        case MissionEvent::PositionExplored: {
-            // No fog of war yet: seen = within 6 nodes of the player's land.
-            NodePos c = world_.wrap(e.a, e.b);
-            for (int dy = -6; dy <= 6; ++dy)
-                for (int dx = -6; dx <= 6; ++dx)
-                    if (world_.owner(world_.wrap(c.x + dx, c.y + dy)) == kPlayer) return true;
-            return false;
-        }
+        case MissionEvent::PositionExplored: return world_.seen(world_.wrap(e.a, e.b), kPlayer);
         case MissionEvent::WareAmount: return storeSum(true, e.a) >= e.b;
         case MissionEvent::PeopleAmount: return storeSum(false, e.a) >= e.b;
         case MissionEvent::HouseAmount: {
@@ -167,13 +160,13 @@ bool Game::missionEventDone(MissionEvent& e) {
             world_.setObject(world_.wrap(e.a, e.b), static_cast<u16>(e.c | 0xC800));
             updateBuildQualityNeighbourhood(world_, world_.wrap(e.a, e.b));
             return true;
-        case MissionEvent::ContactToPlayer:
-            // Contact = the two lands touch.
-            return ownedWith([&](NodePos p) {
-                for (int d = 0; d < kDirections; ++d)
-                    if (world_.owner(world_.neighbour(p, static_cast<Dir>(d))) == e.a) return true;
-                return false;
-            });
+        case MissionEvent::ContactToPlayer: {
+            // Contact: the player has seen land of that player.
+            for (int y = 0; y < world_.height(); ++y)
+                for (int x = 0; x < world_.width(); ++x)
+                    if (world_.owner({x, y}) == e.a && world_.seen({x, y}, kPlayer)) return true;
+            return false;
+        }
         default: return false;
     }
 }

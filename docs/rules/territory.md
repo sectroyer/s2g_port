@@ -89,3 +89,31 @@ south-east node. Flags and roads may only be placed on the player's own land.
 *Open:* the building footprint marking around a building's node (nine nodes
 from a direction table), the building field used for sorting, and destroying
 objects when land changes hands (not yet in the port).
+
+## Fog of war
+
+The owner layer's high bits record what the two human players have seen:
+bits 7 and 6 for player 0, bits 5 and 4 for player 1, one bit per triangle
+of the node. Computer players see everything.
+
+A node counts as explored when a triangle around it is seen.
+
+What reveals land:
+- a building that claims land, around it with its view radius (building
+  table byte 19: headquarters 12, barracks 11, guardhouse 12, watchtower 13,
+  fortress 14), whenever land is recomputed;
+- soldiers and other figures walking off-road, radius 4;
+- ships, radius 3 or 6.
+
+Revealing walks rings around the centre, like the work-place search. When
+land changes owner where player 0 can see it, player 0 has met that land's
+owner: the missions' "contact".
+
+*In the port:*
+- One bit per node and human player.
+- Rings reveal whole nodes; the original reveals triangle by triangle, so
+  the edges may differ.
+- Attacking and fighting soldiers reveal radius 4 every 8 steps.
+- Contact is "player 0 has seen land of that player".
+- Unseen nodes are drawn black, on the map and the minimap.
+

@@ -139,6 +139,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
 SDL_Vertex MapView::vertex(int nx, int ny, float u, float v, bool unlit) const {
     SDL_FPoint p = nodePos(nx, ny);
     float shade = (unlit ? 1.0f : shadeBrightness(world_.shading({wrapX(nx), wrapY(ny)}))) / kColorScale;
+    if (hidden(nx, ny)) shade = 0;  // not seen yet: black
     SDL_Vertex vx;
     vx.position = {(p.x - camX_) * zoom_, (p.y - camY_) * zoom_};
     vx.color = {shade, shade, shade, 1.0f};
@@ -259,6 +260,7 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
     };
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
+            if (hidden(x, y)) continue;
             int wx = wrapX(x), wy = wrapY(y);
             u16 word = world_.object({wx, wy});
             if ((word & 0xC000) == kObjectBuilding) {
@@ -293,6 +295,7 @@ void MapView::drawRoads(int x0, int y0, int x1, int y1) {
     verts_.clear();
     constexpr float kU0 = 192.5f, kU1 = 239.5f, kPatchU0 = 240.5f, kPatchU1 = 254.5f;
     auto light = [&](int nx, int ny, bool unlit) {
+        if (hidden(nx, ny)) return 0.0f;
         return (unlit ? 1.0f : shadeBrightness(world_.shading({wrapX(nx), wrapY(ny)}))) / kColorScale;
     };
     auto pushQuad = [&](const SDL_FPoint (&pts)[4], const float (&lit)[4], float v0, float u0, float u1, float vSpan) {
@@ -439,7 +442,7 @@ void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* car
 void MapView::drawFigures() {
     if (!figures_ || !jobsBob_) return;
     for (const Figure& f : figures_->all()) {
-        if (!f.used) continue;
+        if (!f.used || hidden(f.pos.x, f.pos.y)) continue;
         // Position: between the previous node and `pos`, by the step's progress.
         SDL_FPoint to = nodePos(f.pos.x, f.pos.y);
         SDL_FPoint at = to;
@@ -712,7 +715,7 @@ void MapView::drawBorders(int x0, int y0, int x1, int y1) {
         for (int x = x0; x <= x1; ++x) {
             NodePos w{wrapX(x), wrapY(y)};
             u8 bits = world_.influence(w) & 0x70;
-            if (!bits) continue;
+            if (!bits || hidden(x, y)) continue;
             u8 owner = world_.owner(w);
             if (owner >= 7) continue;
             SpriteCache* cache = nationCaches_[static_cast<std::size_t>(playerNation_[owner] & 3)].get();

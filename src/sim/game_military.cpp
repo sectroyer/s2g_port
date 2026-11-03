@@ -67,6 +67,25 @@ void Game::updateTerritory() {
     }
     recomputeTerritory(world_, sources);
     updateBuildQualityAll(world_);
+    // Buildings that claim land also look around (view radius, byte 19).
+    for (const Building& b : buildings_)
+        if (b.used && b.finished && buildingType(b.type).viewRadius() > 0 && (!buildingType(b.type).military() || b.occupied))
+            reveal({b.pos[0], b.pos[1]}, buildingType(b.type).viewRadius(), b.player);
+}
+
+void Game::reveal(NodePos c, int radius, int player) {
+    if (player < 0 || player > 1) return;
+    // Rings around the centre, like the game's ring walk.
+    NodePos p = world_.wrap(c.x, c.y);
+    world_.setSeen(p, player);
+    for (int i = 1; i <= radius; ++i) {
+        p = world_.neighbour(p, Dir::NorthWest);
+        for (int d = 0; d < kDirections; ++d)
+            for (int k = 0; k < i; ++k) {
+                p = world_.neighbour(p, static_cast<Dir>(d));
+                world_.setSeen(p, player);
+            }
+    }
 }
 
 // Every 32 steps: an occupied military building whose counter is past 20

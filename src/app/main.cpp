@@ -87,6 +87,8 @@ struct App {
     s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
+    int fogPlayer = -1;
+    std::uint64_t frame = 0;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
@@ -371,6 +373,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
+    if (!opts->computerAll && !opts->demo) {
+        app->fogPlayer = 0;  // fog of war for the human player
+        app->view->setViewer(0);
+    }
     app->view->setWorkAnimations(&app->anims, app->workPictures.size() ? &app->workPictures : nullptr);
     if (opts->music && !app->screenshotPath) app->sound = std::make_unique<s2::SoundPlayer>(app->soundArchive);
     if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
@@ -677,6 +683,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
     }
     if (app->music) app->music->update();
+    // The minimap follows the fog of war, about twice a second.
+    if (app->fogPlayer >= 0 && app->frame++ % 30 == 0) app->minimap->applyFog(app->game->world(), app->fogPlayer);
     {
         // Sound effects of what is on screen.
         auto events = app->game->takeSoundEvents();

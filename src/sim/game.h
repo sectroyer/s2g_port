@@ -216,7 +216,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 2;
+    static constexpr u32 kSaveVersion = 3;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -295,6 +295,9 @@ private:
     void requestSoldiers();
     void soldierArrived(Building& b, int job);
     void updateTerritory();
+    // Fog of war: `player` (0 or 1, the human players) sees every node within
+    // `radius` of `center`.
+    void reveal(NodePos center, int radius, int player);
     void promoteSoldiers();
     void startBuildingAnimation(Building& b);
     void advanceBuildingAnimations();

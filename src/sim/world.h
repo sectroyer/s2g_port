@@ -49,6 +49,11 @@ public:
     // Resources (map layer 11): bits 5-7 kind (0x20 water, 0x40 mountain, 0x80 fish),
     // bits 3-4 mountain resource (coal, iron, gold, granite), bits 0-2 amount.
     u8 resources(NodePos p) const { return resources_[idx(p)]; }
+    // Fog of war: whether human player 0 or 1 has seen the node (bit 0, bit 1).
+    bool seen(NodePos p, int player) const { return player < 2 ? (seen_[idx(p)] >> player) & 1 : true; }
+    void setSeen(NodePos p, int player) {
+        if (player < 2) seen_[idx(p)] = static_cast<u8>(seen_[idx(p)] | (1 << player));
+    }
 
     void setAltitude(NodePos p, u8 v) { altitude_[idx(p)] = v; }
     void setTerrain(NodePos p, u8 up, u8 down) { terrainUp_[idx(p)] = up, terrainDown_[idx(p)] = down; }
@@ -75,7 +80,7 @@ public:
     void serialize(A& a) {
         io(a, w_), io(a, h_), io(a, landscape_);
         io(a, altitude_), io(a, terrainUp_), io(a, terrainDown_), io(a, roads_), io(a, quality_), io(a, shading_);
-        io(a, owner_), io(a, influence_), io(a, resources_), io(a, objects_), io(a, starts_);
+        io(a, owner_), io(a, influence_), io(a, resources_), io(a, seen_), io(a, objects_), io(a, starts_);
     }
 
     // Terrain ids of the six triangles around a node, in the game's order.
@@ -88,7 +93,7 @@ private:
     }
 
     int w_ = 0, h_ = 0, landscape_ = 0;
-    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_, shading_, owner_, influence_, resources_;
+    Bytes altitude_, terrainUp_, terrainDown_, roads_, quality_, shading_, owner_, influence_, resources_, seen_;
     std::vector<u16> objects_;
     std::vector<StartPos> starts_;
 };

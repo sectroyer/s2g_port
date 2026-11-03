@@ -13,6 +13,7 @@ World::World(int width, int height, int landscape) : w_(width), h_(height), land
     owner_.assign(n, 7);
     influence_.assign(n, 0);
     resources_.assign(n, 0);
+    seen_.assign(n, 0);
     objects_.assign(n, 0);
 }
 

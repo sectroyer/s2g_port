@@ -52,6 +52,19 @@ Minimap::Minimap(SDL_Renderer* renderer, const MapFile& map, const LandscapeAsse
         }
     tex_ = createRgbaTexture(renderer, map.width, map.height, rgba);
     SDL_SetTextureBlendMode(tex_, SDL_BLENDMODE_NONE);
+    base_ = std::move(rgba);
+}
+
+void Minimap::applyFog(const World& world, int player) {
+    if (!tex_ || world.width() != mapW_ || world.height() != mapH_) return;
+    Bytes rgba = base_;
+    for (int y = 0; y < mapH_; ++y)
+        for (int x = 0; x < mapW_; ++x)
+            if (!world.seen({x, y}, player)) {
+                u8* o = &rgba[static_cast<std::size_t>((y * mapW_ + x) * 4)];
+                o[0] = o[1] = o[2] = 0;
+            }
+    SDL_UpdateTexture(tex_, nullptr, rgba.data(), mapW_ * 4);
 }
 
 Minimap::~Minimap() {

@@ -47,6 +47,7 @@ Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world
         }
     }
     updateBuildQualityAll(world_);
+    for (const auto& hq : headquarters_) reveal(hq.pos, buildingType(kBuildingHeadquarters).viewRadius(), hq.player);
     placeMapAnimals(map);
 }
 
@@ -103,6 +104,10 @@ void Game::tick() {
     burnSweep();
     if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
     if (mission_.active && (tick_ + 6) % 20 == 0) checkMission();
+    // Soldiers on their way look around them (radius 4).
+    if (tick_ % 8 == 0)
+        for (const Figure& f : figures_.all())
+            if (f.used && f.player < 2 && (f.state == FigureState::Attacking || f.state == FigureState::Fighting)) reveal(f.pos, 4, f.player);
     if ((tick_ + 4) % 32 == 0) promoteSoldiers();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
@@ -235,6 +240,7 @@ std::uint64_t Game::stateHash() const {
             h.byte(world_.owner(p));
             h.byte(world_.influence(p));
             h.byte(world_.resources(p));
+            h.byte(static_cast<u8>(world_.seen(p, 0) | world_.seen(p, 1) << 1));
         }
     for (std::size_t i = 0; i < network_.flagCount(); ++i)
         if (const Flag* f = network_.flag(static_cast<u16>(i))) {

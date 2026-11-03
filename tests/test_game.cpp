@@ -658,3 +658,17 @@ TEST_CASE("save game: a loaded game is the same and goes on the same") {
     CHECK_THROWS(h.load(junk));
     MESSAGE("saved game: " << saved.size() << " bytes");
 }
+
+TEST_CASE("fog of war: the headquarters and military buildings look around") {
+    Game g(flatMap(60, 60), 7);
+    CHECK(g.world().seen({30, 30}, 0));
+    CHECK(g.world().seen({38, 30}, 0));      // within the headquarters' view radius
+    CHECK_FALSE(g.world().seen({48, 30}, 0));
+    CHECK(g.world().seen({48, 30}, 3));      // computer players see everything
+    NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
+    NodePos guard{37, 30};
+    g.submit(cmd::PlaceBuilding{0, guard, 26});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    for (int t = 0; t < 8000 && !g.world().seen({48, 30}, 0); ++t) g.tick();
+    CHECK(g.world().seen({48, 30}, 0));  // the guardhouse sees 12 nodes around it
+}

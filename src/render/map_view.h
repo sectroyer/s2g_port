@@ -42,6 +42,8 @@ public:
     // Building-quality icons (map sprites 50..54) on the nodes of `player`'s
     // land; -1 hides them.
     void setQualityOverlay(int player) { qualityPlayer_ = player; }
+    // Fog of war for `player` (0 or 1): what it has not seen is black; -1 shows all.
+    void setViewer(int player) { viewer_ = player; }
     // Work animations (ROM_ANIM.DAT) and their pictures (CBOB/ROM_BOBS.LST).
     void setWorkAnimations(const Animations* anims, const ItemArchive* pictures);
 
@@ -85,6 +87,8 @@ private:
     void drawRoadPlan();
     void drawQuality(int x0, int y0, int x1, int y1);
     int qualityPlayer_ = -1;
+    int viewer_ = -1;
+    bool hidden(int x, int y) const { return viewer_ >= 0 && !world_.seen({wrapX(x), wrapY(y)}, viewer_); }
     int animFrame_ = 0;  // object animation counter of the current frame
     Visible visible_;
     const Animations* workAnims_ = nullptr;
