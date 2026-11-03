@@ -17,7 +17,8 @@
 // [ and ] choose the building, shown in the title; a click places it).
 // Alt+click on an enemy military building or headquarters attacks it with up
 // to 10 soldiers. The other players are played by the computer (--computer:
-// player 1 too, to watch). F5 saves the game, F9 loads it again.
+// player 1 too, to watch). F5 saves the game, F9 loads it again. C (or
+// --campaign) opens the campaign: the missions open so far.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -35,6 +36,7 @@
 #include "render/info_window.h"
 #include "render/menu_bar.h"
 #include "render/message_window.h"
+#include "render/campaign_window.h"
 #include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
@@ -81,6 +83,10 @@ struct App {
     s2::InfoWindow info;
     s2::MenuBar menu;
     s2::MessageWindow messages;
+    s2::CampaignWindow campaign;
+    s2::CampaignProgress progress;
+    int currentMission = -1;
+    bool wonNoted = false;
     s2::TextArchive missionTexts;
     std::unique_ptr<s2::MusicPlayer> music;
     s2::Animations anims;          // ROM_ANIM.DAT
@@ -117,6 +123,8 @@ struct Options {
     bool computerAll = false;  // player 0 is played by the computer too
     bool openAction = false;   // open the action window next to the headquarters (for screenshots)
     bool openInfo = false;     // open a building's window (for screenshots)
+    bool campaign = false;     // start with the campaign window
+    int campaignStart = -1;    // start mission N the way the campaign window does
     int openInfoType = s2::kBuildingHeadquarters;
     bool music = true;
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
@@ -143,6 +151,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--no-music") {
             o.music = false;
+            continue;
+        }
+        if (a == "--campaign") {
+            o.campaign = true;
             continue;
         }
         if (a == "--open-info") {
@@ -176,6 +188,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--load") o.load = *v;
         else if (a == "--save") o.save = *v;
         else if (a == "--mission") o.mission = std::stoi(*v);
+        else if (a == "--campaign-start") o.campaignStart = std::stoi(*v);
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -203,6 +216,9 @@ bool saveScreenshot(SDL_Renderer* ren, const std::string& path) {
 
 void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
+void fillCampaign(App& app);
+bool loadMission(App& app, int n);
+std::string userFile(const char* name);
 bool saveGameTo(const App& app, const std::string& path);
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
@@ -210,7 +226,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -425,6 +441,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
     if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
+    app->progress = s2::CampaignProgress::load(userFile("campaign.dat"));
+    app->currentMission = opts->mission;
+    if (opts->campaign) {
+        fillCampaign(*app);
+        app->campaign.open();
+    }
     app->game->takeSoundEvents();  // nothing from the steps run before the first frame
     app->buildMode = opts->buildMode;
     updateTitle(*app);
@@ -433,6 +455,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
     app->view->scrollBy(-static_cast<float>(w) / 2, -static_cast<float>(h) / 2);
 
+    if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
     *appstate = app.release();
     return SDL_APP_CONTINUE;
 }
@@ -447,6 +470,94 @@ void updateTitle(App& app) {
         title += "  [build: " + name + "]";
     }
     SDL_SetWindowTitle(app.window, title.c_str());
+}
+
+std::string userFile(const char* name) {
+    char* dir = SDL_GetPrefPath("s2g", "s2g");
+    std::string path = dir ? std::string(dir) + name : name;
+    SDL_free(dir);
+    return path;
+}
+
+// The campaign window: the Roman campaign's missions (0..9), by their maps' titles.
+void fillCampaign(App& app) {
+    std::vector<s2::CampaignWindow::Mission> list;
+    for (int n = 0; n < 10; ++n) {
+        char path[64];
+        std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", 200 + n);
+        std::string title = "?";
+        if (auto d = app.vfs->tryRead(path)) {
+            try {
+                title = s2::parseMap(*d).title;
+            } catch (const std::exception&) {
+            }
+        }
+        list.push_back({n, title, app.progress.open[static_cast<std::size_t>(n)]});
+    }
+    app.campaign.setMissions(std::move(list));
+}
+
+// Starts mission `n` in place of the current game: its map, graphics, script
+// and texts, a new view, the computer opponents it names.
+bool loadMission(App& app, int n) {
+    try {
+        char path[64];
+        std::snprintf(path, sizeof path, "DATA/MISSIONS/MIS_%04d.RTX", n);
+        auto script = s2::parseRtx(app.vfs->read(path));
+        std::string mapPath;
+        app.missionTexts = {};
+        for (const auto& c : script)
+            if (c.name == "GLOBAL_SET_MAP") {
+                std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", c.arg(0));
+                mapPath = path;
+            } else if (c.name == "LOAD_MISSION_TEXTS") {
+                std::snprintf(path, sizeof path, "DATA/TXT/MISS_%03d.ENG", c.arg(0));
+                if (auto t = app.vfs->tryRead(path)) app.missionTexts = s2::parseTextArchive(*t);
+            }
+        if (mapPath.empty()) return false;
+        app.view.reset();
+        app.minimap.reset();
+        app.map = s2::parseMap(app.vfs->read(mapPath));
+        app.landscape = s2::loadLandscape(*app.vfs, app.map.landscape);
+        app.nations = s2::loadNationSprites(*app.vfs, app.map.landscape);
+        app.game = std::make_unique<s2::Game>(app.map, 1);
+        app.game->setAnimations(&app.anims);
+        app.game->startMission(script);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "could not start mission %d: %s\n", n, e.what());
+        return false;
+    }
+    s2::NationSprites ns;
+    for (int i = 0; i < s2::kNations; ++i) ns.archives[static_cast<std::size_t>(i)] = &app.nations[static_cast<std::size_t>(i)];
+    float zoom = app.ui->scale();
+    app.view = std::make_unique<s2::MapView>(app.renderer, app.game->world(), app.landscape, &app.game->network(), ns);
+    std::array<int, 7> nations{};
+    for (int i = 0; i < 7; ++i) nations[static_cast<std::size_t>(i)] = app.map.nation[static_cast<std::size_t>(i)] & 3;
+    app.view->setPlayerNations(nations);
+    app.view->setBuildings(&app.game->buildings());
+    app.view->setFigures(&app.game->figures(), &app.jobs, &app.carriers, &app.game->wares());
+    app.view->setWorkAnimations(&app.anims, app.workPictures.size() ? &app.workPictures : nullptr);
+    app.view->setViewer(0);
+    app.view->setZoom(zoom);
+    app.fogPlayer = 0;
+    app.minimap = std::make_unique<s2::Minimap>(app.renderer, app.map, app.landscape);
+    app.minimap->applyFog(app.game->world(), 0);
+    app.ui->setMapArchive(&app.landscape.objects, &app.landscape.palette);
+    app.computers.clear();
+    for (int p : app.game->missionComputers())
+        if (p != 0) app.computers.emplace_back(p);
+    app.roadPlan.reset();
+    app.action.close();
+    app.info.close();
+    app.currentMission = n;
+    app.wonNoted = false;
+    app.baseTitle = "The Settlers II - " + s2::gameTextToUtf8(app.map.title);
+    updateTitle(app);
+    int w = 0, h = 0;
+    SDL_GetRenderOutputSize(app.renderer, &w, &h);
+    for (const auto& hq : app.game->headquarters())
+        if (hq.player == 0) app.view->centerScreenOn(hq.pos.x, hq.pos.y, w, h);
+    return true;
 }
 
 // The quick save: one file in the user's data folder.
@@ -494,6 +605,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 case SDLK_ESCAPE:
                     if (!app->roadPlan) return SDL_APP_SUCCESS;
                     app->roadPlan.reset();
+                    break;
+                case SDLK_C:
+                    fillCampaign(*app);
+                    app->campaign.open();
                     break;
                 case SDLK_F5:
                     if (saveGameTo(*app, quickSavePath())) std::fprintf(stderr, "saved to %s\n", quickSavePath().c_str());
@@ -585,6 +700,18 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     break;
                 }
+            }
+            if (app->campaign.isOpen()) {
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                float us = app->ui->scale();
+                bool inside = false;
+                if (auto m = app->campaign.click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside)) {
+                    if (loadMission(*app, *m)) app->campaign.close();
+                } else if (!inside) {
+                    app->campaign.close();
+                }
+                break;
             }
             if (app->messages.click()) break;  // a mission message is closed first
             if (app->info.isOpen()) {
@@ -710,6 +837,16 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
     app->messages.draw(*app->ui, app->missionTexts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    // A mission won opens up the next ones, and the campaign window comes up.
+    if (app->game->mission().won && !app->wonNoted && !app->messages.isOpen()) {
+        app->wonNoted = true;
+        for (s2::u16 m : app->game->mission().unlocked)
+            if (m < app->progress.open.size()) app->progress.open[m] = true;
+        app->progress.save(userFile("campaign.dat"));
+        fillCampaign(*app);
+        app->campaign.open();
+    }
+    app->campaign.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
         float mw = static_cast<float>(w) * kMinimapFraction;

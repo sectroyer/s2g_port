@@ -79,10 +79,19 @@ each watched event is checked, for the human player:
 - Messages appear one after another in a window.
 
 *Approximations:*
-- Explored means within 6 nodes of the player's land, since there is no
-  fog of war yet.
-- Contact means the two lands touch.
+- Explored and contact use the player's fog of war (land seen).
 - People are counted in the storehouses only.
 - The game does not wait for an open message.
 - The graphics-set, barrier, alliance and free-play commands are ignored.
-- Winning is noted but not yet saved for the campaign.
+
+## Campaign
+
+The game keeps one '0'/'1' character per mission (30 in all) in
+`SAVE\MISSION.DAT`; a '1' means the mission may be played. Mission 0 is
+always open. Winning a mission (its final event) opens the missions it names.
+
+The port keeps the same 30 characters in `campaign.dat` in the user's
+preferences folder. The campaign window (C, or `--campaign`) lists the ten
+Roman missions by map title, with the open ones selectable;
+`--campaign-start N` starts mission N directly. After a won mission and its
+last message, the progress is saved and the campaign window opens again.
