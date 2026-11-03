@@ -35,6 +35,9 @@ public:
     // Figures to draw and the carrier figure set (CARRIER.BOB).
     // jobs: JOBS.BOB, carriers: CARRIER.BOB (settlers carrying a ware).
     void setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares);
+    // A road being laid out (nodes from its start flag), drawn over the map;
+    // nullptr for none.
+    void setRoadPlan(const std::vector<NodePos>* nodes) { roadPlan_ = nodes; }
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -67,6 +70,8 @@ private:
     void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigures();
+    void drawRoadPlan();
+    const std::vector<NodePos>* roadPlan_ = nullptr;
     int wrapX(int x) const;
     int wrapY(int y) const;
 

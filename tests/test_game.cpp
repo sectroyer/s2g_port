@@ -430,3 +430,33 @@ TEST_CASE("economy: products go to the nearest storehouse") {
     CHECK(g.buildings()[1].stock.wares[0] >= 1);  // the wood went into the storehouse
     MESSAGE("first wood in the storehouse after " << t << " steps");
 }
+
+#include "sim/road_plan.h"
+
+TEST_CASE("road plan: laid out in segments, undone, built along its steps") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    RoadPlan plan(g.world(), g.network(), 0, hqFlag);
+    CHECK(plan.empty());
+    REQUIRE(plan.extendTo({hqFlag.x - 3, hqFlag.y}));
+    const std::size_t first = plan.steps().size();
+    REQUIRE(plan.extendTo({hqFlag.x - 5, hqFlag.y + 3}));
+    CHECK(plan.steps().size() > first);
+    CHECK_FALSE(plan.extendTo({hqFlag.x - 2, hqFlag.y}));  // would cross its own path
+    CHECK(plan.undo());
+    CHECK(plan.steps().size() == first);
+    REQUIRE(plan.extendTo({hqFlag.x - 6, hqFlag.y + 2}));
+    CHECK_FALSE(plan.extendTo({60, 60}));  // outside the player's land
+    g.submit(cmd::BuildRoad{0, hqFlag, plan.end(), RoadType::Normal, plan.steps()});
+    g.tick();
+    REQUIRE(g.network().roadCount() == 1);
+    const Road* r = g.network().road(0);
+    CHECK(r->nodes.size() + 2 == plan.nodes().size());
+    CHECK(g.network().flagAt(plan.end()));
+    // a second plan can end on that flag, and is finished there
+    RoadPlan back(g.world(), g.network(), 0, hqFlag);
+    REQUIRE(back.extendTo({hqFlag.x - 3, hqFlag.y - 3}));
+    REQUIRE(back.extendTo(plan.end()));
+    CHECK(back.endsOnFlag());
+    CHECK_FALSE(back.extendTo({hqFlag.x - 8, hqFlag.y}));
+}

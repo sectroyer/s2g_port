@@ -142,3 +142,21 @@ drawn at eight fixed slot offsets around it.
 Building-site markers for the viewing player's land use map sprites 50 (flag),
 51 (hut), 52 (house), 53 (castle; 55 if the upward terrain byte has bit 0x40,
 a harbour site) and 54 (mine).
+
+## Laying out a road
+
+A player lays out a road from one of their flags, segment by segment. Each
+click adds the route (the search above) from the current end to the clicked
+node. The road is built when it reaches another flag, or when the current
+end is chosen again; a flag is then placed there.
+
+- A road holds at most 100 nodes and may not cross itself.
+- Every node must be on the player's land.
+
+When the road is built, every intermediate node is checked again
+(passable, no road, no flag or building).
+
+In the port this is `RoadPlan` (`src/sim/road_plan.h`), which the user
+interface keeps while the road is laid out. The road is then built with a
+`BuildRoad` command carrying the steps.
+

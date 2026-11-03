@@ -45,6 +45,9 @@ struct BuildRoad {
     NodePos from;  // a flag of the player
     NodePos to;    // target node (a flag is placed there if needed)
     RoadType type = RoadType::Normal;
+    // If given, the road follows these steps from `from` (as laid out with a
+    // RoadPlan); `to` is then ignored.
+    std::vector<Dir> steps = {};
 };
 struct PlaceBuilding {
     int player;

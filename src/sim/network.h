@@ -55,6 +55,11 @@ public:
     // itself; places a flag at the target when it has none and one is allowed.
     RoadError connect(u16 startFlag, NodePos target, RoadType type, u16* outRoad = nullptr);
 
+    // Builds a road from a flag along given steps (as laid out by the player):
+    // every node on the way must take a road, the last one must be a flag or
+    // allow one (it is placed then).
+    RoadError buildAlong(u16 startFlag, const std::vector<Dir>& steps, RoadType type, u16* outRoad = nullptr);
+
     // Removes a road: unlinks both flags, then rewrites the road layer with
     // type 0 (clearing segments and node marks, updating building quality).
     bool removeRoad(u16 id);

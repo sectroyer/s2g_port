@@ -7,10 +7,12 @@
 //   s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z]
 //       [--center X,Y] [--screenshot OUT.bmp]
 // Controls: drag (any mouse button / touch) to scroll, wheel or +/- to zoom,
-// arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits.
-// Click a node to place a flag (player 1); click a flag to select it, then
-// click another node to build a road there; right click cancels;
-// Shift+click places a woodcutter's construction site.
+// arrow keys to scroll, M toggles the minimap (click it to jump), Esc quits
+// (when no road is being laid out).
+// Click a node to place a flag (player 1). Click a flag to start a road, then
+// click nodes to lay it out segment by segment; clicking a flag (or the
+// current end again) builds it. Backspace takes back the last segment, right
+// click or Esc cancels the road. Shift+click places a woodcutter's site.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -21,6 +23,7 @@
 #include "render/map_view.h"
 #include "render/minimap.h"
 #include "sim/game.h"
+#include "sim/road_plan.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -52,7 +55,7 @@ struct App {
     std::array<s2::ItemArchive, s2::kNations> nations;
     s2::BobSet jobs;
     s2::BobSet carriers;
-    std::optional<s2::NodePos> selectedFlag;
+    std::optional<s2::RoadPlan> roadPlan;  // a road being laid out
     float pressX = 0, pressY = 0;
     bool pressed = false;
     std::unique_ptr<s2::MapView> view;
@@ -215,6 +218,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         g.tick();
         for (int i = 0; i < 100; ++i) g.networkForTesting().countUse(0);
         for (int i = 0; i < opts->demoTicks; ++i) g.tick();
+        // A road being laid out north of the headquarters (shown, not built).
+        app->roadPlan.emplace(g.world(), g.network(), 0, hqFlag);
+        app->roadPlan->extendTo({hqFlag.x + 2, hqFlag.y - 4});
+        app->roadPlan->extendTo({hqFlag.x + 5, hqFlag.y - 6});
     }
     app->view->centerOnNode(cx, cy);
     int w = 0, h = 0;
@@ -232,7 +239,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
         case SDL_EVENT_KEY_DOWN:
             switch (ev->key.key) {
-                case SDLK_ESCAPE: return SDL_APP_SUCCESS;
+                case SDLK_ESCAPE:
+                    if (!app->roadPlan) return SDL_APP_SUCCESS;
+                    app->roadPlan.reset();
+                    break;
+                case SDLK_BACKSPACE:
+                    if (app->roadPlan && !app->roadPlan->undo()) app->roadPlan.reset();
+                    break;
                 case SDLK_LEFT: app->view->scrollBy(-kKeyScrollPx * density, 0); break;
                 case SDLK_RIGHT: app->view->scrollBy(kKeyScrollPx * density, 0); break;
                 case SDLK_UP: app->view->scrollBy(0, -kKeyScrollPx * density); break;
@@ -267,7 +280,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             app->pressed = false;
             if (!click) break;
             if (ev->button.button == SDL_BUTTON_RIGHT) {
-                app->selectedFlag.reset();
+                app->roadPlan.reset();
                 break;
             }
             int w = 0, h = 0;
@@ -275,17 +288,23 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             auto node = app->view->nodeAtScreen(sx, sy, w, h);
             if (!node) break;
             constexpr int kPlayer = 0;
-            const s2::RoadNetwork& net = app->game->network();
-            if (app->selectedFlag) {
-                if (!(*node == *app->selectedFlag))
-                    app->game->submit(s2::cmd::BuildRoad{kPlayer, *app->selectedFlag, *node});
-                app->selectedFlag.reset();
+            s2::Game& game = *app->game;
+            const s2::RoadNetwork& net = game.network();
+            if (app->roadPlan) {
+                s2::RoadPlan& plan = *app->roadPlan;
+                // Clicking the end again finishes the road there (a flag is placed).
+                bool finish = *node == plan.end() && !plan.empty();
+                if (!finish && plan.extendTo(*node)) finish = plan.endsOnFlag();
+                if (finish) {
+                    game.submit(s2::cmd::BuildRoad{kPlayer, plan.start(), plan.end(), plan.type(), plan.steps()});
+                    app->roadPlan.reset();
+                }
             } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
-                app->game->submit(s2::cmd::PlaceBuilding{kPlayer, *node, 0});  // woodcutter
-            } else if (net.flagAt(*node)) {
-                app->selectedFlag = *node;
+                game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, 0});  // woodcutter
+            } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {
+                app->roadPlan.emplace(game.world(), net, kPlayer, *node);
             } else {
-                app->game->submit(s2::cmd::PlaceFlag{kPlayer, *node});
+                game.submit(s2::cmd::PlaceFlag{kPlayer, *node});
             }
             break;
         }
@@ -311,6 +330,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
     for (int i = 0; i < steps; ++i) app->game->tick();
+    app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->draw(w, h, SDL_GetTicks());
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);

@@ -131,6 +131,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     drawBorders(x0, y0, x1, y1);
     drawObjects(x0, y0, x1, y1, timeMs);
     drawFigures();
+    drawRoadPlan();
 }
 
 SDL_Vertex MapView::vertex(int nx, int ny, float u, float v, bool unlit) const {
@@ -368,6 +369,36 @@ void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
         blit(sprites_->get(2200 + wareGraphic((*wares_)[w].type)),
              {p.x + static_cast<float>(kFlagWareX[i]), p.y - static_cast<float>(kFlagWareY[i])});
     }
+}
+
+void MapView::drawRoadPlan() {
+    if (!roadPlan_ || roadPlan_->empty()) return;
+    // Nodes are wrapped map coordinates; unwrap each next to the previous one.
+    std::vector<SDL_FPoint> pts;
+    NodePos prev = roadPlan_->front();
+    int ux = prev.x, uy = prev.y;
+    for (const NodePos& n : *roadPlan_) {
+        int dx = n.x - prev.x, dy = n.y - prev.y;
+        if (dx > world_.width() / 2) dx -= world_.width();
+        if (dx < -world_.width() / 2) dx += world_.width();
+        if (dy > world_.height() / 2) dy -= world_.height();
+        if (dy < -world_.height() / 2) dy += world_.height();
+        ux += dx, uy += dy;
+        prev = n;
+        SDL_FPoint p = nodePos(ux, uy);
+        pts.push_back({(p.x - camX_) * zoom_, (p.y - camY_) * zoom_});
+    }
+    SDL_SetRenderDrawColor(renderer_, 255, 230, 60, 255);
+    for (std::size_t i = 0; i + 1 < pts.size(); ++i)
+        for (float o = -1; o <= 1; ++o) {
+            SDL_RenderLine(renderer_, pts[i].x + o, pts[i].y, pts[i + 1].x + o, pts[i + 1].y);
+            SDL_RenderLine(renderer_, pts[i].x, pts[i].y + o, pts[i + 1].x, pts[i + 1].y + o);
+        }
+    // The current end.
+    const SDL_FPoint e = pts.back();
+    const float r = 3 * zoom_;
+    SDL_FRect box{e.x - r, e.y - r, 2 * r, 2 * r};
+    SDL_RenderFillRect(renderer_, &box);
 }
 
 void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares) {

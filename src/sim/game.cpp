@@ -117,7 +117,8 @@ void Game::execute(const Command& c) {
         void operator()(const cmd::BuildRoad& r) {
             auto from = g.network_.flagAt(r.from);
             if (!from || g.network_.flag(*from)->player != r.player) return;
-            auto route = findRoadRoute(g.world_, g.network_.flag(*from)->pos, r.to, r.type);
+            auto route = r.steps.empty() ? findRoadRoute(g.world_, g.network_.flag(*from)->pos, r.to, r.type)
+                                         : std::optional<std::vector<Dir>>(r.steps);
             if (!route) return;
             // Roads may only be built on the player's own land.
             NodePos p = g.network_.flag(*from)->pos;
@@ -126,7 +127,9 @@ void Game::execute(const Command& c) {
                 if (g.world_.owner(p) != r.player) return;
             }
             u16 road = kNone;
-            if (g.network_.connect(*from, r.to, r.type, &road) != RoadError::None) return;
+            RoadError err = r.steps.empty() ? g.network_.connect(*from, r.to, r.type, &road)
+                                            : g.network_.buildAlong(*from, r.steps, r.type, &road);
+            if (err != RoadError::None) return;
             // A helper from the nearest storehouse becomes the road's carrier.
             u16 storeId = g.nearestStorehouse(r.player, *from, [](const Building& st) { return st.stock.people[0] > 0; });
             if (storeId != kNone) {

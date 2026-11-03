@@ -120,6 +120,29 @@ RoadError RoadNetwork::connect(u16 startFlag, NodePos target, RoadType type, u16
     return addRoad(startFlag, *end, *route, type, outRoad);
 }
 
+RoadError RoadNetwork::buildAlong(u16 startFlag, const std::vector<Dir>& steps, RoadType type, u16* outRoad) {
+    const Flag* s = flag(startFlag);
+    if (!s || steps.empty() || steps.size() > 100) return RoadError::Invalid;
+    NodePos p = s->pos;
+    std::vector<NodePos> seen{p};
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        p = world_.neighbour(p, steps[i]);
+        if (std::find(seen.begin(), seen.end(), p) != seen.end()) return RoadError::Invalid;
+        seen.push_back(p);
+        if (i + 1 == steps.size()) break;
+        // Intermediate nodes: passable, no road, no flag or building.
+        if (!nodePassable(world_, p) || nodeHasRoad(world_, p) || world_.roads(p) != 0 || (world_.object(p) & 0x8000) ||
+            (world_.object(p) & 0xC000) == 0x4000)
+            return RoadError::Invalid;
+    }
+    auto end = flagAt(p);
+    if (!end) {
+        end = addFlag(p, s->player);
+        if (!end) return RoadError::Invalid;
+    }
+    return addRoad(startFlag, *end, steps, type, outRoad);
+}
+
 std::optional<u16> RoadNetwork::nextRoadToward(u16 from, u16 to) const {
     auto r = route(from, to);
     if (!r) return std::nullopt;
