@@ -105,3 +105,23 @@ TEST_CASE("game: HQ starting stock and construction sites") {
     // a mine needs mountain: refused on meadow
     CHECK_FALSE(g.buildingFits({24, 18}, 18));
 }
+
+TEST_CASE("figures: walking speeds and a carrier reaching its road") {
+    WalkSpeed ws;
+    CHECK(ws.next(10, 10) == 14);  // rotation starts at the second entry
+    CHECK(ws.next(10, 13) == 9);   // uphill
+    CHECK(ws.next(13, 10) == 24);  // downhill
+    CHECK(ws.next(10, 11) == 13);  // +1 counts as level
+
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::BuildRoad{0, hqFlag, {hqFlag.x - 6, hqFlag.y}});
+    g.tick();
+    REQUIRE(g.figures().all().size() == 1);
+    CHECK(g.buildings()[0].stock.people[0] == 51);  // one helper left the HQ
+    // 3 steps to the road's middle on level ground: about 3 * 17 ticks
+    int ticks = 0;
+    while (g.figures().all()[0].state != FigureState::OnRoad && ticks < 200) g.tick(), ++ticks;
+    CHECK(ticks >= 45);
+    CHECK(ticks <= 60);
+}
