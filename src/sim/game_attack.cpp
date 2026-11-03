@@ -146,40 +146,121 @@ void Game::soldierReady(u16 id, Figure& f) {
     a.hunter = did;
     a.state = FigureState::Fighting;
     a.workTimer = kFightRoundSteps + 8;  // the defender steps out first
-    a.task = 0;                          // round counter: even = attacker strikes
+    a.task = 0;                          // round counter: 0 = getting ready, then odd = attacker strikes
 }
 
 // One round every few steps: the striker's blow against the other (the game's
 // odds), a hit costs one hit point, the loser of the last point dies.
+namespace {
+
+// The game's fight animation table: per nation, rank (0..4) and side (0, 1)
+// seven record indices: blow, hit delay, block, two dodges, being hit, ready.
+constexpr u16 kFightAnims[4][5][2][7] = {
+    {{{3639, 0, 5481, 5492, 5503, 615, 5370}, {3694, 0, 460, 471, 482, 631, 5420}},
+     {{3650, 2, 5513, 5524, 5535, 647, 5380}, {3705, 2, 492, 502, 512, 663, 5430}},
+     {{3661, 4, 5545, 5556, 388, 679, 5390}, {3716, 4, 522, 533, 543, 695, 5440}},
+     {{3672, 2, 398, 409, 419, 711, 5400}, {3727, 2, 553, 564, 574, 727, 5450}},
+     {{3683, 0, 429, 440, 450, 773, 5410}, {3924, 0, 584, 595, 605, 789, 5460}}},
+    {{{4589, 0, 1442, 1453, 1464, 1867, 5370}, {4769, 0, 1599, 1610, 1679, 1883, 5420}},
+     {{4652, 0, 1474, 1485, 1496, 1899, 5380}, {4779, 0, 1689, 1700, 1711, 1915, 5430}},
+     {{4663, 3, 1506, 1517, 1527, 1931, 5390}, {4790, 3, 1721, 1732, 1742, 1947, 5440}},
+     {{4747, 2, 1537, 1548, 1558, 1963, 5400}, {4801, 2, 1752, 1763, 1773, 1979, 5450}},
+     {{4758, 0, 1568, 1579, 1589, 1995, 5410}, {4998, 0, 1836, 1846, 1857, 2011, 5460}}},
+    {{{4023, 0, 820, 831, 842, 1224, 5370}, {4203, 0, 1005, 1015, 1059, 1240, 5420}},
+     {{4086, 0, 852, 863, 874, 1256, 5380}, {4213, 0, 1069, 1080, 1091, 1272, 5430}},
+     {{4097, 3, 884, 923, 933, 1288, 5390}, {4224, 3, 1101, 1112, 1122, 1304, 5440}},
+     {{4181, 2, 943, 954, 964, 1320, 5400}, {4235, 2, 1132, 1143, 1153, 1394, 5450}},
+     {{4192, 0, 974, 985, 995, 1410, 5410}, {4432, 0, 1193, 1204, 1214, 1426, 5460}}},
+    {{{5115, 0, 2027, 2038, 2049, 2341, 5370}, {5326, 0, 2184, 2195, 2206, 2357, 5420}},
+     {{5179, 0, 2059, 2070, 2081, 2373, 5380}, {5337, 0, 2216, 2227, 2238, 2389, 5430}},
+     {{5220, 3, 2091, 2102, 2112, 2405, 5390}, {5348, 3, 2248, 2259, 2269, 2421, 5440}},
+     {{5304, 2, 2122, 2133, 2143, 2437, 5400}, {5359, 2, 2279, 2290, 2300, 2470, 5450}},
+     {{5315, 0, 2153, 2164, 2174, 2486, 5410}, {5470, 0, 2310, 2321, 2331, 2502, 5460}}},
+};
+enum FightAnim { kBlow = 0, kHitDelay = 1, kBlock = 2, kDodge = 3, kHit = 5, kReady = 6 };
+
+void startAnim(Figure& f, int record) {
+    f.animating = true;
+    f.animIndex = static_cast<u16>(record - 1);
+}
+
+}  // namespace
+
+// One round: the striker's blow against the other (the game's odds); a hit
+// costs one hit point, the loser of the last point falls. With the game's
+// animations a round lasts as long as its animations (the first round is the
+// two getting ready), otherwise a fixed time.
 void Game::fightRound(u16 id, Figure& f) {
-    if (--f.workTimer > 0) return;
-    f.workTimer = kFightRoundSteps;
     if (f.hunter >= figures_.all().size() || !figures_.all()[f.hunter].used) {
         f.state = FigureState::Attacking;
         f.hunter = kNone;
+        f.animating = false;
         return;
     }
     Figure& d = figures_.at(f.hunter);
-    Figure& striker = (f.task & 1) ? d : f;
-    Figure& other = (f.task & 1) ? f : d;
+    const bool animated = animations_ != nullptr;
+    if (animated) {
+        // The defender first steps out to the flag.
+        if (d.distance > 0 || !d.path.empty()) return;
+        for (Figure* x : {&f, &d})
+            if (x->animating) {
+                AnimStep st = advanceAnimation(*animations_, x->animIndex, x->animBack);
+                if (st.sound) soundEvents_.push_back({st.sound, x->pos});
+                if (st.ended) x->animating = false;
+            }
+        if (f.animating || d.animating) return;
+    } else if (--f.workTimer > 0) {
+        return;
+    } else {
+        f.workTimer = kFightRoundSteps;
+    }
+    // Who fell in the round just over?
+    if (f.hp <= 0 || d.hp <= 0) {
+        if (d.hp <= 0) {
+            if (d.building < buildings_.size() && buildings_[d.building].defendersOut > 0) --buildings_[d.building].defendersOut;
+            d = Figure{};
+            f.hunter = kNone;
+            f.state = FigureState::Attacking;  // at the flag again: next defender or the building
+        } else {
+            d.hunter = kNone;  // the defender goes back in
+            d.animating = false;
+            figures_.walk(d, Dir::NorthWest);
+            (void)id;
+            f = Figure{};
+        }
+        return;
+    }
+    const int nf = nations_[static_cast<std::size_t>(f.player % 8)] & 3, nd = nations_[static_cast<std::size_t>(d.player % 8)] & 3;
+    const int rf = rankOf(f), rd = rankOf(d);
+    // Side 0 is the attacker, side 1 the defender.
+    if (f.task == 0) {
+        ++f.task;
+        if (animated) startAnim(f, kFightAnims[nf][rf][0][kReady]), startAnim(d, kFightAnims[nd][rd][1][kReady]);
+        return;
+    }
+    const bool attackerStrikes = (f.task & 1) != 0;
     ++f.task;
+    Figure& striker = attackerStrikes ? f : d;
+    Figure& other = attackerStrikes ? d : f;
+    const int ns = attackerStrikes ? nf : nd, no = attackerStrikes ? nd : nf;
+    const int rs = attackerStrikes ? rf : rd, ro = attackerStrikes ? rd : rf;
+    const int ss = attackerStrikes ? 0 : 1, so = 1 - ss;
     const int attackValue = (static_cast<int>(striker.job) - 21) * 10 + 60;
     const int defendValue = (static_cast<int>(other.job) - 21) * 10 + 60;
-    if (attackValue <= static_cast<int>(rng_.below(131))) return;  // missed
-    if (defendValue > static_cast<int>(rng_.below(161))) return;   // blocked
-    if (--other.hp > 0) return;
-    // `other` falls.
-    const bool attackerWon = &other == &d;
-    if (attackerWon) {
-        if (d.building < buildings_.size() && buildings_[d.building].defendersOut > 0) --buildings_[d.building].defendersOut;
-        d = Figure{};
-        f.hunter = kNone;
-        f.state = FigureState::Attacking;  // at the flag again: next defender or the building
+    int reaction;
+    if (attackValue <= static_cast<int>(rng_.below(131))) {
+        reaction = kDodge + static_cast<int>(rng_.below(2));  // missed: a dodge
+    } else if (defendValue > static_cast<int>(rng_.below(161))) {
+        reaction = kBlock;
     } else {
-        d.hunter = kNone;  // the defender goes back in
-        figures_.walk(d, Dir::NorthWest);
-        (void)id;
-        f = Figure{};
+        reaction = kHit;
+        --other.hp;
+    }
+    if (animated) {
+        startAnim(striker, kFightAnims[ns][rs][ss][kBlow]);
+        int start = kFightAnims[no][ro][so][reaction];
+        if (reaction == kHit) start += kFightAnims[no][rs][ss][kHitDelay];  // the hit lands with the blow
+        startAnim(other, start);
     }
 }
 

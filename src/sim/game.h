@@ -245,6 +245,7 @@ private:
     std::vector<World::StartPos> headquarters_;
     std::vector<Building> buildings_;
     std::vector<Ware> wares_;
+    std::array<u8, 8> nations_{};  // each player's nation (map order: Romans, Vikings, Japanese, Africans)
     const Animations* animations_ = nullptr;
     std::vector<SoundEvent> soundEvents_;
 };

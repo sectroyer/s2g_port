@@ -100,8 +100,20 @@ The game's rules:
   strongest first, from the player's headquarters and military buildings
   within 20 nodes of the target. Each military building keeps one.
   The soldiers walk off-road to the target's flag.
-- Approximations: the 20-node range and one round every 16 steps. Fights
-  are not animated yet.
+- With the game's animations loaded, a round lasts as long as its
+  animations. The first round is both getting ready; then the striker plays
+  its blow and the other a dodge (after a miss, one of two at random), a
+  block, or being hit. The hit starts late by the striker's hit delay, so it
+  lands with the blow. Side 0 is the attacker, side 1 the defender.
+- The animations come from a table of seven record indices per nation, rank
+  and side: blow, hit delay, block, two dodges, being hit, ready.
+  Romans, rank 0: side 0 = 3639, 0, 5481, 5492, 5503, 615, 5370;
+  side 1 = 3694, 0, 460, 471, 482, 631, 5420 (the rest are in
+  `src/sim/game_attack.cpp`).
+- The sounds are 53 (blow) and 55 (being hit).
+- Approximations: the 20-node range; without animations one round every 16
+  steps; attackers waiting their turn stand on the flag instead of next to
+  it.
 
 ## Burning
 

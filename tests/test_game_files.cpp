@@ -290,3 +290,39 @@ TEST_CASE("game: a woodcutter fells with the game's animation") {
     CHECK(g.world().object(tree) == 0);
     MESSAGE("tree felled after " << t << " steps");
 }
+
+TEST_CASE("game: fights with the game's animations") {
+    REQUIRE_GAME_DIR(vfs);
+    Animations anims = parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
+    MapFile m;
+    m.width = 64, m.height = 40;
+    for (auto& l : m.layers) l.assign(64 * 40, 0);
+    for (auto& b : m.layers[MapFile::TerrainRsu]) b = 0x08;
+    for (auto& b : m.layers[MapFile::TerrainUsd]) b = 0x08;
+    for (auto& b : m.layers[MapFile::Altitude]) b = 10;
+    m.layers[MapFile::ObjectType][20 * 64 + 16] = 0x80;
+    m.layers[MapFile::ObjectType][20 * 64 + 44] = 0x80;
+    m.layers[MapFile::ObjectIndex][20 * 64 + 44] = 1;
+    Game g(m, 11);
+    g.setAnimations(&anims);
+    NodePos guard{36, 20};
+    g.submit(cmd::PlaceBuilding{1, guard, 26});
+    g.submit(cmd::BuildRoad{1, g.world().neighbour({44, 20}, Dir::SouthEast), g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    g.tick();
+    REQUIRE(g.buildings().size() == 3);
+    for (int t = 0; t < 8000 && g.buildings()[2].soldiers[0] < 3; ++t) g.tick();
+    REQUIRE(g.buildings()[2].soldiers[0] == 3);
+    const Road* road = g.network().road(0);
+    g.submit(cmd::RemoveRoad{1, road->nodes[road->nodes.size() / 2]});
+    g.tick();
+    g.submit(cmd::Attack{0, guard, 10});
+    int blows = 0, hits = 0, t = 0;
+    for (; t < 20000 && g.buildings()[2].player != 0; ++t) {
+        g.tick();
+        for (const auto& e : g.takeSoundEvents()) blows += e.sound == 53, hits += e.sound == 55;
+    }
+    CHECK(g.buildings()[2].player == 0);
+    CHECK(blows > 6);
+    CHECK(hits >= 9);  // at least three privates of 3 hit points each fell
+    MESSAGE("taken after " << t << " steps, " << blows << " blows, " << hits << " hits");
+}

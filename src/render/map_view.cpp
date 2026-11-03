@@ -441,6 +441,7 @@ void MapView::drawFigures() {
         SDL_FPoint at = to;
         int dir = f.walkDir ? static_cast<int>(*f.walkDir) : static_cast<int>(Dir::SouthEast);
         int frame = 0;
+        int walkingJob = -1;  // a work animation's walking frame: the job to draw
         if (f.walkDir && f.distance > 0) {
             NodePos from = world_.neighbour(f.pos, static_cast<Dir>((dir + 3) % kDirections));
             SDL_FPoint p0 = nodePos(from.x, from.y);
@@ -502,8 +503,10 @@ void MapView::drawFigures() {
                 if (r.value == 0xFFFF) continue;  // not shown (inside, or hidden)
                 at.x += r.dx, at.y += r.dy;
                 if (r.walking) {
+                    // The walking figure of job (low byte) facing (high byte).
                     dir = (r.value >> 8) % kDirections;
                     frame = animFrame_ & 7;
+                    walkingJob = r.value & 0xFF;
                 } else if (workPictures_) {
                     const Sprite* s = workPictures_->get(r.value, kPlayerColorBase + 4 * (f.player % 7));
                     if (s && s->texture) {
@@ -520,7 +523,7 @@ void MapView::drawFigures() {
         const BobSet* bob = jobsBob_;
         int setId = 0;
         int nation = playerNation_[static_cast<std::size_t>(f.player % 7)] & 3;
-        JobFigure jf = jobFigure(nation, static_cast<int>(f.job));
+        JobFigure jf = jobFigure(nation, walkingJob >= 0 ? walkingJob : static_cast<int>(f.job));
         if (f.ware != kNone && wares_ && f.ware < wares_->size() && carrierBob_) {
             bob = carrierBob_;
             setId = 1;

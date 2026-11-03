@@ -113,6 +113,7 @@ struct Options {
     bool openInfo = false;     // open a building's window (for screenshots)
     int openInfoType = s2::kBuildingHeadquarters;
     bool music = true;
+    bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -125,6 +126,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--fight-demo") {
+            o.fightDemo = true;
             continue;
         }
         if (a == "--no-music") {
@@ -191,7 +196,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -212,6 +217,20 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->screenshotPath = opts->screenshot;
     try {
         app->map = s2::parseMap(app->vfs->read(opts->map));
+        if (opts->fightDemo) {
+            // A flat meadow with two headquarters, 28 nodes apart.
+            s2::MapFile& m = app->map;
+            m.width = 64, m.height = 40, m.landscape = 0;
+            for (auto& l : m.layers) l.assign(64 * 40, 0);
+            for (auto& b : m.layers[s2::MapFile::TerrainRsu]) b = 0x08;
+            for (auto& b : m.layers[s2::MapFile::TerrainUsd]) b = 0x08;
+            for (auto& b : m.layers[s2::MapFile::Altitude]) b = 10;
+            for (auto& b : m.layers[s2::MapFile::Shading]) b = 64;
+            m.layers[s2::MapFile::ObjectType][20 * 64 + 16] = 0x80;
+            m.layers[s2::MapFile::ObjectType][20 * 64 + 44] = 0x80;
+            m.layers[s2::MapFile::ObjectIndex][20 * 64 + 44] = 1;
+            m.hqX[0] = 36, m.hqY[0] = 21;
+        }
         app->landscape = s2::loadLandscape(*app->vfs, app->map.landscape);
         app->nations = s2::loadNationSprites(*app->vfs, app->map.landscape);
         app->jobs = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));
@@ -353,6 +372,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->music = s2::createMusicPlayer();
         app->music->setSongs(std::move(songs));
         app->music->start();
+    }
+    if (opts->fightDemo) {
+        s2::Game& g = *app->game;
+        s2::NodePos guard{36, 20};
+        g.submit(s2::cmd::PlaceBuilding{1, guard, 26});
+        g.submit(s2::cmd::BuildRoad{1, g.world().neighbour({44, 20}, s2::Dir::SouthEast), g.world().neighbour(guard, s2::Dir::SouthEast)}, 1);
+        for (int t = 0; t < 8000 && !(g.buildings().size() > 2 && g.buildings()[2].soldiers[0] == 3); ++t) g.tick();
+        g.submit(s2::cmd::Attack{0, guard, 10});
+        for (int t = 0; t < opts->demoTicks; ++t) g.tick();
     }
     app->game->takeSoundEvents();  // nothing from the steps run before the first frame
     app->buildMode = opts->buildMode;
