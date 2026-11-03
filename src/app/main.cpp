@@ -12,7 +12,8 @@
 // Click a node to place a flag (player 1). Click a flag to start a road, then
 // click nodes to lay it out segment by segment; clicking a flag (or the
 // current end again) builds it. Backspace takes back the last segment, right
-// click or Esc cancels the road. Shift+click places a woodcutter's site.
+// click or Esc cancels the road. B toggles build mode (building-quality icons;
+// [ and ] choose the building, shown in the title; a click places it).
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include "core/config.h"
@@ -20,6 +21,7 @@
 #include "core/vfs.h"
 #include "formats/bob.h"
 #include "formats/map.h"
+#include "formats/text.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
 #include "sim/game.h"
@@ -56,6 +58,10 @@ struct App {
     s2::BobSet jobs;
     s2::BobSet carriers;
     std::optional<s2::RoadPlan> roadPlan;  // a road being laid out
+    bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
+    int buildType = 0;
+    s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
+    std::string baseTitle;
     float pressX = 0, pressY = 0;
     bool pressed = false;
     std::unique_ptr<s2::MapView> view;
@@ -76,6 +82,7 @@ struct Options {
     std::optional<std::string> screenshot;
     bool demo = false;
     int demoTicks = 40;
+    bool buildMode = false;
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -88,6 +95,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         };
         if (a == "--save-game-dir") {
             o.saveGameDir = true;
+            continue;
+        }
+        if (a == "--build-mode") {
+            o.buildMode = true;
             continue;
         }
         if (a == "--demo") {
@@ -126,12 +137,14 @@ bool saveScreenshot(SDL_Renderer* ren, const std::string& path) {
 
 }  // namespace
 
+void updateTitle(struct App& app);
+
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--build-mode]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -157,12 +170,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->jobs = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));
         app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/CARRIER.BOB"));
         app->game = std::make_unique<s2::Game>(app->map, 1);
+        if (auto t = app->vfs->tryRead("DATA/TXT/NAMES.ENG")) app->names = s2::parseTextArchive(*t);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init failed: %s", SDL_GetError());
     std::string title = "The Settlers II - " + s2::gameTextToUtf8(app->map.title);
+    app->baseTitle = title;
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (app->screenshotPath) flags |= SDL_WINDOW_HIDDEN;
     if (!SDL_CreateWindowAndRenderer(title.c_str(), kDefaultWindowW, kDefaultWindowH, flags, &app->window,
@@ -223,6 +238,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->roadPlan->extendTo({hqFlag.x + 2, hqFlag.y - 4});
         app->roadPlan->extendTo({hqFlag.x + 5, hqFlag.y - 6});
     }
+    app->buildMode = opts->buildMode;
+    updateTitle(*app);
     app->view->centerOnNode(cx, cy);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
@@ -230,6 +247,18 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
 
     *appstate = app.release();
     return SDL_APP_CONTINUE;
+}
+
+// Window title: the map, and in build mode the building that clicks place.
+void updateTitle(App& app) {
+    std::string title = app.baseTitle;
+    if (app.buildMode) {
+        std::string name = "building " + std::to_string(app.buildType);
+        std::size_t i = static_cast<std::size_t>(50 + app.buildType);
+        if (i < app.names.strings.size() && app.names.strings[i]) name = s2::gameTextToUtf8(*app.names.strings[i]);
+        title += "  [build: " + name + "]";
+    }
+    SDL_SetWindowTitle(app.window, title.c_str());
 }
 
 SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
@@ -255,6 +284,21 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 case SDLK_MINUS:
                 case SDLK_KP_MINUS: app->view->setZoom(app->view->zoom() / kZoomStep); break;
                 case SDLK_M: app->showMinimap = !app->showMinimap; break;
+                case SDLK_B:
+                    app->buildMode = !app->buildMode;
+                    app->roadPlan.reset();
+                    updateTitle(*app);
+                    break;
+                case SDLK_LEFTBRACKET:
+                case SDLK_RIGHTBRACKET:
+                    if (app->buildMode) {
+                        int step = ev->key.key == SDLK_RIGHTBRACKET ? 1 : -1;
+                        // Every type but the headquarters.
+                        do app->buildType = (app->buildType + step + s2::kBuildingTypes) % s2::kBuildingTypes;
+                        while (app->buildType == s2::kBuildingHeadquarters);
+                        updateTitle(*app);
+                    }
+                    break;
                 default: break;
             }
             break;
@@ -299,8 +343,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     game.submit(s2::cmd::BuildRoad{kPlayer, plan.start(), plan.end(), plan.type(), plan.steps()});
                     app->roadPlan.reset();
                 }
-            } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
-                game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, 0});  // woodcutter
+            } else if (app->buildMode) {
+                game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
             } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {
                 app->roadPlan.emplace(game.world(), net, kPlayer, *node);
             } else {
@@ -331,6 +375,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
     for (int i = 0; i < steps; ++i) app->game->tick();
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
+    app->view->setQualityOverlay(app->buildMode ? 0 : -1);
     app->view->draw(w, h, SDL_GetTicks());
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);

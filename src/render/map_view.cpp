@@ -129,6 +129,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     drawRoads(x0, y0, x1, y1);
     SDL_SetRenderColorScale(renderer_, 1.0f);
     drawBorders(x0, y0, x1, y1);
+    drawQuality(x0, y0, x1, y1);
     drawObjects(x0, y0, x1, y1, timeMs);
     drawFigures();
     drawRoadPlan();
@@ -369,6 +370,23 @@ void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
         blit(sprites_->get(2200 + wareGraphic((*wares_)[w].type)),
              {p.x + static_cast<float>(kFlagWareX[i]), p.y - static_cast<float>(kFlagWareY[i])});
     }
+}
+
+void MapView::drawQuality(int x0, int y0, int x1, int y1) {
+    if (qualityPlayer_ < 0 || !sprites_) return;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            NodePos n{wrapX(x), wrapY(y)};
+            if (world_.owner(n) != qualityPlayer_) continue;
+            int q = world_.quality(n) & 7;
+            if (q < 1 || q > 5) continue;
+            const Sprite* s = sprites_->get(49 + q);  // 50 flag, 51 hut, 52 house, 53 castle, 54 mine
+            if (!s || !s->texture) continue;
+            SDL_FPoint p = nodePos(x, y);
+            SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                          static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+            SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+        }
 }
 
 void MapView::drawRoadPlan() {

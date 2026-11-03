@@ -72,3 +72,23 @@ marks are removed with the building.
 the original starting stock, placing construction sites (size check, flag),
 finished buildings and sites drawn with sprite and shadow. Construction
 progress, workers, smoke and flags, and the footprint marks are still to do.
+
+## Building-quality icons and road markers
+
+The map archive (`MAP_<l>_Z.LST`) holds the icons shown while placing
+buildings and roads:
+
+| sprite | icon |
+|---|---|
+| 20–23, 40–46 | cursor markers (40–45 with the node's quality drawn in, 46 = nothing possible) |
+| 50, 51, 52, 53, 54 | flag, hut, house, castle, mine |
+| 55 | harbour |
+| 59 | skull |
+| 60 | road step: level |
+| 61–63 | road step uphill: slight, medium, steep (green, yellow, red) |
+| 64–66 | road step downhill: slight, medium, steep |
+| 67 | back to the previous node |
+
+In the port, build mode shows sprite `49 + quality` on every node of the
+player's land.
+

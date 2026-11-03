@@ -38,6 +38,9 @@ public:
     // A road being laid out (nodes from its start flag), drawn over the map;
     // nullptr for none.
     void setRoadPlan(const std::vector<NodePos>* nodes) { roadPlan_ = nodes; }
+    // Building-quality icons (map sprites 50..54) on the nodes of `player`'s
+    // land; -1 hides them.
+    void setQualityOverlay(int player) { qualityPlayer_ = player; }
     // Node closest to a screen point (accounts for altitude), or nullopt.
     std::optional<NodePos> nodeAtScreen(float sx, float sy, int screenW, int screenH) const;
     ~MapView();
@@ -71,6 +74,8 @@ private:
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigures();
     void drawRoadPlan();
+    void drawQuality(int x0, int y0, int x1, int y1);
+    int qualityPlayer_ = -1;
     const std::vector<NodePos>* roadPlan_ = nullptr;
     int wrapX(int x) const;
     int wrapY(int y) const;
