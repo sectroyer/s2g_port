@@ -317,3 +317,51 @@ TEST_CASE("production: a farm sows fields, they ripen and are harvested") {
     CHECK(t > 0);
     MESSAGE("first grain after " << t << " steps");
 }
+
+TEST_CASE("production: a mine needs food and uses up the mountain's resource") {
+    MapFile m = flatMap(40, 40);
+    // mountain terrain with coal around the mine site
+    for (int y = 19; y <= 25; ++y)
+        for (int x = 13; x <= 19; ++x) {
+            std::size_t i = static_cast<std::size_t>(y * 40 + x);
+            m.layers[MapFile::TerrainRsu][i] = 0x01;
+            m.layers[MapFile::TerrainUsd][i] = 0x01;
+            m.layers[MapFile::Resources][i] = 0x41;  // coal, amount 1
+        }
+    Game* g = nullptr;
+    int t = runProducer(m, 20, 11, 2, 20000, &g);
+    CHECK(t > 0);
+    MESSAGE("two coal after " << t << " steps");
+}
+
+TEST_CASE("production: a well draws water") {
+    MapFile m = flatMap(40, 40);
+    for (auto& r : m.layers[MapFile::Resources]) r = 0x21;
+    Game* g = nullptr;
+    int t = runProducer(m, 30, 9, 2, 20000, &g);
+    CHECK(t > 0);
+    MESSAGE("two water after " << t << " steps");
+}
+
+TEST_CASE("production: farm and well supply a donkey breeder") {
+    MapFile m = flatMap(48, 48);
+    for (auto& r : m.layers[MapFile::Resources]) r = 0x21;  // ground water everywhere
+    Game g(m, 7);
+    NodePos hq{24, 24};
+    NodePos hqFlag = g.world().neighbour(hq, Dir::SouthEast);
+    struct Site { NodePos pos; int type; };
+    std::vector<Site> sites{{{18, 26}, 6}, {{30, 26}, 30}, {{24, 30}, 8}};
+    for (const Site& s : sites) {
+        REQUIRE(g.buildingFits(s.pos, s.type));
+        g.submit(cmd::PlaceBuilding{0, s.pos, s.type});
+    }
+    g.tick();
+    for (const Site& s : sites) g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(s.pos, Dir::SouthEast)});
+    g.tick();
+    REQUIRE(g.network().roadCount() == 3);
+    const int donkeys = g.buildings()[0].stock.people[29];
+    int t = 0;
+    for (; t < 30000 && g.buildings()[0].stock.people[29] == donkeys; ++t) g.tick();
+    CHECK(g.buildings()[0].stock.people[29] > donkeys);
+    MESSAGE("first donkey after " << t << " steps");
+}

@@ -29,9 +29,14 @@ u16 treeObject(int species, int stage) {
 // started one step north-west of the previous ring's start and walked
 // east, south-east, south-west, west, north-west, north-east.
 template <typename Pred>
-std::vector<NodePos> spiralSearch(const World& w, NodePos centre, int radius, int maxCount, Pred pred) {
+std::vector<NodePos> spiralSearch(const World& w, NodePos centre, int radius, int maxCount, Pred pred,
+                                  bool withCentre = false) {
     std::vector<NodePos> found;
     NodePos p = centre;
+    if (withCentre && pred(p)) {
+        found.push_back(p);
+        if (static_cast<int>(found.size()) >= maxCount) return found;
+    }
     for (int i = 1; i <= radius; ++i) {
         p = w.neighbour(p, Dir::NorthWest);
         for (int d = 0; d < kDirections; ++d)
@@ -196,6 +201,9 @@ void Game::endCycle(Building& b) {
             b.alternate = !b.alternate;
             break;
         case 16: product = 30; break;  // shipyard: boats
+        case 8:  // donkey breeder: a donkey (job 29) for a busy road, else for the storehouse
+            if (Building* store = storehouseOf(b.player)) ++store->stock.people[29];
+            return;
         default: product = buildingType(b.type).product(); break;
     }
     if (product == 0xFF) return;
@@ -295,9 +303,38 @@ bool Game::startWork(u16 buildingId) {
         case 3: searches = {{Work::Fish, 8, 3, 2}}; exhaustible = true; break;
         case 6: searches = {{Work::Harvest, 2, 3, 7}, {Work::Sow, 2, 4, 30}}; break;
         case 4:  // hunter: needs animals, not yet
-        case 18: case 19: case 20: case 21:  // mines: need food and resources, not yet
         case 31:  // catapult
             return false;
+        case 18: case 19: case 20: case 21:  // gold, iron, coal and granite mines
+        case 30: {                           // well
+            if (b.exhausted) return false;
+            const bool well = b.type == 30;
+            if (!well && b.inputs[0] + b.inputs[1] + b.inputs[2] + b.inputs[3] < 1) return false;  // no food
+            // Resource kind and mountain resource the search wants.
+            static constexpr u8 kMineResource[4] = {0x10, 0x08, 0x00, 0x18};
+            const u8 kind = well ? 0x20 : 0x40;
+            const u8 sub = well ? 0x00 : kMineResource[b.type - 18];
+            auto found = spiralSearch(world_, home, 2, 1, [&](NodePos p) {
+                u8 r = world_.resources(p);
+                return (r & 0xE0) == kind && (r & 0x18) == sub && (r & 7) != 0;
+            }, true);
+            if (found.empty()) {
+                b.exhausted = true;  // reported once; the building stops for good
+                return false;
+            }
+            if (!well) {
+                // One unit of the resource and one food are used up.
+                world_.setResources(found[0], static_cast<u8>(world_.resources(found[0]) - 1));
+                for (int& food : b.inputs)
+                    if (food > 0) {
+                        --food;
+                        break;
+                    }
+            }
+            b.waiting = true;
+            b.waitCount = 0;
+            return true;
+        }
         default: {
             // Workshops (and the well): every input must be in store; one of
             // each is used up and the cycle starts. The worker stays inside.

@@ -192,6 +192,25 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         s2::NodePos site{hqFlag.x + 2, hqFlag.y + 3};
         g.submit(PlaceBuilding{0, site, 0});
         g.submit(BuildRoad{0, hqFlag, g.world().neighbour(site, s2::Dir::SouthEast)});
+        // A farm on the nearest spot around the headquarters where one fits.
+        g.tick(), g.tick();
+        bool farmPlaced = false;
+        for (int r = 4; r < 9 && !farmPlaced; ++r)
+            for (int dy = -r; dy <= r && !farmPlaced; ++dy)
+                for (int dx = -r; dx <= r && !farmPlaced; ++dx) {
+                    if (std::max(std::abs(dx), std::abs(dy)) != r) continue;
+                    s2::NodePos farm = g.world().wrap(hqFlag.x + dx, hqFlag.y + dy);
+                    if (!g.buildingFits(farm, 6) || g.world().owner(farm) != 0) continue;
+                    g.submit(PlaceBuilding{0, farm, 6});
+                    // Connected to the nearest flag that has a route to it.
+                    s2::NodePos farmFlag = g.world().neighbour(farm, s2::Dir::SouthEast);
+                    for (s2::NodePos from : {g.world().neighbour(site, s2::Dir::SouthEast), hqFlag})
+                        if (s2::findRoadRoute(g.world(), from, farmFlag, s2::RoadType::Normal)) {
+                            g.submit(BuildRoad{0, from, farmFlag}, g.currentTick() + 1);
+                            break;
+                        }
+                    farmPlaced = true;
+                }
         for (int i = 0; i < opts->demoTicks; ++i) g.tick();
     }
     app->view->centerOnNode(cx, cy);

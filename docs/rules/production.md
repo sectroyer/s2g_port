@@ -71,7 +71,11 @@ number of candidates, same-region flag):
 | 6 | forester | 6 | 8 |
 | 7 | quarry | 8 | 2 |
 | 9 | hunter | 21 | 1 |
-| 3, 4, 8, 10–13 | other figures | | |
+| 11 | well | 2 | 1 |
+| 12–15 | gold, iron, coal, granite mine | 2 | 1 |
+| 3, 4, 8, 10 | other figures | | |
+
+Kinds 11–15 test the building's own node first, then the rings.
 
 Ring i (1..radius) starts one step north-west of the previous ring's start
 and walks i steps each to the east, south-east, south-west, west,
@@ -94,7 +98,15 @@ random.
 - **Farm:** first harvest a ripe field (type 0xD0–0xD3, stage `index & 7` = 3;
   the farmer is job 7). If there is none, sow a field on a node where a tree
   could be planted (the sower is job 30).
-- **Quarry and fisher:** when the search finds nothing, they report it once
+- **Mines (18 gold, 19 iron, 20 coal, 21 granite):** need at least one
+  food in store (fish, bread or meat, bytes 8–10). The test is a mountain
+  resource (`r & 0xE0` = 0x40) of the mine's kind (`r & 0x18`: gold 0x10,
+  iron 0x08, coal 0x00, granite 0x18) with amount > 0. One unit of the
+  resource and the first food in store are used up and the cycle starts;
+  the miner stays inside.
+- **Well:** ground water (`r & 0xE0` = 0x20, `r & 0x18` = 0, amount > 0);
+  nothing is used up.
+- **Quarry, fisher, mines and well:** when the search finds nothing, they report it once
   and stop looking for good.
 
 The worker leaves through the building's flag and walks off-road to the
@@ -141,5 +153,8 @@ Woodcutter, forester, quarry, fisher and farm work as above:
 - The planted species per landscape.
 - The same-region check, which is replaced by the path search.
 
-Still to do: hunter (needs animals), mines (food and resources), donkey
-breeding, the well's own rule, and what is left of a harvested field.
+The donkey breeder's donkey goes to the storehouse (roads that need donkeys
+are not modelled yet).
+
+Still to do: hunter (needs animals), donkeys on busy roads, and what is
+left of a harvested field.

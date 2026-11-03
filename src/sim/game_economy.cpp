@@ -116,6 +116,13 @@ void Game::dispatch() {
 
 void Game::figureReady(u16 id) {
     Figure& f = figures_.at(id);
+    switch (f.state) {
+        case FigureState::GoingToWork:
+        case FigureState::GoingOut:
+        case FigureState::Working:
+        case FigureState::Returning: workerReady(id, f); return;  // building workers (any job, helpers too)
+        default: break;
+    }
     switch (f.job) {
         case FigureJob::Carrier: carrierReady(id, f); break;
         case FigureJob::Builder: builderReady(id, f); break;
