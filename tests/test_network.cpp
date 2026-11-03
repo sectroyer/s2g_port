@@ -110,3 +110,33 @@ TEST_CASE("network: a road used 100 times becomes a donkey road") {
     CHECK((w.roads({4, 8}) & 3) == static_cast<u8>(RoadType::Donkey));  // the road layer says so too
     CHECK_FALSE(net.countUse(roadId));  // only once
 }
+
+TEST_CASE("network: routes weigh road length, missing carriers and crowded flags") {
+    World w = meadow(30, 30);
+    RoadNetwork net(w);
+    auto a = net.addFlag({4, 8}, 0);
+    REQUIRE(a);
+    u16 direct = kNone, viaC1 = kNone, viaC2 = kNone;
+    REQUIRE(net.connect(*a, {12, 8}, RoadType::Normal, &direct) == RoadError::None);   // 7 nodes
+    auto b = net.flagAt({12, 8});
+    REQUIRE(b);
+    REQUIRE(net.connect(*a, {8, 12}, RoadType::Normal, &viaC1) == RoadError::None);
+    auto c = net.flagAt({8, 12});
+    REQUIRE(c);
+    REQUIRE(net.connect(*c, {12, 8}, RoadType::Normal, &viaC2) == RoadError::None);
+    const int lenDirect = static_cast<int>(net.road(direct)->nodes.size()) + 1;
+    const int lenVia = static_cast<int>(net.road(viaC1)->nodes.size() + net.road(viaC2)->nodes.size()) + 2;
+    REQUIRE(lenDirect < lenVia);
+    REQUIRE(lenVia < lenDirect + 10);
+    // no carriers anywhere: the shorter road wins
+    CHECK(net.nextRoadToward(*a, *b) == direct);
+    // the detour has carriers, the direct road not yet: the detour is cheaper
+    net.mutableRoad(viaC1)->carrierArrived = true;
+    net.mutableRoad(viaC2)->carrierArrived = true;
+    CHECK(net.nextRoadToward(*a, *b) == viaC1);
+    // a busy direct road (load) versus an idle detour
+    net.mutableRoad(direct)->carrierArrived = true;
+    CHECK(net.nextRoadToward(*a, *b) == direct);
+    net.mutableRoad(direct)->load = 20;
+    CHECK(net.nextRoadToward(*a, *b) == viaC1);
+}

@@ -215,6 +215,7 @@ void Game::carrierReady(u16 id, Figure& f) {
     const int last = roadEnd(*r);
     if (f.state == FigureState::GoingToRoad) {
         f.state = FigureState::OnRoad;
+        if (Road* mr = network_.mutableRoad(f.road)) mr->carrierArrived = true;
         f.roadIndex = 0;
         for (int i = 0; i <= last; ++i)
             if (roadNode(network_, *r, i) == f.pos) f.roadIndex = i;
@@ -228,7 +229,12 @@ void Game::carrierReady(u16 id, Figure& f) {
             if (f.roadIndex != f.target) return carrierStepToward(f, *r);
             // Looks for work every third step (staggered by figure).
             if ((tick_ + id) % 3 != 0) return;
-            if (carrierTakeWaiting(id, f, *r, 0) || carrierTakeWaiting(id, f, *r, last)) carrierStepToward(f, *r);
+            if (carrierTakeWaiting(id, f, *r, 0) || carrierTakeWaiting(id, f, *r, last)) {
+                if (Road* mr = network_.mutableRoad(f.road)) mr->load = std::min(255, mr->load + 1);
+                carrierStepToward(f, *r);
+            } else if (Road* mr = network_.mutableRoad(f.road)) {
+                mr->load = std::max(0, mr->load - 10);
+            }
             return;
         case kFetch: {
             if (f.roadIndex != f.target) return carrierStepToward(f, *r);

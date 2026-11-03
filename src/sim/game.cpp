@@ -196,6 +196,8 @@ std::uint64_t Game::stateHash() const {
             h.u16v(r->endFlag);
             h.byte(static_cast<u8>(r->type));
             h.u16v(static_cast<u16>(r->traffic));
+            h.byte(static_cast<u8>(r->load));
+            h.byte(static_cast<u8>(r->carrierArrived));
             h.u16v(r->donkey);
         }
     for (const Figure& f : figures_.all()) {

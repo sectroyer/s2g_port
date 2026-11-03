@@ -123,37 +123,36 @@ RoadError RoadNetwork::connect(u16 startFlag, NodePos target, RoadType type, u16
 std::optional<u16> RoadNetwork::nextRoadToward(u16 from, u16 to) const {
     if (!flag(from) || !flag(to)) return std::nullopt;
     if (from == to) return kNone;
-    // Distances from the destination, then the neighbour road that is shortest.
+    constexpr int kMaxCost = 250;
     constexpr int kInf = 1 << 30;
-    std::vector<int> dist(flags_.size(), kInf);
+    // Cheapest-first search from `from`, remembering the first road taken.
+    std::vector<int> cost(flags_.size(), kInf);
+    std::vector<u16> firstRoad(flags_.size(), kNone);
     std::vector<bool> done(flags_.size(), false);
-    dist[to] = 0;
-    auto length = [&](u16 r) { return static_cast<int>(roads_[r].nodes.size()) + 1; };
+    cost[from] = 0;
     for (;;) {
         u16 best = kNone;
-        for (std::size_t i = 0; i < dist.size(); ++i)
-            if (!done[i] && dist[i] < kInf && (best == kNone || dist[i] < dist[best])) best = static_cast<u16>(i);
-        if (best == kNone || best == from) break;
+        for (std::size_t i = 0; i < cost.size(); ++i)
+            if (!done[i] && cost[i] < kInf && (best == kNone || cost[i] < cost[best])) best = static_cast<u16>(i);
+        if (best == kNone) return std::nullopt;
+        if (best == to) return firstRoad[to];
         done[best] = true;
         const Flag& f = flags_[best];
         for (int d = 0; d < kDirections; ++d) {
             u16 n = f.neighbourFlag[static_cast<std::size_t>(d)];
             u16 r = f.road[static_cast<std::size_t>(d)];
-            if (n == kNone || r == kNone) continue;
-            dist[n] = std::min(dist[n], dist[best] + length(r));
+            if (n == kNone || r == kNone || done[n]) continue;
+            const Road& road = roads_[r];
+            int c = cost[best] + static_cast<int>(road.nodes.size()) + 1;
+            c += road.carrierArrived ? road.load : 10;  // no carrier yet: +10
+            int wares = 0;
+            for (u16 w : flags_[n].wares) wares += w != kNone;
+            if (wares > 4) c += wares - 3;  // crowded flag
+            if (c > kMaxCost || c >= cost[n]) continue;
+            cost[n] = c;
+            firstRoad[n] = best == from ? r : firstRoad[best];
         }
     }
-    if (dist[from] >= kInf) return std::nullopt;
-    const Flag& f = flags_[from];
-    u16 bestRoad = kNone;
-    int bestDist = kInf;
-    for (int d = 0; d < kDirections; ++d) {
-        u16 n = f.neighbourFlag[static_cast<std::size_t>(d)];
-        u16 r = f.road[static_cast<std::size_t>(d)];
-        if (n == kNone || r == kNone || dist[n] >= kInf) continue;
-        if (dist[n] + length(r) < bestDist) bestDist = dist[n] + length(r), bestRoad = r;
-    }
-    return bestRoad;
 }
 
 bool RoadNetwork::countUse(u16 id) {

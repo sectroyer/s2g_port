@@ -33,13 +33,21 @@ not known yet.
 
 ## Routing
 
-Every ware at a flag knows the road it leaves by next. In the port this is
-the first road of the shortest way to the destination's flag, counting road
-length in nodes. It is chosen again at every flag. Wares without a way
-(after a road was removed) try again at the next dispatch round.
+Every ware at a flag knows the road it leaves by next. The game finds it
+with a cheapest-first search over flags, up to a total cost of 250. With
+the options used for wares, going along a road into a flag costs:
 
-*Approximation:* the original's route search (with its cost for roads that
-are busy or have donkeys) has not been matched yet.
+- the road's node count + 1;
+- **+10** if the road has no carrier yet (road byte +1 bit 4 is clear);
+  otherwise **+ the road's load** (byte +3);
+- **+ (n − 3)** if the flag entered holds n > 4 wares.
+
+The road's load changes in the carrier's idle check every 3 steps: +1
+(at most 255) when the carrier finds a ware waiting for its road, −10
+(at least 0) when it does not. A further option allows sea routes.
+
+The port recomputes the next road at every flag, and again for wares
+whose way was lost when a road was removed.
 
 ## Busy roads and donkeys
 

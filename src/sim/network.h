@@ -29,6 +29,8 @@ struct Road {
     u16 donkey = kNone;    // second carrier on a busy road
     int traffic = 0;       // wares picked up; at 100 the road gets a donkey
     bool donkeyOnTheWay = false;
+    bool carrierArrived = false;  // a carrier serves it (else routes add 10)
+    int load = 0;                 // carriers' recent finds: +1 per ware found, -10 per empty look
     u16 startFlag = kNone;
     u16 endFlag = kNone;
     std::vector<NodePos> nodes;  // intermediate nodes (without the two flags)
@@ -69,8 +71,9 @@ public:
     Flag* mutableFlag(u16 id) { return id < flags_.size() && flags_[id].used ? &flags_[id] : nullptr; }
     std::optional<u16> flagAt(NodePos p) const;
 
-    // First road on the shortest way (road length in nodes) from flag `from`
-    // to flag `to`: kNone when already there, nullopt when unreachable.
+    // First road on the cheapest way from flag `from` to flag `to` (the game's
+    // costs, see docs/rules/economy.md): kNone when already there, nullopt
+    // when unreachable within the cost limit of 250.
     std::optional<u16> nextRoadToward(u16 from, u16 to) const;
 
     std::size_t flagCount() const { return flags_.size(); }
