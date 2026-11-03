@@ -102,6 +102,7 @@ void Game::tick() {
     growTrees();
     burnSweep();
     if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
+    if (mission_.active && (tick_ + 6) % 20 == 0) checkMission();
     if ((tick_ + 4) % 32 == 0) promoteSoldiers();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
@@ -144,6 +145,7 @@ void Game::execute(const Command& c) {
         }
         void operator()(const cmd::PlaceBuilding& b) {
             if (b.type < 0 || b.type >= kBuildingTypes || b.type == kBuildingHeadquarters) return;
+            if (!g.buildingAllowed(b.player, b.type)) return;
             if (g.world_.owner(b.pos) != b.player || !g.buildingFits(b.pos, b.type)) return;
             g.addBuilding(b.player, b.pos, b.type, false);
         }

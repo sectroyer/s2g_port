@@ -326,3 +326,39 @@ TEST_CASE("game: fights with the game's animations") {
     CHECK(hits >= 9);  // at least three privates of 3 hit points each fell
     MESSAGE("taken after " << t << " steps, " << blows << " blows, " << hits << " hits");
 }
+
+#include "formats/rtx.h"
+#include "sim/ai.h"
+
+TEST_CASE("game: the first mission is set up and its first goals are reached") {
+    REQUIRE_GAME_DIR(vfs);
+    auto script = parseRtx(vfs->read("DATA/MISSIONS/MIS_0000.RTX"));
+    int map = -1;
+    for (const auto& c : script)
+        if (c.name == "GLOBAL_SET_MAP") map = c.arg(0);
+    REQUIRE(map == 200);
+    MapFile m = parseMap(vfs->read("DATA/MAPS/MISS200.WLD"));
+    Game g(m, 4);
+    g.startMission(script);
+    CHECK(g.mission().textFile == 1);
+    CHECK(g.buildingAllowed(0, 0));       // woodcutter
+    CHECK(g.buildingAllowed(0, 5));       // sawmill
+    CHECK_FALSE(g.buildingAllowed(0, 1)); // forester: later
+    const Building& hq = g.buildings()[0];
+    CHECK(hq.stock.wares[1] == 15);  // the mission's boards, not the usual start stock
+    CHECK(hq.stock.people[0] == 40);
+    // A computer player plays it for a while.
+    ComputerPlayer ai(0);
+    std::vector<MissionMessage> messages;
+    for (int t = 0; t < 30000 && !g.buildingAllowed(0, 1); ++t) {
+        ai.update(g);
+        g.tick();
+        for (auto& msg : g.takeMissionMessages()) messages.push_back(msg);
+    }
+    REQUIRE(messages.size() >= 2);
+    CHECK(messages[0].textA == 0);  // the opening diary entry
+    bool forester = false;  // woodcutter, sawmill and quarry built: on to the forester
+    for (const auto& msg : messages) forester = forester || msg.textA == 2;
+    CHECK(forester);
+    CHECK(g.buildingAllowed(0, 1));
+}

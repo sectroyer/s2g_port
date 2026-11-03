@@ -34,6 +34,8 @@
 #include "render/action_window.h"
 #include "render/info_window.h"
 #include "render/menu_bar.h"
+#include "render/message_window.h"
+#include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
 #include "platform/music.h"
@@ -78,6 +80,8 @@ struct App {
     s2::ActionWindow action;
     s2::InfoWindow info;
     s2::MenuBar menu;
+    s2::MessageWindow messages;
+    s2::TextArchive missionTexts;
     std::unique_ptr<s2::MusicPlayer> music;
     s2::Animations anims;          // ROM_ANIM.DAT
     s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
@@ -116,6 +120,7 @@ struct Options {
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
+    int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
 };
 
 std::optional<Options> parseArgs(int argc, char** argv) {
@@ -168,6 +173,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--ticks") o.demoTicks = std::stoi(*v);
         else if (a == "--load") o.load = *v;
         else if (a == "--save") o.save = *v;
+        else if (a == "--mission") o.mission = std::stoi(*v);
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -202,7 +208,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -222,7 +228,22 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->vfs = std::make_unique<s2::Vfs>(*dir);
     app->screenshotPath = opts->screenshot;
     try {
-        app->map = s2::parseMap(app->vfs->read(opts->map));
+        std::vector<s2::RtxCommand> script;
+        std::string mapPath = opts->map;
+        if (opts->mission >= 0) {
+            char path[64];
+            std::snprintf(path, sizeof path, "DATA/MISSIONS/MIS_%04d.RTX", opts->mission);
+            script = s2::parseRtx(app->vfs->read(path));
+            for (const auto& c : script)
+                if (c.name == "GLOBAL_SET_MAP") {
+                    std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", c.arg(0));
+                    mapPath = path;
+                } else if (c.name == "LOAD_MISSION_TEXTS") {
+                    std::snprintf(path, sizeof path, "DATA/TXT/MISS_%03d.ENG", c.arg(0));
+                    if (auto t = app->vfs->tryRead(path)) app->missionTexts = s2::parseTextArchive(*t);
+                }
+        }
+        app->map = s2::parseMap(app->vfs->read(mapPath));
         if (opts->fightDemo) {
             // A flat meadow with two headquarters, 28 nodes apart.
             s2::MapFile& m = app->map;
@@ -242,6 +263,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->jobs = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));
         app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/CARRIER.BOB"));
         app->game = std::make_unique<s2::Game>(app->map, 1);
+        if (!script.empty()) app->game->startMission(script);
         if (auto t = app->vfs->tryRead("DATA/TXT/NAMES.ENG")) app->names = s2::parseTextArchive(*t);
         app->uiAssets = s2::loadUiAssets(*app->vfs);
         if (auto d = app->vfs->tryRead("DATA/ANIMDAT/ROM_ANIM.DAT")) {
@@ -332,8 +354,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->roadPlan->extendTo({hqFlag.x + 5, hqFlag.y - 6});
     }
     // Every player but the human one (0) is played by the computer.
-    for (const auto& hq : app->game->headquarters())
-        if (hq.player != 0 || opts->computerAll) app->computers.emplace_back(hq.player);
+    if (opts->mission >= 0) {
+        // In a mission, the players the mission names are played by the computer.
+        for (int p : app->game->missionComputers())
+            if (p != 0) app->computers.emplace_back(p);
+        if (opts->computerAll) app->computers.emplace_back(0);
+    } else {
+        for (const auto& hq : app->game->headquarters())
+            if (hq.player != 0 || opts->computerAll) app->computers.emplace_back(hq.player);
+    }
     if (opts->computerAll && !opts->demo)
         for (int i = 0; i < opts->demoTicks; ++i) {
             for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
@@ -551,6 +580,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     break;
                 }
             }
+            if (app->messages.click()) break;  // a mission message is closed first
             if (app->info.isOpen()) {
                 bool inside = false;
                 float us = app->ui->scale();
@@ -667,6 +697,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
+    app->messages.draw(*app->ui, app->missionTexts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
         float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
         float mw = static_cast<float>(w) * kMinimapFraction;

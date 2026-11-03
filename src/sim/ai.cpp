@@ -56,6 +56,7 @@ void ComputerPlayer::think(Game& game) {
     if (sites >= kMaxSites) return;
     for (const Want& w : kPlan) {
         if (have[static_cast<std::size_t>(w.type)] >= w.count) continue;
+        if (!game.buildingAllowed(player_, w.type)) continue;  // a mission may not allow it yet
         if (build(game, w.type)) return;
         // A military building that cannot be placed should not block the rest.
     }

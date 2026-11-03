@@ -5,6 +5,8 @@
 #include "sim/network.h"
 #include "sim/wares.h"
 #include "formats/anim.h"
+#include "formats/rtx.h"
+#include "sim/mission.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -192,6 +194,16 @@ public:
     void setAnimations(const Animations* a) { animations_ = a; }
     const Animations* animations() const { return animations_; }
 
+    // Missions: set the game up from a mission script and watch its events
+    // (every 20 steps, like the game). Messages are queued for the UI.
+    void startMission(const std::vector<RtxCommand>& script);
+    const MissionState& mission() const { return mission_; }
+    std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
+    // Computer players a mission asks for (player numbers).
+    const std::vector<int>& missionComputers() const { return missionComputers_; }
+    // Whether `player` may build `type` (missions allow buildings step by step).
+    bool buildingAllowed(int player, int type) const { return allowed_[static_cast<std::size_t>(player & 7)][static_cast<std::size_t>(type & 31)]; }
+
     // Sounds started since the last call (sound id, where).
     struct SoundEvent {
         int sound;
@@ -204,7 +216,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 1;
+    static constexpr u32 kSaveVersion = 2;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -234,6 +246,7 @@ private:
         io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
+        io(a, mission_), io(a, missionComputers_), io(a, allowed_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -316,7 +329,18 @@ private:
     std::vector<World::StartPos> headquarters_;
     std::vector<Building> buildings_;
     std::vector<Ware> wares_;
-    std::array<u8, 8> nations_{};  // each player's nation (map order: Romans, Vikings, Japanese, Africans)
+    std::array<u8, 8> nations_{};
+    MissionState mission_;
+    std::vector<MissionMessage> missionMessages_;
+    std::vector<int> missionComputers_;
+    std::array<std::array<bool, 32>, 8> allowed_ = [] {
+        std::array<std::array<bool, 32>, 8> a{};
+        for (auto& p : a) p.fill(true);
+        return a;
+    }();
+    void checkMission();
+    bool missionEventDone(MissionEvent& e);
+    MissionEvent* missionEvent(int id);  // each player's nation (map order: Romans, Vikings, Japanese, Africans)
     const Animations* animations_ = nullptr;
     std::vector<SoundEvent> soundEvents_;
 };

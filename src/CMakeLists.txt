@@ -15,6 +15,7 @@ add_library(s2formats STATIC
   formats/text.cpp
   formats/xmidi.cpp
   formats/anim.cpp
+  formats/rtx.cpp
 )
 target_include_directories(s2formats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2formats PUBLIC s2core PRIVATE s2_warnings)
@@ -43,6 +44,7 @@ add_library(s2sim STATIC
   sim/game_animals.cpp
   sim/game_military.cpp
   sim/game_attack.cpp
+  sim/game_mission.cpp
   sim/building_types.cpp
   sim/territory.cpp
   sim/figures.cpp
@@ -61,6 +63,7 @@ if(S2_BUILD_GAME)
     render/info_window.cpp
     render/menu_bar.cpp
     render/sound.cpp
+    render/message_window.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)

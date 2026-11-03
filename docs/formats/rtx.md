@@ -1,0 +1,90 @@
+# Mission scripts (RTX)
+
+`DATA/MISSIONS/MIS_nnnn.RTX`: 0000–0009 and 1000–1019. Plain text in the
+game's encoding, CR LF lines.
+
+- `[GLOBAL_MAP_SETTINGS]`, `[MAPCOMMANDS]` and `[ENDE]` start sections.
+- `!COMMAND a, b, ...` lines carry integer arguments, separated by blanks or
+  commas.
+- The map is `DATA/MAPS/MISSnnn.WLD` (from `GLOBAL_SET_MAP`).
+- The texts are `DATA/TXT/MISS_nnn.ENG` (from `LOAD_MISSION_TEXTS`).
+
+## Commands
+
+The game numbers the commands 1–41 in this order. Arguments in brackets:
+
+| command | arguments | effect |
+|---|---|---|
+| LOAD_MISSION_TEXTS | n | texts `DATA/TXT/MISS_nnn` |
+| SET_ACT_PLAYER | player | the player the next commands are for |
+| SET_HOUSE | type, x, y | a finished building |
+| ADD_WARE | ware, count | into the player's headquarters |
+| ADD_PEOPLE | job, count | into the player's headquarters |
+| ENABLE_HOUSE / DISABLE_HOUSE | type | allow / forbid it, for every player |
+| ENABLE_ALL_HOUSES | | |
+| ADD_ANIMAL | species, count, x, y | |
+| GLOBAL_ADD_COMPUTER_PLAYER | player, character | a computer opponent |
+| GLOBAL_SET_MAP | n | the map `MISSnnn.WLD` |
+| GLOBAL_SET_BOBS / PATTERN / PALETTE / MAPBOBS / HQ_BOBS | | graphics sets |
+| GLOBAL_SET_COMPUTER_BARRIER / ALLIANCE | | computer behaviour |
+| FM_MAX_PLAYER / FM_MAX_HUMAN / FM_HQ_POS / FM_CHARACTER | | free-play maps |
+| MET_POSITION_OCCUPIED / MET_POSITION_EXPLORED | id, next, x, y, text, goal, radius | |
+| MET_CLEAR_ACT_EVENTS | | nothing is watched any more |
+| MET_ADD_AS_ACT_EVENT | id | the event is watched |
+| MET_END_EVENT | id, next, count, e1, e2, e3, e4, text, goal | |
+| MET_HOUSE_AMOUNT | id, next, type, amount, text, goal | |
+| MET_PEOPLE_AMOUNT | id, next, job, amount, text, goal | |
+| MET_WARE_AMOUNT | id, next, ware, amount, text, goal | |
+| MET_LAND_SIZE | id, next, nodes, text, goal | |
+| MET_CONTACT_TO_PLAYER | id, next, player, text, goal | |
+| MET_FOUND_GOLD / IRON / COAL / GRANITE / WATER | id, next, text, goal | |
+| MET_HOUSE_ENABLING | id, t1 … t6 | building types allowed when it happens (255 = none) |
+| MET_DIRECT_EVENT | id, next, text, goal | happens at once |
+| MET_SET_FINAL_EVENT | id, m1, m2, m3 | winning it opens missions m1–m3 |
+| MET_SET_MAP_ELEMENT | id, x, y, element | puts map object `element \| 0xC800` there |
+
+`text` is the story text of the mission's text file; its goal is the text
+after it (text + 1). `goal` numbers the goals (1, 2, 3, …). 255 or −1 means
+none. In texts, `@` breaks lines.
+
+## Events
+
+Up to 40 events are watched. Every 20 steps (step counter + 6 ≡ 0 mod 20),
+each watched event is checked, for the human player:
+
+- **Conditions:**
+  - occupied: the node is the player's land;
+  - explored: the player has seen it;
+  - amounts: the player has at least that many wares, buildings or people;
+  - land size: at least that many nodes;
+  - found: a geologist found that resource;
+  - contact: the player has met that player;
+  - end events: their counter has reached `count`.
+- **When the condition is met:**
+  1. Its text is shown, if it has one. The game waits while another
+     message is open.
+  2. Its building types are allowed.
+  3. Its `next` event's counter goes up by one.
+  4. An end event's events e1–e4 are watched from now on.
+  5. A final event wins the mission: it is noted in `SAVE\MISSION.DAT`
+     and opens missions m1–m3.
+  6. It is no longer watched.
+
+## In the port
+
+`--mission N` plays mission N:
+- The map's own headquarters is kept: a SET_HOUSE for a headquarters the
+  player already has is skipped.
+- The mission's stock replaces the usual start stock.
+- Messages appear one after another in a window.
+
+*Approximations:*
+- Explored means within 6 nodes of the player's land, since there is no
+  fog of war yet.
+- Found means the resource lies in the player's land, since there are no
+  geologists yet.
+- Contact means the two lands touch.
+- People are counted in the storehouses only.
+- The game does not wait for an open message.
+- The graphics-set, barrier, alliance and free-play commands are ignored.
+- Winning is noted but not yet saved for the campaign.
