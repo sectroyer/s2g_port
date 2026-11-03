@@ -100,10 +100,10 @@ std::optional<std::vector<Dir>> Figures::pathToRoad(NodePos from, u16 roadId) co
     return steps;
 }
 
-std::optional<u16> Figures::sendCarrier(int player, NodePos from, u16 road) {
+std::optional<u16> Figures::sendCarrier(int player, NodePos from, u16 road, FigureJob job) {
     auto path = pathToRoad(from, road);
     if (!path) return std::nullopt;
-    u16 id = spawn(player, FigureJob::Carrier, FigureState::GoingToRoad, from, *path);
+    u16 id = spawn(player, job, FigureState::GoingToRoad, from, *path);
     Figure& f = figures_[id];
     f.road = road;
     // Index of the middle node it walks to (see pathToRoad).

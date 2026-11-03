@@ -211,6 +211,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                         }
                     farmPlaced = true;
                 }
+        // The first road is busy from the start, so it gets a donkey.
+        g.tick();
+        for (int i = 0; i < 100; ++i) g.networkForTesting().countUse(0);
         for (int i = 0; i < opts->demoTicks; ++i) g.tick();
     }
     app->view->centerOnNode(cx, cy);

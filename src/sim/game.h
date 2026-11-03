@@ -106,6 +106,8 @@ public:
     std::uint64_t currentTick() const { return tick_; }
     const World& world() const { return world_; }
     const RoadNetwork& network() const { return network_; }
+    // Direct access for tests and the demo (bypasses the command queue).
+    RoadNetwork& networkForTesting() { return network_; }
     const Figures& figures() const { return figures_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
     const std::vector<Building>& buildings() const { return buildings_; }

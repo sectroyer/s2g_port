@@ -100,6 +100,7 @@ void Game::tick() {
     if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
+    if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
     for (u16 id : figures_.step()) figureReady(id);
     ++tick_;
 }
@@ -192,6 +193,8 @@ std::uint64_t Game::stateHash() const {
             h.u16v(r->startFlag);
             h.u16v(r->endFlag);
             h.byte(static_cast<u8>(r->type));
+            h.u16v(static_cast<u16>(r->traffic));
+            h.u16v(r->donkey);
         }
     for (const Figure& f : figures_.all()) {
         h.byte(static_cast<u8>(f.state));

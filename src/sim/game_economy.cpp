@@ -107,6 +107,19 @@ void Game::dispatch() {
     }
     requestWorkers();
     supplyInputs();
+    // Donkey roads without a donkey get one from the storehouse.
+    for (std::size_t i = 0; i < network_.roadCount(); ++i) {
+        Road* r = network_.mutableRoad(static_cast<u16>(i));
+        if (!r || r->type != RoadType::Donkey || r->donkey != kNone || r->donkeyOnTheWay) continue;
+        const Flag* start = network_.flag(r->startFlag);
+        Building* store = start ? storehouseOf(start->player) : nullptr;
+        if (!store || store->stock.people[29] <= 0) continue;
+        const Flag* storeFlag = network_.flag(store->flag);
+        auto id = storeFlag ? figures_.sendCarrier(start->player, storeFlag->pos, static_cast<u16>(i), FigureJob::Donkey) : std::nullopt;
+        if (!id) continue;
+        --store->stock.people[29];
+        r->donkey = *id;
+    }
     for (Ware& w : wares_)
         if (w.used && w.flag != kNone && w.nextRoad == kNone && w.carrier == kNone) {
             auto r = network_.nextRoadToward(w.flag, buildings_[w.destination].flag);
@@ -125,7 +138,8 @@ void Game::figureReady(u16 id) {
     }
     switch (f.job) {
         case FigureJob::Animal: animalReady(id, f); break;
-        case FigureJob::Carrier: carrierReady(id, f); break;
+        case FigureJob::Carrier:
+        case FigureJob::Donkey: carrierReady(id, f); break;
         case FigureJob::Builder: builderReady(id, f); break;
         default: workerReady(id, f); break;
     }
@@ -192,7 +206,7 @@ void Game::carrierReady(u16 id, Figure& f) {
     if (!r) {
         // Its road is gone: it returns to the storehouse's stock.
         if (f.ware != kNone) wares_[f.ware] = Ware{};
-        if (Building* hq = storehouseOf(f.player)) ++hq->stock.people[kJobHelper];
+        if (Building* hq = storehouseOf(f.player)) ++hq->stock.people[static_cast<std::size_t>(f.job)];
         f = Figure{};
         return;
     }
@@ -231,6 +245,7 @@ void Game::carrierReady(u16 id, Figure& f) {
             }
             wares_[wid].flag = kNone;
             f.ware = wid;
+            network_.countUse(f.road);  // busy roads get a donkey
             f.task = kCarry;
             f.target = f.roadIndex == 0 ? last : 0;
             return carrierStepToward(f, *r);

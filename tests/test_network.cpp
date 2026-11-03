@@ -91,3 +91,22 @@ TEST_CASE("network: remove a road and reuse its id") {
     REQUIRE(net.addRoad(*a, *b, std::vector<Dir>(4, Dir::East), RoadType::Normal, &id2) == RoadError::None);
     CHECK(id2 == id);
 }
+
+TEST_CASE("network: a road used 100 times becomes a donkey road") {
+    World w = meadow(20, 20);
+    RoadNetwork net(w);
+    auto a = net.addFlag({4, 8}, 0);
+    REQUIRE(a);
+    u16 roadId = kNone;
+    REQUIRE(net.connect(*a, {10, 8}, RoadType::Normal, &roadId) == RoadError::None);
+    for (int i = 0; i < 99; ++i) CHECK_FALSE(net.countUse(roadId));
+    net.decayTraffic();  // 98
+    CHECK_FALSE(net.countUse(roadId));
+    CHECK(net.countUse(roadId));  // the 100th
+    const Road* r = net.road(roadId);
+    CHECK(r->type == RoadType::Donkey);
+    CHECK(net.flag(r->startFlag)->type == 2);
+    CHECK(net.flag(r->endFlag)->type == 2);
+    CHECK((w.roads({4, 8}) & 3) == static_cast<u8>(RoadType::Donkey));  // the road layer says so too
+    CHECK_FALSE(net.countUse(roadId));  // only once
+}

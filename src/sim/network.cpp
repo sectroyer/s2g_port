@@ -156,4 +156,20 @@ std::optional<u16> RoadNetwork::nextRoadToward(u16 from, u16 to) const {
     return bestRoad;
 }
 
+bool RoadNetwork::countUse(u16 id) {
+    Road* r = mutableRoad(id);
+    if (!r || r->type != RoadType::Normal || r->donkey != kNone) return false;
+    if (++r->traffic < 100) return false;
+    r->type = RoadType::Donkey;
+    placeRoad(world_, flags_[r->startFlag].pos, stepsOf(*r), RoadType::Donkey);
+    for (u16 f : {r->startFlag, r->endFlag})
+        if (flags_[f].type == 1) flags_[f].type = 2;
+    return true;
+}
+
+void RoadNetwork::decayTraffic() {
+    for (Road& r : roads_)
+        if (r.used && r.type == RoadType::Normal && r.traffic > 0) --r.traffic;
+}
+
 }  // namespace s2

@@ -19,12 +19,16 @@ struct Flag {
     std::array<u16, kDirections> neighbourFlag{kNone, kNone, kNone, kNone, kNone, kNone};
     std::array<u16, kDirections> road{kNone, kNone, kNone, kNone, kNone, kNone};
     std::array<u16, kFlagWareSlots> wares{kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone};
+    u8 type = 1;  // 1 normal, 2 on a donkey road (drawn with the second flag sprites)
 };
 
 struct Road {
     bool used = false;
     RoadType type = RoadType::Normal;
     u16 carrier = kNone;
+    u16 donkey = kNone;    // second carrier on a busy road
+    int traffic = 0;       // wares picked up; at 100 the road gets a donkey
+    bool donkeyOnTheWay = false;
     u16 startFlag = kNone;
     u16 endFlag = kNone;
     std::vector<NodePos> nodes;  // intermediate nodes (without the two flags)
@@ -52,6 +56,13 @@ public:
     // Removes a road: unlinks both flags, then rewrites the road layer with
     // type 0 (clearing segments and node marks, updating building quality).
     bool removeRoad(u16 id);
+
+    // Counts one ware picked up on a normal road; at 100 the road becomes a
+    // donkey road (road layer type 2, its flags type 2). True when it did.
+    bool countUse(u16 road);
+    // Every 500 steps the traffic of normal roads goes down by one.
+    void decayTraffic();
+    Road* mutableRoad(u16 id) { return id < roads_.size() && roads_[id].used ? &roads_[id] : nullptr; }
 
     const Flag* flag(u16 id) const { return id < flags_.size() && flags_[id].used ? &flags_[id] : nullptr; }
     const Road* road(u16 id) const { return id < roads_.size() && roads_[id].used ? &roads_[id] : nullptr; }

@@ -41,6 +41,40 @@ length in nodes. It is chosen again at every flag. Wares without a way
 *Approximation:* the original's route search (with its cost for roads that
 are busy or have donkeys) has not been matched yet.
 
+## Busy roads and donkeys
+
+Road record byte +1 holds a 2-bit state (1 normal road, 2 donkey road) and
++0x10 a traffic counter. +2 is the carrier and +4 the donkey.
+
+- Every time a carrier picks up a ware on a normal road with no donkey,
+  the counter goes up. At 100 the road becomes a donkey road: the road
+  layer is rewritten with type 2 (drawn wider), flags of type 1 at both
+  ends become type 2 (flag sprites 120+), and a donkey (job 29) is
+  requested for it.
+- Every 500 steps (step counter + 1 ≡ 0 mod 500) the counter of every
+  normal road goes down by one.
+- A donkey is a second carrier with the same rules.
+- Drawing: a donkey is map archive sprite `2000 + 8 * dir + frame`, its
+  shadow 2048, 2049, 2050 (directions 0–2, repeated for 3–5). A carried
+  ware is map sprite `2350 + graphic`, offset per direction and frame by
+  two 48-entry tables (x − 140, y − 80).
+
+*In the port:* all of the above. Donkeys come from the storehouse's stock
+when a dispatch round finds a donkey road without one. The original also
+counts figures walking along a road.
+
+## Ware requests (the original's timing)
+
+- **Every 240 steps:** each occupied workshop asks for at most one input
+  ware. It picks the input with the lowest (in store + on the way) that is
+  below its capacity. It asks right away if that input has nothing at all;
+  otherwise only when no ware is on the way to the building.
+- **Every 80 steps:** the queue of ware requests is served by a storehouse
+  that has the ware.
+
+*In the port:* dispatch runs every 8 steps and sends one ware per building
+and round. Matching the timing above is still to do.
+
 ## Construction
 
 A construction site needs a builder (job 19) and its materials. The building

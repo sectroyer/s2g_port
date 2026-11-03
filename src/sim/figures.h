@@ -21,7 +21,7 @@ private:
 };
 
 // Job ids are the game's (names: NAMES.ENG strings 120 + id).
-enum class FigureJob : u8 { Carrier = 0, Woodcutter = 1, Forester = 3, Hunter = 6, Builder = 19, Animal = 0xF0 };
+enum class FigureJob : u8 { Carrier = 0, Woodcutter = 1, Forester = 3, Hunter = 6, Builder = 19, Donkey = 29, Animal = 0xF0 };
 
 enum class FigureState : u8 {
     Idle,          // standing at `pos`
@@ -76,7 +76,7 @@ public:
 
     // A carrier for `road`: leaves the storehouse at `from` (a flag node),
     // walks along roads to the road's middle and stays there.
-    std::optional<u16> sendCarrier(int player, NodePos from, u16 road);
+    std::optional<u16> sendCarrier(int player, NodePos from, u16 road, FigureJob job = FigureJob::Carrier);
 
     // A settler of `job` walking from flag node `from` along `path`.
     u16 spawn(int player, FigureJob job, FigureState state, NodePos from, std::vector<Dir> path);

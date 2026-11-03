@@ -350,15 +350,16 @@ void MapView::drawFlag(u16 flagId, SDL_FPoint p, int animFrame) {
     // Flag sprites 100..107 (type 2: 120.., type 3: 140..), shadows 10 later;
     // frame = (flag id + animation counter) & 7.
     int frame = ((flagId & 7) + animFrame) & 7;
+    const int flagBase = f->type == 2 ? 120 : 100;
     auto blit = [&](const Sprite* s, SDL_FPoint at) {
         if (!s) return;
         SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
                       static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
         SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
     };
-    const Sprite* shadow = cache->get(110 + frame);
+    const Sprite* shadow = cache->get(flagBase + 10 + frame);
     if (shadow && shadow->shadow) blit(shadow, p);
-    blit(cache->get(100 + frame, kPlayerColorBase + 4 * (f->player % 7)), p);
+    blit(cache->get(flagBase + frame, kPlayerColorBase + 4 * (f->player % 7)), p);
     // Wares lying at the flag: map sprite 2200 + the ware's graphic, at the slot's offset.
     if (!wares_ || !sprites_) return;
     for (int i = 0; i < kFlagWareSlots; ++i) {
@@ -411,6 +412,32 @@ void MapView::drawFigures() {
             const Sprite* shadow = sprites_->get(kAnimalSpriteBase + sp.shadowBase + sp.shadowPerDir[static_cast<std::size_t>(dir)]);
             if (shadow && shadow->shadow && !(f.task & kAnimalDead)) blitAt(shadow);
             blitAt(sprites_->get(kAnimalSpriteBase + body));
+            continue;
+        }
+        if (f.job == FigureJob::Donkey) {
+            // Donkeys: map archive 2000 + 8 * dir + frame, shadows 2048..2050,
+            // a carried ware at map sprite 2350 + its graphic.
+            if (!sprites_) continue;
+            static constexpr u16 kShadow[6] = {2048, 2049, 2050, 2048, 2049, 2050};
+            static constexpr s8 kWareX[48] = {-1, -2, -3, -2, -1, 0,  1,  0,  -3, -2, -1, -1, -2, -3, -4, -3,
+                                              -3, -3, -3, -2, -1, -1, -1, -2, 0,  0,  0,  1,  2,  2,  2,  1,
+                                              3,  2,  2,  2,  3,  4,  4,  4,  2,  1,  0,  1,  2,  3,  4,  3};
+            static constexpr s8 kWareY[48] = {-8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,
+                                              -10, -10, -10, -11, -11, -11, -10, -10, -13, -12, -12, -13, -13, -12, -12, -13,
+                                              -13, -12, -12, -13, -13, -12, -12, -12, -10, -9,  -8,  -9,  -10, -9,  -9,  -10};
+            auto blitAt = [&](const Sprite* s, float dx, float dy) {
+                if (!s || !s->texture) return;
+                SDL_FRect dst{(at.x + dx - static_cast<float>(s->nx) - camX_) * zoom_, (at.y + dy - static_cast<float>(s->ny) - camY_) * zoom_,
+                              static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+                SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+            };
+            const Sprite* shadow = sprites_->get(kShadow[dir]);
+            if (shadow && shadow->shadow) blitAt(shadow, 0, 0);
+            blitAt(sprites_->get(2000 + 8 * dir + frame), 0, 0);
+            if (f.ware != kNone && wares_ && f.ware < wares_->size()) {
+                int k = 8 * dir + frame;
+                blitAt(sprites_->get(2350 + wareGraphic((*wares_)[f.ware].type)), kWareX[k], kWareY[k]);
+            }
             continue;
         }
         // Which figure set and block: a carrier with a ware uses CARRIER.BOB

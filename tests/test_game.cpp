@@ -392,3 +392,18 @@ TEST_CASE("animals: a dense forest gets new animals") {
     }
     CHECK(animals == 1);
 }
+
+TEST_CASE("economy: a busy road gets a donkey from the headquarters") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::BuildRoad{0, hqFlag, {hqFlag.x - 6, hqFlag.y}});
+    g.tick();
+    const int donkeys = g.buildings()[0].stock.people[29];
+    for (int i = 0; i < 100; ++i) g.networkForTesting().countUse(0);
+    CHECK(g.network().road(0)->type == RoadType::Donkey);
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK(g.buildings()[0].stock.people[29] == donkeys - 1);
+    int onRoad = 0;
+    for (const Figure& f : g.figures().all()) onRoad += f.used && f.job == FigureJob::Donkey && f.state == FigureState::OnRoad;
+    CHECK(onRoad == 1);
+}
