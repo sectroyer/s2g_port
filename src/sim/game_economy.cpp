@@ -106,7 +106,7 @@ void Game::dispatch() {
         }
     }
     requestWorkers();
-    putOutProducts();
+    supplyInputs();
     for (Ware& w : wares_)
         if (w.used && w.flag != kNone && w.nextRoad == kNone && w.carrier == kNone) {
             auto r = network_.nextRoadToward(w.flag, buildings_[w.destination].flag);
@@ -127,8 +127,19 @@ void Game::deliver(u16 wareId) {
     Ware& w = wares_[wareId];
     Building& b = buildings_[w.destination];
     int k = materialIndex(w.type);
-    if (!b.finished && k >= 0) ++b.delivered[static_cast<std::size_t>(k)];
-    else ++b.stock.wares[w.type];
+    if (!b.finished && k >= 0) {
+        ++b.delivered[static_cast<std::size_t>(k)];
+    } else if (b.type != kBuildingHeadquarters) {
+        const BuildingTypeInfo& info = buildingType(b.type);
+        for (std::size_t i = 0; i < 4; ++i)
+            if (info.input(static_cast<int>(i)) == w.type) {
+                ++b.inputs[i];
+                if (b.inputsOrdered[i] > 0) --b.inputsOrdered[i];
+                break;
+            }
+    } else {
+        ++b.stock.wares[w.type];
+    }
     w = Ware{};
 }
 

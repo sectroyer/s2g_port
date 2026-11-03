@@ -124,27 +124,88 @@ void Game::requestWorkers() {
     }
 }
 
-// Products waiting in buildings go onto their flag, addressed to the storehouse.
-void Game::putOutProducts() {
+// Storehouses send workshops their input wares, up to what each stores.
+void Game::supplyInputs() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
-        if (!b.used || b.output <= 0) continue;
-        int ware = buildingType(b.type).product();
-        u16 store = storehouseIndexOf(b.player);
-        if (ware == 0xFF || store == kNone) continue;
-        if (newWare(b.player, ware, b.flag, store)) --b.output;
+        if (!b.used || !b.finished || b.type == kBuildingHeadquarters) continue;
+        const BuildingTypeInfo& info = buildingType(b.type);
+        if (info.category() != 1) continue;
+        Building* store = storehouseOf(b.player);
+        if (!store) continue;
+        for (std::size_t k = 0; k < 4; ++k) {
+            int ware = info.input(static_cast<int>(k));
+            if (ware == 0xFF || ware >= kWareTypes) continue;
+            if (b.inputs[k] + b.inputsOrdered[k] >= info.inputCapacity(static_cast<int>(k))) continue;
+            if (store->stock.wares[static_cast<std::size_t>(ware)] <= 0) continue;
+            if (!newWare(b.player, ware, store->flag, static_cast<u16>(i))) continue;
+            ++b.inputsOrdered[k];
+            --store->stock.wares[static_cast<std::size_t>(ware)];
+            break;  // one ware per building and round
+        }
     }
 }
 
-// Every 48 steps, like the game: count the wait between cycles, then look for work.
+// The first product in the output slots goes onto the flag, to the storehouse.
+bool Game::putOutProduct(Building& b) {
+    u16 store = storehouseIndexOf(b.player);
+    for (u8& slot : b.outputs) {
+        if (slot == 0xFF) continue;
+        if (store == kNone || !newWare(b.player, slot, b.flag, store)) return true;  // try again next round
+        slot = 0xFF;
+        return true;
+    }
+    return false;  // nothing left
+}
+
+// End of a work cycle (the game's rule): workers who work outside bring their
+// product themselves; workshops put theirs into a free output slot.
+void Game::endCycle(Building& b) {
+    int product;
+    switch (b.type) {
+        case 0: case 1: case 2: case 3: case 4: case 6: return;
+        case 13: {  // metalworks: a tool, picked at random (by the tool settings: all equal for now)
+            product = 16 + static_cast<int>(rng_.below(12));
+            break;
+        }
+        case 14:  // armory: shield and sword in turn
+            product = b.alternate ? 28 : 29;
+            b.alternate = !b.alternate;
+            break;
+        case 16: product = 30; break;  // shipyard: boats
+        default: product = buildingType(b.type).product(); break;
+    }
+    if (product == 0xFF) return;
+    const int slots = std::min(4, buildingType(b.type).outputSlots());
+    for (int i = 0; i < slots; ++i)
+        if (b.outputs[static_cast<std::size_t>(i)] == 0xFF) {
+            b.outputs[static_cast<std::size_t>(i)] = static_cast<u8>(product);
+            return;
+        }
+}
+
+// Every 48 steps, like the game: put a product out, count the wait between
+// cycles, or look for work.
 void Game::productionRound() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
-        if (b.waiting) {
+        if (b.output > 0) {
+            // Products a worker brought home go into the output slots.
+            for (u8& slot : b.outputs)
+                if (slot == 0xFF && b.output > 0) slot = static_cast<u8>(buildingType(b.type).product()), --b.output;
+        }
+        bool hasOutput = std::any_of(b.outputs.begin(), b.outputs.end(), [](u8 v) { return v != 0xFF; });
+        if (hasOutput && b.workerHome) {
+            putOutProduct(b);
+        } else if (b.waiting) {
             if (++b.waitCount >= buildingType(b.type).cycleWait()) {
-                if (b.workerHome) b.waiting = false, b.waitCount = 0;
-                else --b.waitCount;
+                if (b.workerHome) {
+                    b.waiting = false, b.waitCount = 0;
+                    endCycle(b);
+                } else {
+                    --b.waitCount;
+                }
             }
         } else if (b.workerHome) {
             startWork(static_cast<u16>(i));
@@ -168,7 +229,22 @@ bool Game::startWork(u16 buildingId) {
                 return (world_.quality(p) & 0x08) == 0 && world_.object(p) == 0 && world_.roads(p) == 0 && world_.owner(p) == b.player;
             });
             break;
-        default: return false;
+        case 2: case 3: case 4: case 6:  // quarry, fisher, hunter, farm: not yet
+        case 18: case 19: case 20: case 21:  // mines: need food and resources, not yet
+        case 31:  // catapult
+            return false;
+        default: {
+            // Workshops (and the well): every input must be in store; one of
+            // each is used up and the cycle starts. The worker stays inside.
+            const BuildingTypeInfo& info = buildingType(b.type);
+            for (std::size_t k = 0; k < 4; ++k)
+                if (info.input(static_cast<int>(k)) != 0xFF && b.inputs[k] <= 0) return false;
+            for (std::size_t k = 0; k < 4; ++k)
+                if (info.input(static_cast<int>(k)) != 0xFF) --b.inputs[k];
+            b.waiting = true;
+            b.waitCount = 0;
+            return true;
+        }
     }
     if (places.empty()) return false;
     NodePos target = places[rng_.below(static_cast<std::uint32_t>(places.size()))];

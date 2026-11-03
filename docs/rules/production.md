@@ -6,6 +6,12 @@ A finished civil building (category 1) with a worker job (building type
 byte 3) gets that worker from the storehouse. The worker walks there along
 the roads and enters the building.
 
+## Building state
+
+Besides the wait counter, a civil building keeps up to 4 output slots
+(type byte 6) holding finished products, its input stock, and flags:
+worker at home, waiting between cycles, has output, and production stopped.
+
 ## Production period
 
 Every 48 steps (at step counter + 2 ≡ 0 mod 48) each occupied civil building
@@ -15,9 +21,31 @@ is updated:
   reaches the type's byte 7 (woodcutter 14, forester 7, quarry 14,
   fisher 17, sawmill 5, ...), the cycle ends, but only if the worker is at
   home; otherwise the counter is held.
-- **Idle, worker at home:** the building looks for work. Workers who work
-  outside (woodcutter, forester, quarry, fisher, hunter, ...) search for a
-  place; workshops check their inputs.
+- **Has output, worker at home:** the first product is carried out to the
+  flag. This comes before everything else, so full output slots hold up
+  production.
+- **Idle, worker at home:** the building looks for work, by type:
+  - woodcutter 0, forester 1, quarry 2, fisher 3 and hunter 4 search for a
+    place outside;
+  - farm 6 has its own rule;
+  - the mines 18–21 have their own rule (food and resources);
+  - the well 30, the catapult 31 and the shipyard 16 have their own rules
+    (if the shipyard's rule does not start work, the general rule applies);
+  - every other type follows the general rule: if each input (bytes 8–11)
+    has at least one in store, one of each is used up and the cycle starts.
+
+## End of a cycle
+
+- Types 0–4 and 6 do nothing: their worker brings the product.
+- Metalworks 13: a tool (wares 16–27), picked at random with weights from
+  the player's tool settings.
+- Armory 14: shield (29) and sword (28) in turn.
+- Shipyard 16: a boat (30), unless it is set to build ships.
+- Donkey breeder 8: a donkey (job 29) goes to a road that needs one, or to
+  the storehouse.
+- Everything else: its product (byte 4).
+
+The product goes into the first free output slot.
 
 When work is found, the worker leaves, the building starts waiting and the
 counter starts at 0. The wait and the trip run at the same time, so a cycle
@@ -65,6 +93,10 @@ in 1536 steps (about 3 minutes).
 
 ## In the port
 
+Workshops follow the rules above: storehouses send their inputs up to the
+amounts in bytes 12–15, one ware per building and dispatch round. The
+sawmill, mill, bakery, brewery, smelter, mint, metalworks, armory,
+slaughterhouse, pig farm, shipyard (boats) and well all produce this way.
 Woodcutter and forester work as above:
 
 - The woodcutter fells the tree and the tree falls through its 4 falling
@@ -75,6 +107,9 @@ Woodcutter and forester work as above:
   random.
 
 *Approximations:*
+- Products are put on the flag directly; the original has the worker carry
+  each one out.
+- The metalworks' tool weights are all equal.
 - Work times (felling 64 steps, falling 4 × 6 steps, planting 48 steps).
 - The planted species per landscape.
 - The same-region check, which is replaced by the path search.
@@ -82,6 +117,6 @@ Woodcutter and forester work as above:
 Byte 3 of the job figure table (see [figures.md](figures.md)) is not
 understood yet.
 
-Still to do: quarry (granite), fisher, hunter, the workshops (inputs,
-then the wait, then the product), farms and fields (the world sweep also
-ripens fields).
+Still to do: quarry (granite), fisher, hunter, farms and fields (the world
+sweep also ripens fields), mines (food and resources), donkey breeding, and
+the well's own rule.

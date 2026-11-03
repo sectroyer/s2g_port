@@ -214,6 +214,9 @@ std::uint64_t Game::stateHash() const {
         h.byte(static_cast<u8>(b.workerHome | b.waiting << 1 | b.workerRequested << 2));
         h.u16v(static_cast<u16>(b.waitCount));
         h.u16v(static_cast<u16>(b.output));
+        for (u8 v : b.outputs) h.byte(v);
+        for (int v : b.inputs) h.byte(static_cast<u8>(v));
+        for (int v : b.inputsOrdered) h.byte(static_cast<u8>(v));
         h.u16v(static_cast<u16>(b.work));
         for (int v : b.delivered) h.u16v(static_cast<u16>(v));
         for (int v : b.stock.wares) h.u16v(static_cast<u16>(v));

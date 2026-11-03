@@ -155,7 +155,9 @@ private:
     bool startWork(u16 buildingId);
     void workerReady(u16 id, Figure& f);
     void requestWorkers();
-    void putOutProducts();
+    void supplyInputs();
+    bool putOutProduct(Building& b);
+    void endCycle(Building& b);
     std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;
     int growthRow_ = 0;
     int growthCall_ = 0;

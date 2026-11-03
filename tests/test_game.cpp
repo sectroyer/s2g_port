@@ -233,3 +233,26 @@ TEST_CASE("production: a forester plants trees that grow") {
     CHECK(grown >= 1);
     MESSAGE(planted << " trees planted, " << grown << " grown");
 }
+
+TEST_CASE("production: a sawmill turns wood from the headquarters into boards") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    REQUIRE(g.buildingFits(site, 5));
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 5});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    g.tick();
+    const int wood = g.buildings()[0].stock.wares[0];
+    int boardsLow = 1 << 30;
+    int ticks = 0;
+    // construction takes boards; afterwards boards must rise above the lowest level
+    while (ticks < 20000) {
+        g.tick(), ++ticks;
+        boardsLow = std::min(boardsLow, g.buildings()[0].stock.wares[kWareBoards]);
+        if (g.buildings()[1].finished && g.buildings()[0].stock.wares[kWareBoards] >= boardsLow + 2) break;
+    }
+    REQUIRE(g.buildings()[1].finished);
+    CHECK(g.buildings()[0].stock.wares[kWareBoards] >= boardsLow + 2);
+    CHECK(g.buildings()[0].stock.wares[0] < wood);  // wood went to the sawmill
+    MESSAGE("two boards after " << ticks << " steps");
+}

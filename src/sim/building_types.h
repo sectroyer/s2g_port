@@ -33,6 +33,8 @@ struct BuildingTypeInfo {
     // Input wares (bytes 8..11, 255 = none) and how many of each it stores (12..15).
     int input(int k) const { return raw[static_cast<std::size_t>(8 + k)]; }
     int inputCapacity(int k) const { return raw[static_cast<std::size_t>(12 + k)]; }
+    // Number of output slots (byte 6).
+    int outputSlots() const { return raw[6]; }
     bool military() const { return territoryRadius() > 0; }
 };
 
@@ -70,6 +72,10 @@ struct Building {
     bool waiting = false;  // between work cycles
     int waitCount = 0;     // 48-step units waited
     int output = 0;        // products waiting to be put on the flag
+    std::array<u8, 4> outputs{0xFF, 0xFF, 0xFF, 0xFF};  // output slots (ware, 0xFF = empty)
+    std::array<int, 4> inputs{};         // input wares in store
+    std::array<int, 4> inputsOrdered{};  // on their way
+    bool alternate = false;              // armory: shield or sword next
 };
 
 // Starting stock of a headquarters, before multiplying by the start-goods
