@@ -2,10 +2,6 @@
 
 Last updated: 2026-11-03. Overall: about 59% of the full port.
 
-**Fully playable macOS version: about 68%.** This counts M0–M8 only (web
-and iOS excluded), weighted: M0 5, M1 10, M2 10, M3 15, M4 15, M5 15, M6 15,
-M7 10, M8 5.
-
 Milestone definitions are in [PLAN.md](PLAN.md).
 
 | Milestone | Progress | Status |
@@ -21,3 +17,4 @@ Milestone definitions are in [PLAN.md](PLAN.md).
 | M8 Polish | 0% | Not started. |
 | M9 Web | 0% | Not started. |
 | M10 iOS/iPadOS | 0% | Not started. |
+| **Fully playable Mac version** | **~68%** | M0–M8 weighted (M0 5, M1 10, M2 10, M3 15, M4 15, M5 15, M6 15, M7 10, M8 5); web and iOS not counted. |
