@@ -128,7 +128,7 @@ stored 100 slots after their sprite (150 for trees).
 | 0x08 (0xC8–0xCB) | decoration, see table below | | |
 | 0x0C (0xCC–0xCF) | granite: kind = `type & 3`, size = `index & 7` (1..6) | `515 + 6·kind + size` | sprite + 100 |
 | 0x10 (0xD0–0xD3) | field (crops) | `532 + 5·(type & 3) + (index & 7)` | sprite + 100 |
-| 0x14 (0xD4–0xD7) | landscape object | `500 + (index & 0x7F)` | sprite + 100 |
+| 0x14 (0xD4–0xD7) | short-lived object (stumps; never in map files, see [anim.md](anim.md)) | `500 + (index & 0x7F)` | sprite + 100 |
 | 0x18, 0x1C, 0x20, 0x24 | animated/special objects (sprites 680+, 2500+, 2524+, another archive) | *open* | |
 | 0x80 marker | player HQ position in map files (*open*) | | |
 
