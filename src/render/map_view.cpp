@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/map_view.h"
 
+#include "core/exe_tables.h"
+
 #include "sim/animals.h"
 #include "sim/game.h"
 
@@ -602,18 +604,20 @@ void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* car
     wares_ = wares;
 }
 
-// Where the door is on the way from a building's node to its flag: how many
-// pixels above the node a settler walking in vanishes (per nation and
-// building; the values Return to the Roots uses).
-constexpr std::int8_t kDoorY[4][32] = {
-    {12, 9, 12, 14, 12, 8, -13, -8, -8, 12, 6, 9, 16, 14, 19, 14, 4, 16, 8, 8, 8, 8, 17, 2, 4, 6, 8, 12, -3, 6, 6, 10},
-    {10, 12, 12, 10, 11, 10, -6, -3, -2, 19, 9, 11, 14, 11, 6, 16, 16, 13, 9, 9, 9, 9, 11, 10, 10, 12, 11, 11, 14, 4, 0, 10},
-    {9, 9, 3, 5, 3, 9, -7, -8, -5, 10, 11, 10, 7, 13, 10, 11, 15, 12, 8, 8, 8, 8, 14, 16, 9, 1, 5, 12, 7, 5, 0, 10},
-    {10, 9, 14, 12, 11, 6, -1, -6, 4, 5, 12, 11, 18, 12, 19, 10, 0, 19, 8, 8, 8, 8, 19, 13, 5, 10, 13, 10, 6, 6, 0, 10},
-};
-
 // The building a figure is at: on the step between its door and its flag
 // (going in or coming out), or inside.
+// A building's door: where settlers going in vanish and coming out appear,
+// in pixels from its node (the nation's building records, imported from
+// S2.EXE: bytes 2..5, two s16).
+SDL_FPoint MapView::doorOffset(NodePos building) const {
+    const u16 w = world_.object(building);
+    if ((w & 0xC000) != kObjectBuilding || !buildings_ || (w & 0x3FFF) >= buildings_->size()) return {0, 0};
+    const Building& b = (*buildings_)[w & 0x3FFF];
+    const std::size_t rec = static_cast<std::size_t>(((playerNation_[static_cast<std::size_t>(b.player % 7)] & 3) * 32 + b.type % 32) * 36);
+    auto s16 = [&](std::size_t at) { return static_cast<float>(static_cast<std::int16_t>(exeTableU8(ExeTable::BuildingSpots, at) | exeTableU8(ExeTable::BuildingSpots, at + 1) << 8)); };
+    return {s16(rec + 2), s16(rec + 4)};
+}
+
 std::optional<NodePos> MapView::atDoor(const Figure& f) const {
     if (f.job == FigureJob::Builder && f.state == FigureState::Building) return std::nullopt;  // in front of the site
     auto building = [&](NodePos n) { return (world_.object(n) & 0xC000) == kObjectBuilding; };
@@ -649,17 +653,6 @@ void MapView::collectFigures() {
             // (the game's walking code, steps 15..239 of 256); behind the door
             // line he is inside the building and not drawn.
             if (f.distance > 14 && f.distance < 240) doorsOpen_.insert(d->y * world_.width() + d->x);
-            const u16 bw = world_.object(*d);
-            if ((bw & 0xC000) == kObjectBuilding && buildings_ && (bw & 0x3FFF) < buildings_->size()) {
-                const Building& b = (*buildings_)[bw & 0x3FFF];
-                const int nation = playerNation_[static_cast<std::size_t>(b.player % 7)] & 3;
-                const float doorY = kDoorY[nation][b.type % 32];
-                // How far down from the building's node he is: the flag lies a row below.
-                const float t = static_cast<float>(f.distance) / 256.0f;
-                const float fromNode = f.pos == *d ? t : 1.0f - t;  // walking in: 1 at the flag, 0 at the node
-                const SDL_FPoint node = nodePos(d->x, d->y), flag = nodePos(world_.neighbour(*d, Dir::SouthEast).x, world_.neighbour(*d, Dir::SouthEast).y);
-                if ((flag.y - node.y) * fromNode < doorY) continue;
-            }
         }
         int row = f.pos.y;
         if (f.job == FigureJob::Builder && f.state == FigureState::Building) row = (f.pos.y + 1) % h;  // in front of the site
@@ -681,6 +674,13 @@ void MapView::drawFigure(const Figure& f) {
     if (f.walkDir && f.distance > 0) {
         NodePos from = world_.neighbour(f.pos, static_cast<Dir>((dir + 3) % kDirections));
         SDL_FPoint p0 = nodePos(from.x, from.y);
+        // Between a flag and a building the step ends at the building's door
+        // (the game's figure drawing), not at its node.
+        if (auto d = atDoor(f); d && !(f.job == FigureJob::Builder && f.state == FigureState::Building)) {
+            const SDL_FPoint door = doorOffset(*d);
+            if (*d == f.pos) to.x += door.x, to.y += door.y;
+            else p0.x += door.x, p0.y += door.y;
+        }
         float t = static_cast<float>(f.distance) / 256.0f;
         float dx = p0.x - to.x, dy = p0.y - to.y;
         // nodePos of a wrapped neighbour may jump across the map.

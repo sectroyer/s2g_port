@@ -29,7 +29,7 @@ tables could not be found.
 | ship wares | 31 | u8 weight per ware ([../rules/ships.md](../rules/ships.md)) |
 | ship people | 30 | u8 weight per job |
 | walking speeds | 12 | u8 × 4 each: uphill, level, downhill ([../rules/figures.md](../rules/figures.md)) |
-| building places | 4608 | [nation 4][building type 32] records of 36 bytes; the builder's six spots at 18–29 ([../rules/buildings.md](../rules/buildings.md)) |
+| building places | 4608 | [nation 4][building type 32] records of 36 bytes: the door at 2–5 (two s16), the builder's six spots at 18–29 ([../rules/buildings.md](../rules/buildings.md)) |
 
 ## The cache
 

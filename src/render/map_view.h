@@ -103,6 +103,7 @@ private:
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigure(const Figure& f);
     std::optional<NodePos> atDoor(const Figure& f) const;
+    SDL_FPoint doorOffset(NodePos building) const;
     void collectFigures();
     std::unordered_set<int> doorsOpen_;  // buildings (by node) with someone in the door
     std::unordered_set<u16> workersOut_; // buildings whose worker is out at work

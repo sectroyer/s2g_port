@@ -66,11 +66,15 @@ of the nation's archive over the building.
   building with bit 256, from its flag, opens the door — every 5th step
   while 15..239 of the step's 256 are left; a step out (south-east) shuts
   it. Arriving inside shuts it.
-- *In the port* every settler on the step between the flag and the door
-  opens it, going in or coming out; on that step he is drawn in front of
-  the building until he passes the door line, a few pixels in front of the
-  building's node (per nation and building, the values Return to the Roots
-  uses), behind which he is inside and not drawn.
+- The step between a building and its flag ends at the building's door,
+  not its node (the game's figure drawing): the door point is bytes 2..5 of
+  the nation's building record (two s16, pixels from the node; the Roman
+  woodcutter 8, 11). Going in, a settler walks from the flag to the door,
+  where the step ends and he is inside; coming out he starts at the door.
+  The same point is where a construction site's materials lie.
+- *In the port* every settler on that step opens the door, going in or
+  coming out, and is drawn in front of the building; inside (at the
+  node) he is not drawn.
 
 ## Sprites
 
