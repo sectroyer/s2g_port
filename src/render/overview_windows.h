@@ -129,7 +129,7 @@ public:
     };
     // A new letter; false if one about the same attack is there already.
     bool add(const Game::Notice& n, std::uint64_t tick);
-    void open() { open_ = true, unread_ = false, at_ = letters_.empty() ? 0 : static_cast<int>(letters_.size()) - 1; }
+    void open() { open_ = true, unread_ = false, at_ = 1 << 20; }  // the newest one shown
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     bool empty() const { return letters_.empty(); }
@@ -142,11 +142,16 @@ public:
     static std::string text(const Letter& l, const TextArchive* texts, const TextArchive* names);
 
 private:
-    static constexpr float kW = 300, kH = 190;
+    static constexpr float kW = 340, kH = 200;
     static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, sh - kH - 60), kW, kH}; }
-    static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 delete
+    static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 delete, 6..8 the filters
+    // The game's filters: all letters, military ones, the geologists'.
+    enum class Filter { All, Military, Geologist };
+    Filter filter_ = Filter::All;
+    bool shown(const Letter& l) const;
+    std::vector<int> visible() const;  // indices of the letters the filter shows
     std::vector<Letter> letters_;
-    int at_ = 0;
+    int at_ = 0;  // position in visible()
     bool open_ = false, unread_ = false;
 };
 

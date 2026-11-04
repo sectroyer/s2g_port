@@ -26,6 +26,13 @@ bar (IO.DAT 60, blinking; 59 with letters, 62 the bare branch without).
 | 23 | a catapult's stone hit a military building | 495 |
 | 24 | a building is attacked (one letter per place while it is kept) | 470 |
 
+Each kind belongs to a category (the game's table): military (0, 2, 15, 16,
+21..24), the geologists' (1), the game's own (3, 8, 9) and the economy (the
+rest). The post window's filters show all letters (text 450), the military
+ones (451) or the geologists' (452). The texts above are the post window's
+own (kind 2, an attack too, also shows 470); most letters show the building's
+picture, 14, 19 and 20 a ship, 1 none.
+
 The post window shows one letter: "List: n/m - Czas: h:mm:ss" (476), its
 text ('@' breaks lines), the building; buttons first, previous, next, last
 (IO.DAT 102..105), go to the place (107, text 460) and delete (106, 461);

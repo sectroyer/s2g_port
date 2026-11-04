@@ -493,11 +493,31 @@ std::string PostWindow::text(const Letter& l, const TextArchive* texts, const Te
     }
     const int k = static_cast<int>(l.notice.kind);
     // 10..14: 480.. (storehouse, mine, well, ship site, ship); 17..21: 488.. (fish, stone, expedition ready / landed, lookout tower).
+    if (k == 2) return gameText(texts, 470);  // also an attack
     if (k == 4 || k == 5) return gameText(texts, static_cast<std::size_t>(469 + k));  // not saved for 30 / 60 minutes
     if (k == 8 || k == 9) return gameText(texts, static_cast<std::size_t>(470 + k));  // the emergency programme on / off
     if (k >= 10 && k <= 14) return gameText(texts, static_cast<std::size_t>(470 + k));
     if (k >= 17 && k <= 21) return gameText(texts, static_cast<std::size_t>(471 + k));
     return {};
+}
+
+// The category of a letter kind (the game's table): 0 military, 1 the
+// geologists', 2 the game's own, 3 the economy.
+int letterCategory(int kind) {
+    static constexpr std::array<u8, 25> kCategory = {0, 1, 0, 2, 3, 3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0};
+    return kind >= 0 && kind < 25 ? kCategory[static_cast<std::size_t>(kind)] : 3;
+}
+
+bool PostWindow::shown(const Letter& l) const {
+    const int c = letterCategory(static_cast<int>(l.notice.kind));
+    return filter_ == Filter::All || (filter_ == Filter::Military && c == 0) || (filter_ == Filter::Geologist && c == 1);
+}
+
+std::vector<int> PostWindow::visible() const {
+    std::vector<int> v;
+    for (std::size_t i = 0; i < letters_.size(); ++i)
+        if (shown(letters_[i])) v.push_back(static_cast<int>(i));
+    return v;
 }
 
 bool PostWindow::add(const Game::Notice& n, std::uint64_t tick) {
@@ -508,11 +528,12 @@ bool PostWindow::add(const Game::Notice& n, std::uint64_t tick) {
     if (letters_.size() >= 20) letters_.erase(letters_.begin());
     letters_.push_back({n, tick});
     unread_ = true;
-    if (open_) at_ = static_cast<int>(letters_.size()) - 1;
+    if (open_) at_ = static_cast<int>(visible().size()) - 1;
     return true;
 }
 
 SDL_FRect PostWindow::button(SDL_FRect f, int i) {
+    if (i >= 6) return {f.x + f.w - Ui::kSideWidth - 6 - static_cast<float>(9 - i) * 40, f.y + Ui::kTitleHeight + 20, 38, 34};
     const float y = f.y + f.h - Ui::kBottomHeight - 38, x0 = f.x + Ui::kSideWidth + 6;
     return {x0 + static_cast<float>(i) * 40 + (i >= 4 ? 16 : 0), y, 36, 34};
 }
@@ -525,21 +546,31 @@ void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names
     ui.window(f, "");
     const float x0 = f.x + Ui::kSideWidth + 6;
     float y = f.y + Ui::kTitleHeight + 6;
-    if (letters_.empty()) {
+    // The filters (450 all, 451 military, 452 the geologists' letters): IO.DAT
+    // 59 the pigeon, 25 crossed swords, 20 a geologist.
+    static constexpr int kFilterIcons[3] = {59, 25, 20};
+    for (int i = 0; i < 3; ++i) {
+        const SDL_FRect r = button(f, 6 + i);
+        ui.button(r, kBackGreen, static_cast<int>(filter_) == i);
+        ui.ioIcon(kFilterIcons[i], r);
+        ui.tip(r, gameText(texts, static_cast<std::size_t>(450 + i)));
+    }
+    const std::vector<int> v = visible();
+    if (v.empty()) {
         ui.text(x0, y + 50, gameText(texts, 469));
         return;
     }
-    at_ = std::clamp(at_, 0, static_cast<int>(letters_.size()) - 1);
-    const Letter& l = letters_[static_cast<std::size_t>(at_)];
+    at_ = std::clamp(at_, 0, static_cast<int>(v.size()) - 1);
+    const Letter& l = letters_[static_cast<std::size_t>(v[static_cast<std::size_t>(at_)])];
     // "List: %ld/%ld - Czas: %ld:%2.2ld:%2.2ld" with the game time (about 8 steps a second).
     const long seconds = static_cast<long>(l.tick / 8);
     char head[160];
-    std::snprintf(head, sizeof head, gameText(texts, 476).c_str(), static_cast<long>(at_ + 1), static_cast<long>(letters_.size()), seconds / 3600,
+    std::snprintf(head, sizeof head, gameText(texts, 476).c_str(), static_cast<long>(at_ + 1), static_cast<long>(v.size()), seconds / 3600,
                   seconds / 60 % 60, seconds % 60);
     ui.text(x0, y, head, Ui::FontSize::Small);
     y += 20;
     if (l.notice.buildingType >= 0 && l.notice.buildingType < kBuildingTypes)
-        ui.buildingIcon(nation, buildingType(l.notice.buildingType).gfx(), {f.x + f.w - Ui::kSideWidth - 64, y, 58, 44});
+        ui.buildingIcon(nation, buildingType(l.notice.buildingType).gfx(), {f.x + f.w - Ui::kSideWidth - 64, y + 40, 58, 44});  // under the filters
     std::string t = text(l, texts, names);
     std::size_t start = 0;
     while (start <= t.size()) {
@@ -568,17 +599,24 @@ std::optional<NodePos> PostWindow::click(float x, float y, float sw, float sh, b
         close();
         return std::nullopt;
     }
-    if (letters_.empty()) return std::nullopt;
-    const int last = static_cast<int>(letters_.size()) - 1;
+    for (int i = 0; i < 3; ++i)
+        if (hit(button(f, 6 + i), x, y)) {
+            filter_ = static_cast<Filter>(i);
+            at_ = static_cast<int>(visible().size()) - 1;
+            return std::nullopt;
+        }
+    const std::vector<int> v = visible();
+    if (v.empty()) return std::nullopt;
+    const int last = static_cast<int>(v.size()) - 1;
     at_ = std::clamp(at_, 0, last);
     if (hit(button(f, 0), x, y)) at_ = 0;
     else if (hit(button(f, 1), x, y)) at_ = std::max(0, at_ - 1);
     else if (hit(button(f, 2), x, y)) at_ = std::min(last, at_ + 1);
     else if (hit(button(f, 3), x, y)) at_ = last;
-    else if (hit(button(f, 4), x, y)) return letters_[static_cast<std::size_t>(at_)].notice.pos;
+    else if (hit(button(f, 4), x, y)) return letters_[static_cast<std::size_t>(v[static_cast<std::size_t>(at_)])].notice.pos;
     else if (hit(button(f, 5), x, y)) {
-        letters_.erase(letters_.begin() + at_);
-        at_ = std::min(at_, static_cast<int>(letters_.size()) - 1);
+        letters_.erase(letters_.begin() + v[static_cast<std::size_t>(at_)]);
+        at_ = std::min(at_, static_cast<int>(visible().size()) - 1);
     }
     return std::nullopt;
 }
