@@ -9,8 +9,8 @@
 
 namespace s2 {
 
-// Sound effects (SOUND.LST: 8-bit unsigned mono PCM at 11025 Hz; effect n is
-// item n + 50), mixed on a few voices through SDL.
+// Sound effects (SOUND.LST: 8-bit unsigned mono PCM; effect n is item n + 50),
+// each played at the game's volume and rate for it, on a few voices through SDL.
 class SoundPlayer {
 public:
     explicit SoundPlayer(const ItemArchive& sounds);
@@ -36,6 +36,7 @@ private:
     SDL_AudioDeviceID device_ = 0;
     std::array<SDL_AudioStream*, kVoices> voices_{};
     std::uint32_t rng_ = 12345;
+    float volume_ = 1.0f;  // the effects volume
     unsigned random(unsigned n);  // 0..n
 };
 

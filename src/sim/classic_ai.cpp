@@ -101,10 +101,7 @@ struct ClassicAccess {
         const u16 o = w.object(q);
         return nodePassable(w, q) && (o & 0xC000) != 0xC000 && (o & 0xC000) != 0x4000;
     }
-    bool roadFree(NodePos p) const {
-        NodePos q = w.wrap(p.x, p.y);
-        return nodePassable(w, q) && !nodeHasRoad(w, q) && w.roads(q) == 0 && !(w.object(q) & 0x8000) && (w.object(q) & 0xC000) != 0x4000;
-    }
+    bool roadFree(NodePos p) const { return roadMayPass(w, w.wrap(p.x, p.y)); }
 
     // The hex rings 1..r around c, each node once (the game's ring walk).
     template <typename F>

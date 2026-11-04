@@ -34,6 +34,10 @@ bool nodeHasWalkableTerrain(const World& w, NodePos p);   // any of the six walk
 bool nodePassable(const World& w, NodePos p);   // bit 0x10 clear
 bool flagAllowed(const World& w, NodePos p);    // bit 0x20 clear
 bool nodeHasRoad(const World& w, NodePos p);    // bit 0x40 set
+// A land road may pass over the node: passable, no road yet, nothing on it
+// but a decoration the road clears away (trees, stones, fields, buildings
+// and flags block it).
+bool roadMayPass(const World& w, NodePos p);
 
 // Breadth-first search for a road route from `from` to `to` over at most
 // `maxSteps` steps, through passable nodes without roads (the end node may be

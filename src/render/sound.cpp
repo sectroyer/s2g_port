@@ -1,6 +1,31 @@
 #include "render/sound.h"
 
+#include <algorithm>
+
 namespace s2 {
+
+namespace {
+
+// The game's settings for each effect: volume (0..127, 100 usual), random
+// variation, playback rate in Hz.
+struct EffectSettings {
+    int volume, variation, rate;
+};
+constexpr EffectSettings kEffects[71] = {
+    {0, 0, 0}, {60, 0, 9000}, {70, 0, 16000}, {75, 0, 11000}, {30, 0, 11025}, {28, 0, 11025},
+    {90, 0, 8000}, {80, 0, 11000}, {50, 0, 11000}, {100, 5, 11000}, {100, 5, 11000}, {30, 0, 8000},
+    {100, 0, 8000}, {100, 5, 11000}, {50, 0, 8000}, {100, 5, 13000}, {100, 5, 11000}, {8, 0, 6000},
+    {100, 5, 11000}, {100, 0, 7000}, {100, 5, 11000}, {70, 0, 11000}, {100, 0, 11000}, {100, 5, 11000},
+    {100, 5, 16000}, {100, 5, 11000}, {20, 0, 11000}, {18, 0, 6000}, {50, 5, 6000}, {100, 5, 11000},
+    {100, 5, 11000}, {70, 0, 11000}, {80, 5, 8000}, {100, 5, 8000}, {30, 45, 8000}, {80, 0, 8000},
+    {100, 5, 11000}, {13, 10, 16000}, {8, 26, 11000}, {11, 30, 21000}, {9, 15, 16000}, {11, 30, 8000},
+    {100, 5, 11000}, {70, 50, 11000}, {10, 30, 6500}, {20, 30, 11000}, {40, 80, 8000}, {70, 0, 11000},
+    {18, 15, 6500}, {19, 13, 7500}, {19, 12, 7500}, {60, 55, 11000}, {35, 30, 7000}, {20, 65, 11200},
+    {38, 75, 6500}, {45, 55, 8000}, {100, 5, 11000}, {70, 45, 9000}, {70, 0, 10000}, {100, 5, 8000},
+    {70, 0, 8800}, {100, 0, 22000}, {100, 0, 22000}, {70, 0, 11000}, {90, 0, 11000}, {100, 0, 4000},
+    {100, 5, 11000}, {100, 5, 11000}, {100, 5, 11000}, {100, 5, 11000}, {100, 5, 11000}};
+
+}  // namespace
 
 SoundPlayer::SoundPlayer(const ItemArchive& sounds) : sounds_(sounds) {
     SDL_AudioSpec spec{SDL_AUDIO_U8, 1, kSampleRate};
@@ -22,19 +47,28 @@ void SoundPlayer::play(int effect) {
     if (!device_ || effect <= 0) return;
     const Sound* s = sounds_.sound(static_cast<std::size_t>(effect + 50));
     if (!s || s->kind != Sound::Kind::Pcm8 || s->data.empty()) return;
+    // Its volume and rate, each varied at random by up to half the
+    // variation (the game's rule; 127 is full volume).
+    EffectSettings e = effect < 71 ? kEffects[effect] : EffectSettings{100, 0, 11000};
+    if (e.volume == 0) e.volume = 100;
+    if (e.rate == 0) e.rate = 11000;
+    if (e.variation) {
+        const int span = 100 * e.variation;
+        e.volume = std::clamp(e.volume + (static_cast<int>(random(static_cast<unsigned>(span - 1))) - span / 2) / 100, 0, 127);
+        e.rate = std::clamp(e.rate + (static_cast<int>(random(static_cast<unsigned>(span - 1))) - span / 2) / 100, 1000, 44100);
+    }
     // A free voice, or none (the effect is skipped, like the game's full mixer).
     for (auto& v : voices_)
         if (v && SDL_GetAudioStreamQueued(v) == 0) {
+            const SDL_AudioSpec src{SDL_AUDIO_U8, 1, e.rate};
+            SDL_SetAudioStreamFormat(v, &src, nullptr);
+            SDL_SetAudioStreamGain(v, volume_ * static_cast<float>(e.volume) / 127.0f);
             SDL_PutAudioStreamData(v, s->data.data(), static_cast<int>(s->data.size()));
             return;
         }
 }
 
-void SoundPlayer::setVolume(int v) {
-    const float gain = static_cast<float>(v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f;
-    for (auto& s : voices_)
-        if (s) SDL_SetAudioStreamGain(s, gain);
-}
+void SoundPlayer::setVolume(int v) { volume_ = static_cast<float>(std::clamp(v, 0, 100)) / 100.0f; }
 
 unsigned SoundPlayer::random(unsigned n) {
     rng_ ^= rng_ << 13, rng_ ^= rng_ >> 17, rng_ ^= rng_ << 5;

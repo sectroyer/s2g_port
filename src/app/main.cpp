@@ -272,6 +272,7 @@ void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
 void fillCampaign(App& app);
 bool loadMission(App& app, int n);
+void endIntro(App& app);
 void startIntro(App& app);
 void addComputer(App& app, int player);
 void saveOptions(const App& app);
@@ -750,11 +751,18 @@ void addComputer(App& app, int player) {
 void startIntro(App& app) {
     if (auto d = app.vfs->tryRead("VIDEO/INTRO.SMK")) {
         try {
-            app.intro = std::make_unique<s2::IntroPlayer>(app.renderer, std::move(*d));
+            app.intro = std::make_unique<s2::IntroPlayer>(app.renderer, std::move(*d), app.musicOn ? app.musicVolume : 0);
+            if (app.music) app.music->stop();  // the music waits for the introduction
         } catch (const std::exception& e) {
             std::fprintf(stderr, "introduction: %s\n", e.what());
         }
     }
+}
+
+// The introduction is over: the music begins.
+void endIntro(App& app) {
+    app.intro.reset();
+    if (app.music && app.musicOn) app.music->start();
 }
 
 // The main menu over a running game: the campaign's chapters as opened so far.
@@ -850,7 +858,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
         case SDL_EVENT_KEY_DOWN:
             if (app->intro) {
-                app->intro.reset();  // any key ends the introduction
+                endIntro(*app);  // any key ends the introduction
                 break;
             }
             switch (ev->key.key) {
@@ -916,7 +924,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN: {
             if (app->intro) {
-                app->intro.reset();  // a click ends the introduction
+                endIntro(*app);  // a click ends the introduction
                 break;
             }
             float sx = ev->button.x * density, sy = ev->button.y * density;
@@ -1185,11 +1193,25 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             if (app->action.isOpen()) app->action.hover(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
             if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
             break;
-        case SDL_EVENT_MOUSE_WHEEL:
-            if (ev->wheel.y != 0)
-                app->view->zoomAt(ev->wheel.y > 0 ? kZoomStep : 1 / kZoomStep, ev->wheel.mouse_x * density,
-                                  ev->wheel.mouse_y * density);
+        case SDL_EVENT_MOUSE_WHEEL: {
+            // A trackpad's two-finger swipe (fractional or sideways amounts)
+            // scrolls the map; a mouse wheel (whole steps) zooms.
+            const bool trackpad = ev->wheel.x != 0 || ev->wheel.y != std::floor(ev->wheel.y);
+            if (trackpad) {
+                const float flip = ev->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
+                app->view->scrollBy(-ev->wheel.x * flip * 16 * density, ev->wheel.y * flip * 16 * density);
+            } else if (ev->wheel.y != 0) {
+                app->view->zoomAt(ev->wheel.y > 0 ? kZoomStep : 1 / kZoomStep, ev->wheel.mouse_x * density, ev->wheel.mouse_y * density);
+            }
             break;
+        }
+        case SDL_EVENT_PINCH_UPDATE: {
+            // Pinching on a trackpad zooms around the pointer.
+            float mx = 0, my = 0;
+            SDL_GetMouseState(&mx, &my);
+            if (ev->pinch.scale > 0) app->view->zoomAt(ev->pinch.scale, mx * density, my * density);
+            break;
+        }
         default: break;
     }
     return SDL_APP_CONTINUE;
@@ -1205,7 +1227,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             SDL_RenderPresent(app->renderer);
             return SDL_APP_CONTINUE;
         }
-        app->intro.reset();
+        endIntro(*app);
     }
     if (app->start->screen() != s2::StartScreens::Screen::None) {
         // The start screens; the game (if any) waits.

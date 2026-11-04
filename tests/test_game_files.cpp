@@ -456,14 +456,20 @@ TEST_CASE("game: the introduction video decodes") {
     std::size_t audio = 0;
     int n = 0;
     const char* dump = std::getenv("S2_SMK_DUMP");  // frame number: written to s2g_test/smk.ppm
+    std::vector<u8> pcm;
     while (v.next()) {
         audio += v.audio().size();
+        if (std::getenv("S2_SMK_WAV")) pcm.insert(pcm.end(), v.audio().begin(), v.audio().end());
         if (dump && v.current() == std::atoi(dump)) {
             std::ofstream f("../s2g_test/smk.ppm", std::ios::binary);
             f << "P6 " << v.width() << " " << v.height() << " 255\n";
             for (u8 i : v.pixels()) f.put(static_cast<char>(v.palette().colors[i].r)), f.put(static_cast<char>(v.palette().colors[i].g)), f.put(static_cast<char>(v.palette().colors[i].b));
         }
         ++n;
+    }
+    if (const char* wav = std::getenv("S2_SMK_WAV")) {
+        std::ofstream f(wav, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(pcm.data()), static_cast<std::streamsize>(pcm.size()));
     }
     CHECK(n == v.frames());
     MESSAGE(n << " frames, " << audio << " audio bytes (" << v.audioRate() << " Hz, " << v.audioChannels() << " ch, " << v.audioBits() << " bit)");

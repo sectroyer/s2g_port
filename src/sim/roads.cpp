@@ -1,6 +1,7 @@
 #include "sim/roads.h"
 
 #include "sim/build_quality.h"
+#include "world/map_objects.h"
 #include "world/terrain.h"
 
 namespace s2 {
@@ -24,6 +25,15 @@ bool shipWater(u8 terrain) { return kShipWater[terrainInfo(terrain).group % kTer
 bool storedAtNeighbour(Dir d) { return d == Dir::West || d == Dir::NorthWest || d == Dir::NorthEast; }
 
 }  // namespace
+
+bool roadMayPass(const World& w, NodePos p) {
+    if (!nodePassable(w, p) || nodeHasRoad(w, p) || w.roads(p) != 0) return false;
+    const u16 o = w.object(p);
+    if ((o & 0xC000) == 0x4000 || (o & 0xC000) == 0x8000) return false;  // a building or a flag
+    if (!(o & 0x8000)) return true;
+    const MapObject m = decodeMapObject(static_cast<u8>(o & 0xFF), static_cast<u8>(o >> 8));
+    return m.kind == MapObjectKind::Decoration && m.removable;
+}
 
 Dir opposite(Dir d) { return static_cast<Dir>((static_cast<int>(d) + 3) % kDirections); }
 
@@ -69,7 +79,7 @@ std::optional<std::vector<Dir>> findRoadRoute(const World& w, NodePos from, Node
             if (isFlagOrBuildingAt(w, p)) return true;
             return (terrainMaskAround(w, p) & terrain_mask::kAllWater) && w.roads(p) == 0;
         }
-        return nodePassable(w, p) && !nodeHasRoad(w, p) && w.roads(p) == 0;
+        return roadMayPass(w, p);
     };
     from = w.wrap(from.x, from.y);
     to = w.wrap(to.x, to.y);

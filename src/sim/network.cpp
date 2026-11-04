@@ -149,9 +149,7 @@ RoadError RoadNetwork::buildAlong(u16 startFlag, const std::vector<Dir>& steps, 
         seen.push_back(p);
         if (i + 1 == steps.size()) break;
         // Intermediate nodes: passable, no road, no flag or building.
-        if (!nodePassable(world_, p) || nodeHasRoad(world_, p) || world_.roads(p) != 0 || (world_.object(p) & 0x8000) ||
-            (world_.object(p) & 0xC000) == 0x4000)
-            return RoadError::Invalid;
+        if (!roadMayPass(world_, p)) return RoadError::Invalid;
     }
     auto end = flagAt(p);
     if (!end) {

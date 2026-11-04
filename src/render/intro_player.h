@@ -12,7 +12,8 @@ namespace s2 {
 // the window; any click or key ends it.
 class IntroPlayer {
 public:
-    IntroPlayer(SDL_Renderer* renderer, Bytes video);  // throws FormatError
+    // `volume` 0..100 (the game's music volume).
+    IntroPlayer(SDL_Renderer* renderer, Bytes video, int volume = 100);  // throws FormatError
     ~IntroPlayer();
     IntroPlayer(const IntroPlayer&) = delete;
     IntroPlayer& operator=(const IntroPlayer&) = delete;

@@ -4,8 +4,13 @@
 
 55 type-1 items: `u32 length`, `u8 data[length]`.
 
-- 54 items are headerless 8-bit unsigned mono PCM (silence = 0x80) at
-  11025 Hz (the game's mixer channels are set to that rate).
+- 54 items are headerless 8-bit unsigned mono PCM (silence = 0x80).
+- The game plays each effect with its own settings (a table of 71 entries,
+  index = effect): a volume (out of 127; 100 is usual, the forest birds
+  only 8..13), a variation v and a playback rate in Hz (6000..22000; 0
+  means 11000). With v > 0 the volume and the rate are each changed by a
+  random amount of up to ± v/2. *In the port* the effects volume of the
+  options scales them all.
 - 1 item is an XMIDI file (IFF `FORM XDIR`).
 
 ## Music (SNG_*.DAT)

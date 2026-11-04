@@ -4,13 +4,17 @@
 
 namespace s2 {
 
-IntroPlayer::IntroPlayer(SDL_Renderer* renderer, Bytes video) : renderer_(renderer), video_(std::move(video)) {
+IntroPlayer::IntroPlayer(SDL_Renderer* renderer, Bytes video, int volume) : renderer_(renderer), video_(std::move(video)) {
     texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, video_.width(), video_.height());
     if (texture_) SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
     if (video_.audioRate() > 0) {
         SDL_AudioSpec spec{video_.audioBits() == 16 ? SDL_AUDIO_S16LE : SDL_AUDIO_U8, video_.audioChannels(), video_.audioRate()};
         audio_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-        if (audio_) SDL_ResumeAudioStreamDevice(audio_);
+        if (audio_) {
+            // The video's sound is recorded at full level: played a little softer, and with the music volume.
+            SDL_SetAudioStreamGain(audio_, 0.7f * static_cast<float>(std::clamp(volume, 0, 100)) / 100.0f);
+            SDL_ResumeAudioStreamDevice(audio_);
+        }
     }
     startMs_ = SDL_GetTicks();
 }
