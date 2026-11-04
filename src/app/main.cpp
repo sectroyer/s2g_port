@@ -47,6 +47,7 @@
 #include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
+#include "platform/app_icon.h"
 #include "platform/music.h"
 #include "audio/cd_music.h"
 #include "formats/cd_image.h"
@@ -578,6 +579,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         SDL_SetWindowIcon(app->window, icon);
         SDL_DestroySurface(icon);
     }
+    // The application's Finder icon, from the same picture, the first time.
+    if (!app->screenshotPath)
+        if (SDL_Surface* big = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 8)) {
+            if (s2::installAppIcon(big)) std::fprintf(stderr, "application icon set\n");
+            SDL_DestroySurface(big);
+        }
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
     app->mapPath = opts->map;

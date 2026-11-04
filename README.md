@@ -71,6 +71,9 @@ and `.bin`) in the game folder works the same way. See
 On macOS the build also makes `S2G_Port.app` (in `build-release/src/`), with
 SDL3 inside it, to start from the Finder or copy anywhere. On its first start
 it asks for the game folder (the one with `DATA` and `GFX`) and remembers it.
+The application comes without an icon (it carries no game graphics); on its
+first start with the game it gives itself one, the headquarters from your
+copy of the game, as the Finder icon of `S2G_Port.app`.
 
 ## Playing
 
