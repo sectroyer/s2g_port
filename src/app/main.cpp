@@ -95,6 +95,7 @@ struct App {
     s2::OptionsWindow options;
     s2::AttackWindow attackWin;
     s2::ExpeditionWindow expedition;
+    s2::ShipListWindow shipList;
     // A short notice at the top of the screen (game text), until the given time.
     std::string notice;
     std::uint64_t noticeUntil = 0;
@@ -156,7 +157,7 @@ struct Options {
     int campaignStart = -1;    // start mission N the way the campaign window does
     int openSettings = -1;     // open the settings window at page N (for screenshots)
     int openStats = -1;        // open the statistics window at statistic N (for screenshots)
-    std::string openWindow;    // open a window by name (for screenshots): menu, inventory, buildings, productivity, wares
+    std::string openWindow;    // open a window by name (for screenshots): menu, inventory, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
     bool music = true;
@@ -574,6 +575,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         for (const s2::Building& b : app->game->buildings())
             if (b.used && b.player != 0 && !app->attackWin.isOpen()) app->attackWin.open({b.pos[0], b.pos[1]});
     if (opts->openWindow == "inventory") app->inventory.open();
+    if (opts->openWindow == "ships") app->shipList.open();
+    if (opts->openWindow == "expedition") app->expedition.open(0);
     if (opts->openWindow == "buildings") app->buildingList.open(false);
     if (opts->openWindow == "productivity") app->buildingList.open(true);
     if (opts->openWindow == "wares") app->stats.openWares();
@@ -1055,7 +1058,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             case Item::Buildings: app->buildingList.open(false); break;
                             case Item::Productivity: app->buildingList.open(true); break;
                             case Item::Inventory: app->inventory.open(); break;
-                            case Item::Ships: break;
+                            case Item::Ships: app->shipList.open(); break;
                             case Item::Options:
                                 app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume);
                                 app->options.open();
@@ -1112,6 +1115,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 if (app->expedition.isOpen()) {
                     if (auto c = app->expedition.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*c);
+                    if (inside) break;
+                }
+                if (app->shipList.isOpen()) {
+                    if (auto a = app->shipList.click(ux, uy, *app->game, 0, uw, uh, &inside)) {
+                        const s2::Ship& ship = app->game->ships()[static_cast<std::size_t>(a->second)];
+                        if (a->first == s2::ShipListWindow::Action::Expedition) app->expedition.open(a->second);
+                        else app->view->centerScreenOn(static_cast<float>(ship.pos.x), static_cast<float>(ship.pos.y), sw, sh);
+                    }
                     if (inside) break;
                 }
                 if (app->attackWin.isOpen()) {
@@ -1322,6 +1333,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
+        app->shipList.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->expedition.draw(*app->ui, *app->game, &app->texts, uw, uh);
         // Notices (ONGAME.ENG 483 no ship site, 484 ship ready, 490/491 the
         // expedition is ready / has landed: its window opens).

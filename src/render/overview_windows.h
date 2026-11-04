@@ -94,6 +94,28 @@ private:
     int ship_ = -1;
 };
 
+// The player's ships, one at a time: where it is, what it carries; go to
+// it on the map, or open its expedition window.
+class ShipListWindow {
+public:
+    enum class Action { GoTo, Expedition };
+    void open() { open_ = true; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);
+    // The action and the ship it is for.
+    std::optional<std::pair<Action, int>> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 260, kH = 250;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 expedition
+    // The viewer's ships (indices into the game's ships).
+    static std::vector<int> shipsOf(const Game& game, int viewer);
+    bool open_ = false;
+    int at_ = 0;  // position in shipsOf
+};
+
 // Saving and loading: ten slots, each with the map and the game time it
 // was saved at.
 class SaveLoadWindow {
