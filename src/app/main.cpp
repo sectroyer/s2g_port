@@ -537,6 +537,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             app->game->tick();
         }
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
+    // The window's (and the Dock's) icon: the Roman headquarters (nation sprite 250 + 5 * gfx).
+    if (SDL_Surface* icon = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 4)) {
+        SDL_SetWindowIcon(app->window, icon);
+        SDL_DestroySurface(icon);
+    }
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
     app->mapPath = opts->map;

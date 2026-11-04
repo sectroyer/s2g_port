@@ -161,6 +161,25 @@ SDL_Cursor* Ui::createCursor(int factor) const {
     return c;
 }
 
+SDL_Surface* Ui::createIcon(const ItemArchive& archive, int index, const Palette& palette, int factor) {
+    const Bitmap* b = archive.bitmap(static_cast<std::size_t>(index));
+    if (!b || b->width <= 0 || b->height <= 0) return nullptr;
+    factor = std::max(1, factor);
+    Bytes rgba = bitmapToRgba(*b, palette);
+    const int side = std::max(b->width, b->height) * factor;
+    SDL_Surface* s = SDL_CreateSurface(side, side, SDL_PIXELFORMAT_ABGR8888);
+    if (!s) return nullptr;
+    SDL_FillSurfaceRect(s, nullptr, 0);  // transparent around it
+    const int ox = (side - b->width * factor) / 2, oy = (side - b->height * factor) / 2;
+    auto* dst = static_cast<u8*>(s->pixels);
+    for (int y = 0; y < b->height * factor; ++y)
+        for (int x = 0; x < b->width * factor; ++x) {
+            const u8* p = &rgba[static_cast<std::size_t>(((y / factor) * b->width + x / factor) * 4)];
+            std::copy(p, p + 4, dst + (y + oy) * s->pitch + (x + ox) * 4);
+        }
+    return s;
+}
+
 const Font* Ui::font(FontSize size) const {
     const char* name = size == FontSize::Small ? "font09" : size == FontSize::Large ? "font14" : "font11";
     auto i = assets_.resource.find(name);

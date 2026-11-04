@@ -37,6 +37,9 @@ public:
     // The game's mouse pointer (RESOURCE.DAT `handa`) as the system cursor,
     // scaled by `factor`; nullptr if it is missing.
     SDL_Cursor* createCursor(int factor) const;
+    // A square picture `index` of `archive` (in `palette`), scaled up by
+    // `factor`, for the window's and the Dock's icon; nullptr if missing.
+    static SDL_Surface* createIcon(const ItemArchive& archive, int index, const Palette& palette, int factor);
     float scale() const { return scale_; }
 
     // Game font sizes (RESOURCE.DAT font09, font11, font14).
