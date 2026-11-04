@@ -146,6 +146,38 @@ TEST_CASE("game: a map's animals are placed and wander") {
 
 #include "sim/ai.h"
 
+TEST_CASE("game: the classic computer player builds up and expands, deterministically") {
+    REQUIRE_GAME_DIR(vfs);
+    MapFile m = parseMap(vfs->read("DATA/MAPS2/EUROPE.WLD"));
+    auto run = [&](int ticks, int* total, int* finished, int* land) {
+        Game g(m, 21);
+        g.startClassicAi(0, 0);
+        for (int t = 0; t < ticks; ++t) g.tick();
+        *total = *finished = *land = 0;
+        std::array<int, 32> types{};
+        for (const Building& b : g.buildings()) {
+            if (!b.used || b.player != 0) continue;
+            ++*total;
+            *finished += b.finished;
+            ++types[static_cast<std::size_t>(b.type)];
+        }
+        std::string list;
+        for (int t = 0; t < 32; ++t)
+            if (types[static_cast<std::size_t>(t)]) list += " " + std::to_string(t) + "x" + std::to_string(types[static_cast<std::size_t>(t)]);
+        MESSAGE("types:" << list << ", roads " << g.network().roadCount());
+        for (int y = 0; y < g.world().height(); ++y)
+            for (int x = 0; x < g.world().width(); ++x) *land += g.world().owner({x, y}) == 0;
+        return g.stateHash();
+    };
+    int total = 0, finished = 0, land = 0;
+    auto h1 = run(20000, &total, &finished, &land);
+    MESSAGE("classic, after 20000 steps: " << total << " buildings (" << finished << " finished), land " << land);
+    CHECK(finished >= 6);
+    CHECK(land > 271);
+    int t2, f2, l2;
+    CHECK(run(20000, &t2, &f2, &l2) == h1);
+}
+
 TEST_CASE("game: a computer player builds up and expands, deterministically") {
     REQUIRE_GAME_DIR(vfs);
     MapFile m = parseMap(vfs->read("DATA/MAPS2/EUROPE.WLD"));

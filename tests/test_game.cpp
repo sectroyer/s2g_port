@@ -779,6 +779,24 @@ TEST_CASE("commands: demolish a building, remove a flag") {
     CHECK(g.buildings()[0].used);
 }
 
+TEST_CASE("save game: the classic computer player goes on the same after loading") {
+    MapFile m = flatMap(60, 60);
+    for (NodePos t : {NodePos{24, 30}, NodePos{25, 33}, NodePos{36, 28}, NodePos{35, 33}}) setObject(m, t, grownTree(0));
+    Game g(m, 5);
+    g.startClassicAi(0, 0);
+    for (int t = 0; t < 4000; ++t) g.tick();
+    Bytes saved = g.save();
+    Game h(flatMap(8, 8), 1);
+    h.load(saved);
+    CHECK(h.classicAi(0));
+    for (int t = 0; t < 4000; ++t) g.tick(), h.tick();
+    CHECK(h.stateHash() == g.stateHash());
+    int built = 0;
+    for (const Building& b : g.buildings()) built += b.used && b.player == 0 && b.type != kBuildingHeadquarters;
+    CHECK(built > 0);
+    MESSAGE("classic computer player: " << built << " buildings after 8000 steps");
+}
+
 TEST_CASE("save game: a loaded game is the same and goes on the same") {
     MapFile m = flatMap(40, 40);
     for (NodePos t : {NodePos{11, 22}, NodePos{12, 24}, NodePos{11, 26}}) setObject(m, t, grownTree(0));

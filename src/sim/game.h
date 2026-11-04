@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sim/building_types.h"
+#include "sim/classic_ai.h"
 #include "sim/figures.h"
 #include "sim/network.h"
 #include "sim/settings.h"
@@ -274,6 +275,10 @@ public:
     int winner() const { return winner_; }
     bool over() const { return over_; }
 
+    // The game's own computer player for `player` (difficulty 0..3), from now on.
+    void startClassicAi(int player, int profile);
+    bool classicAi(int player) const { return classicAi_[static_cast<std::size_t>(player & 7)].active; }
+
     // A player's economy settings (distribution, transport order, tools).
     const PlayerSettings& settings(int player) const { return settings_[static_cast<std::size_t>(player & 7)]; }
 
@@ -289,7 +294,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 8;
+    static constexpr u32 kSaveVersion = 9;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -319,7 +324,7 @@ private:
         io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
-        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_);
+        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -425,6 +430,9 @@ private:
     MissionState mission_;
     std::array<std::array<bool, 5>, 8> found_{};
     std::array<PlayerStatistics, 8> stats_{};
+    ClassicMap classicMap_;
+    std::array<ClassicAi, 8> classicAi_{};
+    friend struct ClassicAccess;
     Objective objective_ = Objective::None;
     int winner_ = -1;
     bool over_ = false;

@@ -84,6 +84,11 @@ std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool fin
     return id;
 }
 
+void Game::startClassicAi(int player, int profile) {
+    if (classicMap_.cells.empty()) classicMapInit(classicMap_, world_);
+    classicAiStart(*this, classicAi_[static_cast<std::size_t>(player & 7)], player & 7, profile);
+}
+
 void Game::submit(Command c, std::uint64_t atTick) {
     ScheduledCommand s{std::max(atTick, tick_), std::move(c)};
     // Keep the queue ordered by tick; equal ticks keep submission order.
@@ -108,6 +113,12 @@ void Game::tick() {
     if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
     if (mission_.active && (tick_ + 6) % 20 == 0) checkMission();
     if (!over_ && tick_ % 100 == 50) checkObjective();
+    // The game's computer players: the map view (4 cells a step), each player every 10 steps.
+    if (std::any_of(classicAi_.begin(), classicAi_.end(), [](const ClassicAi& a) { return a.active; })) {
+        for (int k = 0; k < 4; ++k) classicMapStep(classicMap_, world_);
+        for (ClassicAi& a : classicAi_)
+            if (a.active && static_cast<int>(tick_ % 10) == a.player) classicAiTick(*this, a, tick_);
+    }
     // Soldiers on their way look around them (radius 4).
     if (tick_ % 8 == 0)
         for (const Figure& f : figures_.all())

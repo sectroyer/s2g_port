@@ -115,6 +115,7 @@ struct App {
     s2::TextArchive texts;                 // ONGAME.ENG (window texts)
     std::string baseTitle;
     std::string mapPath;  // the map the game was started on
+    bool classicAi = false;  // computer players are the game's own (else the port's)
     std::unique_ptr<s2::StartScreens> start;
     float pressX = 0, pressY = 0;
     bool pressed = false;
@@ -150,6 +151,7 @@ struct Options {
     bool music = true;
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
     bool menu = false;       // start with the title and main menu (also without any options)
+    bool classicAi = false;  // the game's own computer player
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
@@ -171,6 +173,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--fight-demo") {
             o.fightDemo = true;
+            continue;
+        }
+        if (a == "--classic-ai") {
+            o.classicAi = true;
             continue;
         }
         if (a == "--menu") {
@@ -255,6 +261,7 @@ void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
 void fillCampaign(App& app);
 bool loadMission(App& app, int n);
+void addComputer(App& app, int player);
 void saveOptions(const App& app);
 void loadOptions(App& app);
 void openStartMenu(App& app);
@@ -268,7 +275,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--classic-ai]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -285,6 +292,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->saveGameDir && !s2::saveGameDir(*dir)) std::fprintf(stderr, "warning: could not save config\n");
 
     auto app = std::make_unique<App>();
+    app->classicAi = opts->classicAi;
     app->vfs = std::make_unique<s2::Vfs>(*dir);
     app->screenshotPath = opts->screenshot;
     try {
@@ -418,11 +426,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->mission >= 0) {
         // In a mission, the players the mission names are played by the computer.
         for (int p : app->game->missionComputers())
-            if (p != 0) app->computers.emplace_back(p);
-        if (opts->computerAll) app->computers.emplace_back(0);
+            if (p != 0) addComputer(*app, p);
+        if (opts->computerAll) addComputer(*app, 0);
     } else {
         for (const auto& hq : app->game->headquarters())
-            if (hq.player != 0 || opts->computerAll) app->computers.emplace_back(hq.player);
+            if (hq.player != 0 || opts->computerAll) addComputer(*app, hq.player);
     }
     if (opts->computerAll && !opts->demo)
         for (int i = 0; i < opts->demoTicks; ++i) {
@@ -619,10 +627,10 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.computers.clear();
     if (!script.empty()) {
         for (int p : app.game->missionComputers())
-            if (p != 0) app.computers.emplace_back(p);
+            if (p != 0) addComputer(app, p);
     } else {
         for (const auto& hq : app.game->headquarters())
-            if (hq.player != 0) app.computers.emplace_back(hq.player);
+            if (hq.player != 0) addComputer(app, hq.player);
     }
     app.roadPlan.reset();
     app.action.close();
@@ -686,6 +694,12 @@ void loadOptions(App& app) {
         if (c[2] == '1') SDL_SetWindowFullscreen(app.window, true);
     }
     SDL_free(d);
+}
+
+// A computer player: the game's own, or the port's simpler one.
+void addComputer(App& app, int player) {
+    if (app.classicAi) app.game->startClassicAi(player, 0);
+    else app.computers.emplace_back(player);
 }
 
 // The main menu over a running game: the campaign's chapters as opened so far.
