@@ -487,6 +487,11 @@ private:
     // After a flag split a road: carriers and wares move to the part they are on.
     void applyRoadSplits();
     void interceptAttackers();
+    // Soldiers out in the field without an opponent: attackers and chasing interceptors.
+    bool freeInField(const Figure& f) const;
+    void interceptorHome(Figure& f);
+    // A soldier's task bit: an attacker that met an enemy in the field (it fights as side 1).
+    static constexpr u8 kFieldAttacker = 0x80;
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);
     void captureBuilding(u16 building, Figure& winner);

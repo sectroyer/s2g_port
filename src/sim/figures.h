@@ -69,7 +69,7 @@ struct Figure {
     int hp = 0;                  // soldiers in a fight
     bool animating = false;      // playing a work animation
     u16 animIndex = 0, animBack = 0;
-    int target = 0;              // carriers: road index it heads for
+    int target = 0;              // carriers: road index it heads for; interceptors: the attacker they chase (-1 none)
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, player), io(a, job), io(a, state), io(a, pos), io(a, walkDir), io(a, distance), io(a, speed), io(a, path);

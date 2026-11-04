@@ -742,11 +742,20 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     CHECK(g.buildings()[own].soldiers[4] == 1);
     int t = 0;
     bool intercepted = false;  // the guardhouse (3 inside) sends one out to meet them
+    bool fieldFight = false;   // they meet in the field, away from the flag
+    const NodePos guardFlag = g.world().neighbour(guard, Dir::SouthEast);
     for (; t < 20000 && g.buildings()[2].player != 0; ++t) {
         g.tick();
-        for (const Figure& x : g.figures().all()) intercepted |= x.used && x.player == 1 && x.species == 2;
+        for (const Figure& x : g.figures().all()) {
+            intercepted |= x.used && x.player == 1 && x.species == 2;
+            if (x.used && x.state == FigureState::Fighting && x.hunter < g.figures().all().size()) {
+                const Figure& o = g.figures().all()[x.hunter];
+                fieldFight |= o.used && (o.species == 2 || x.species == 2) && !(x.pos == guardFlag) && o.pos == x.pos;
+            }
+        }
     }
     CHECK(intercepted);
+    CHECK(fieldFight);
     CHECK(g.buildings()[2].player == 0);
     CHECK(g.buildings()[2].occupied);
     CHECK(g.world().owner(guard) == 0);

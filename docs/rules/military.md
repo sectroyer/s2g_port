@@ -136,9 +136,15 @@ The game's rules:
   a storehouse with soldiers, or a military building with at least two
   inside (one stays), each only if a roll of 0..100 does not exceed the
   defenders setting. The defence strength setting picks the weakest or the
-  strongest. *In the port* the attacker stops and waits for it; after the
-  fight the attacker walks on to the target and a winning interceptor goes
-  home.
+  strongest. The attacker walks on; the interceptor follows it.
+- **Meeting in the field:** a soldier out in the field without an
+  opponent (an attacker, or an interceptor still after its attacker) looks
+  at its node and the six around it, every node it walks onto, for an enemy
+  soldier of the same kind. The two are paired: the one that looked stops,
+  the one found walks onto its node, and they fight there (the one that
+  looked is side 0). Enemy attackers on their way meet each other the same
+  way. After the fight a winning attacker walks on to its target, a winning
+  interceptor goes home (as does one whose attacker is gone).
 - **Capture:** with no defender left, a military building changes owner:
   the winner goes in, the building's roads go, and its flag passes to the
   winner. A headquarters is destroyed instead.
@@ -168,8 +174,11 @@ The game's rules:
 - The sounds are 53 (blow) and 55 (being hit).
 - Approximations: rings are taken as the map distance; without animations one round every 16
   steps; attackers waiting their turn step onto a free node next to the
-  flag (south-west first) and come back when the fight there is over; the
-  game's fighters walk up to each other instead.
+  flag (south-west first) and come back when the fight there is over (the
+  game's fighters walk up to each other instead); meetings are looked for
+  every 2 steps at the node a soldier walks to, and interceptors re-plan
+  their way to the attacker every 8 steps; the game's alliance table is not
+  used (every other player is an enemy).
 
 ## Burning
 
