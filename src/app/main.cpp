@@ -134,6 +134,12 @@ struct App {
     int autosaveMinutes = 0;           // 0 off
     std::uint64_t lastSwipe = 0;       // time of the last trackpad scroll event (ms)
     bool paused = false;               // P: the game stands still
+    // The game's speed: each step runs the game `speed` times. V switches
+    // between 1 and 2; with the cheat ("winter" typed) Alt+1..6 choose
+    // 1, 2, 5, 10, 25, 100.
+    int speed = 1;
+    bool cheat = false;
+    std::string typed;                 // the last letters typed (for the cheat)
     s2::Movable mapMove;               // the map window, moved by its title bar
     int continent = -1;                // the world campaign's continent being played
     std::array<bool, s2::StartScreens::kContinents> conquered{};  // kept in world.dat
@@ -708,6 +714,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 app->roadPlan->extendTo(app->game->world().wrap(flag.x - 3, flag.y + 2));
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
+    if (opts->openWindow == "fast") app->speed = 2, app->cheat = true;
     if (opts->openWindow == "start") app->start->show(s2::StartScreens::Screen::Main);
     if (opts->openWindow == "options") app->options.open();
     if (opts->openWindow == "keys")
@@ -1191,6 +1198,21 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
             }
             if (ev->key.key == SDLK_Q && (ev->key.mod & SDL_KMOD_ALT)) return SDL_APP_SUCCESS;  // Alt-Q: out of the game
+            // The game's cheat: "winter" typed switches it on or off.
+            if (ev->key.key >= SDLK_A && ev->key.key <= SDLK_Z && !(ev->key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
+                app->typed += static_cast<char>('a' + (ev->key.key - SDLK_A));
+                if (app->typed.size() > 6) app->typed.erase(0, app->typed.size() - 6);
+                if (app->typed == "winter") {
+                    app->cheat = !app->cheat, app->typed.clear();
+                    if (app->sound) app->sound->play(58);
+                    if (!app->cheat && app->speed > 2) app->speed = 1;
+                }
+            }
+            if (app->cheat && (ev->key.mod & SDL_KMOD_ALT) && ev->key.key >= SDLK_1 && ev->key.key <= SDLK_6) {
+                static constexpr int kSpeeds[6] = {1, 2, 5, 10, 25, 100};
+                if (!app->paused) app->speed = kSpeeds[ev->key.key - SDLK_1];
+                break;
+            }
             switch (ev->key.key) {
                 case SDLK_W:  // Alt-W closes the active window, as Esc does
                     if (!(ev->key.mod & SDL_KMOD_ALT)) break;
@@ -1247,6 +1269,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->view->setCamera(*app->lastPlace);
                         app->lastPlace = here;
                     }
+                    break;
+                case SDLK_V:  // acceleration: double speed on or off
+                    if (!app->paused) app->speed = app->speed == 1 ? 2 : 1;
                     break;
                 case SDLK_C: app->showNames = !app->showNames; break;
                 case SDLK_S: app->showStatus = !app->showStatus; break;
@@ -1772,6 +1797,10 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
     if (app->paused) steps = 0;  // the clock runs on, the game does not
+    // Faster: each step runs the game `speed` times; above 5 times the game
+    // takes one step a frame.
+    if (steps > 0 && app->speed > 5) steps = 1;
+    steps *= app->speed;
     for (int i = 0; i < steps; ++i) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
@@ -1815,6 +1844,15 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     if (app->showNames || app->showStatus) drawHouseLabels(*app, w, h);
+    {
+        // The game's marks at the right edge of the map: the cheat (a red "!",
+        // IO.DAT iocon_057) and acceleration (a runner with a stopwatch, iocon_146).
+        constexpr int kMarkCheat = 75, kMarkFast = 164;
+        const float us = app->ui->scale(), uw = static_cast<float>(w) / us, uh = static_cast<float>(h) / us;
+        float x = uw - 44;
+        if (app->cheat) app->ui->ioIcon(kMarkCheat, {x, uh - 44, 36, 36}), x -= 36;
+        if (app->speed > 1) app->ui->ioIcon(kMarkFast, {x, uh - 44, 36, 36});
+    }
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
     app->menu.setTexts(&app->texts);

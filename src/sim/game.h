@@ -270,8 +270,8 @@ struct ScheduledCommand {
 // Converts wall-clock time into simulation steps exactly like the original:
 // a 60 Hz clock; each frame steps = (clock - last) * 8 / 60, at most 8, and
 // `last` only moves when at least one step is taken (the remainder is dropped).
-// That is about 8 steps per second. With more than 5 players the original
-// takes exactly one step per frame instead.
+// That is about 8 steps per second. (The game's speed setting runs each step
+// several times; above 5 times it takes one step a frame: see timing.md.)
 class StepClock {
 public:
     static constexpr int kClockHz = 60;

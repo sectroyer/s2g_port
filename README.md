@@ -99,6 +99,7 @@ The keys are the original game's (its own list: F8 in the game):
 | F1 / F2 | load / save a game |
 | F8 / F9 | the keyboard layout / the ReadMe |
 | F10 / F11 | the CD player / the MIDI player (also in the options; on a Mac F11 may show the desktop: Fn-F11, or the options) |
+| V | acceleration: double speed on or off (the game's cheat, *winter*, then Alt+1 … 6: 1, 2, 5, 10, 25 or 100 times) |
 | F12 | the options |
 | arrows, + / - | scroll, zoom |
 
@@ -113,8 +114,7 @@ S2G_Port's own:
 | Backspace | take back the last piece of a road being laid out |
 | Page Up / Down | scroll a text window |
 
-Still to come: Z (zoom the window), V (acceleration), I (the game's info
-window).
+Still to come: Z (zoom the window), I (the game's info window).
 
 ## Tools
 
