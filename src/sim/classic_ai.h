@@ -102,6 +102,10 @@ struct ClassicAi {
     }
 };
 
+// The difficulty table each of the game's 12 leaders plays with.
+constexpr std::array<int, 12> kLeaderDifficulty = {0, 2, 1, 0, 3, 1, 1, 0, 2, 3, 2, 0};
+inline int leaderDifficulty(int leader) { return leader >= 0 && leader < 12 ? kLeaderDifficulty[static_cast<std::size_t>(leader)] : 0; }
+
 // Run by the game: the map refresh every step, a player's AI when its turn comes.
 void classicMapInit(ClassicMap& m, const World& w);
 void classicMapStep(ClassicMap& m, const World& w);

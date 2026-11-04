@@ -58,6 +58,7 @@ void Game::startMission(const std::vector<RtxCommand>& script) {
             for (int i = 0; i < c.arg(1, 0); ++i) addAnimal(world_.wrap(c.arg(2), c.arg(3)), c.arg(0) % kAnimalSpecies);
         } else if (n == "GLOBAL_ADD_COMPUTER_PLAYER") {
             missionComputers_.push_back(c.arg(0));
+            missionLeaders_[static_cast<std::size_t>(c.arg(0) & 7)] = c.arg(1, 0);
         } else if (n == "MET_POSITION_OCCUPIED" || n == "MET_POSITION_EXPLORED") {
             MissionEvent& e = newEvent(c, n == "MET_POSITION_OCCUPIED" ? MissionEvent::PositionOccupied : MissionEvent::PositionExplored);
             e.next = static_cast<u8>(c.arg(1)), e.a = c.arg(2), e.b = c.arg(3), e.textA = static_cast<s16>(c.arg(4)), e.textB = static_cast<s16>(c.arg(5)), e.c = c.arg(6, 0);

@@ -702,7 +702,7 @@ void loadOptions(App& app) {
 
 // A computer player: the game's own, or the port's simpler one.
 void addComputer(App& app, int player) {
-    if (app.classicAi) app.game->startClassicAi(player, 0);
+    if (app.classicAi) app.game->startClassicAi(player, s2::leaderDifficulty(app.game->missionLeader(player)));
     else app.computers.emplace_back(player);
 }
 

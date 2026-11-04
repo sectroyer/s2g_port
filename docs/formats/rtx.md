@@ -23,7 +23,7 @@ The game numbers the commands 1–41 in this order. Arguments in brackets:
 | ENABLE_HOUSE / DISABLE_HOUSE | type | allow / forbid it, for every player |
 | ENABLE_ALL_HOUSES | | |
 | ADD_ANIMAL | species, count, x, y | |
-| GLOBAL_ADD_COMPUTER_PLAYER | player, character | a computer opponent |
+| GLOBAL_ADD_COMPUTER_PLAYER | player, character | a computer opponent; the character (leader 0..11) sets its difficulty, see [../classic_ai.md](../classic_ai.md) |
 | GLOBAL_SET_MAP | n | the map `MISSnnn.WLD` |
 | GLOBAL_SET_BOBS / PATTERN / PALETTE / MAPBOBS / HQ_BOBS | | graphics sets |
 | GLOBAL_SET_COMPUTER_BARRIER / ALLIANCE | | computer behaviour |

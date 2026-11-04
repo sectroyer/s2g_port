@@ -252,6 +252,8 @@ public:
     std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
     // Computer players a mission asks for (player numbers).
     const std::vector<int>& missionComputers() const { return missionComputers_; }
+    // The leader (character 0..11) a mission gives a computer player, or -1.
+    int missionLeader(int player) const { return missionLeaders_[static_cast<std::size_t>(player & 7)]; }
     // What a player's geologists have found: iron, gold, coal, granite, water.
     bool found(int player, int kind) const { return found_[static_cast<std::size_t>(player & 7)][static_cast<std::size_t>(kind % 5)]; }
     // Whether `player` may build `type` (missions allow buildings step by step).
@@ -294,7 +296,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 9;
+    static constexpr u32 kSaveVersion = 10;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -324,7 +326,7 @@ private:
         io(a, world_), io(a, network_), io(a, figures_), io(a, rng_), io(a, tick_), io(a, pending_), io(a, headquarters_);
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
-        io(a, mission_), io(a, missionComputers_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
+        io(a, mission_), io(a, missionComputers_), io(a, missionLeaders_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -446,6 +448,7 @@ private:
     }();
     std::vector<MissionMessage> missionMessages_;
     std::vector<int> missionComputers_;
+    std::array<int, 8> missionLeaders_ = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<std::array<bool, 32>, 8> allowed_ = [] {
         std::array<std::array<bool, 32>, 8> a{};
         for (auto& p : a) p.fill(true);
