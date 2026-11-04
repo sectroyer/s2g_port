@@ -972,7 +972,8 @@ bool Game::catapultWork(u16 id) {
         b.animating = true;
         b.animIndex = static_cast<u16>(3206 + 30 * dir - 1);
     }
-    shots_.push_back({b.player, home, at, tick_ + 16 + 2 * static_cast<std::uint64_t>(world_.distance(home, at))});
+    // The game's stone: 22 steps of the swing, then 48 in the air (every step).
+    shots_.push_back({b.player, home, at, tick_ + kShotSwing + kShotFlight});
     std::stable_sort(shots_.begin(), shots_.end(), [](const Shot& x, const Shot& y) { return x.lands < y.lands; });
     return true;
 }
@@ -982,6 +983,12 @@ bool Game::catapultWork(u16 id) {
 // the building is destroyed.
 void Game::shotLands(const Shot& s) {
     const u16 o = world_.object(s.target);
+    if (o == 0) {
+        // On empty ground it stays there as a stone (decoration 3).
+        world_.setObject(s.target, 0xC803);
+        updateBuildQualityNeighbourhood(world_, s.target);
+        return;
+    }
     if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return;
     const u16 id = o & 0x3FFF;
     Building& t = buildings_[id];

@@ -475,15 +475,17 @@ void MapView::drawShips() {
     }
 }
 
-// A catapult's stone on its way: the stones' ware picture on an arc from the
-// catapult to where it lands (16 + 2 steps a node).
+// A catapult's stone on its way (the game's): after the swing it flies 48
+// steps in a straight line, up to 50 pixels high in the middle.
 void MapView::drawShots() {
     if (!shots_ || !sprites_) return;
     const Sprite* s = sprites_->get(2250 + wareGraphic(kWareStones));
     if (!s || !s->texture) return;
     for (const Game::Shot& sh : *shots_) {
-        const float flight = 16.0f + 2.0f * static_cast<float>(world_.distance(sh.from, sh.target));
-        const float t = std::clamp(1.0f - static_cast<float>(static_cast<double>(sh.lands) - static_cast<double>(step_)) / flight, 0.0f, 1.0f);
+        const float flight = static_cast<float>(Game::kShotFlight);
+        const float left = static_cast<float>(static_cast<double>(sh.lands) - static_cast<double>(step_));
+        if (left > flight) continue;  // still swinging
+        const float t = std::clamp(1.0f - left / flight, 0.0f, 1.0f);
         SDL_FPoint a = nodePos(sh.from.x, sh.from.y), b = nodePos(sh.target.x, sh.target.y);
         float dx = b.x - a.x, dy = b.y - a.y;
         const float worldW = static_cast<float>(world_.width() * geom::kTriangleWidth), worldH = static_cast<float>(world_.height() * geom::kTriangleHeight);
@@ -491,7 +493,8 @@ void MapView::drawShots() {
         if (dx < -worldW / 2) dx += worldW;
         if (dy > worldH / 2) dy -= worldH;
         if (dy < -worldH / 2) dy += worldH;
-        SDL_FPoint p = nearCamera({a.x + dx * t, a.y + dy * t - 4.0f * flight * t * (1.0f - t) - 20.0f});
+        const float k = 24.0f - t * flight;
+        SDL_FPoint p = nearCamera({a.x + dx * t, a.y + dy * t - (50.0f - 50.0f * k * k / 576.0f) - 20.0f});
         SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
                       static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
         SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);

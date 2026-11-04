@@ -214,6 +214,10 @@ Where the stone lands, an enemy's finished, occupied military building loses
 its weakest soldier and its owner gets a letter (495); with no soldier left
 inside, the building is destroyed and the land recomputed.
 
-*In the port*: the stone lands 16 + 2 steps per node after the shot (the
-game's flight is not decoded yet), drawn as the stones' ware picture on an
-arc; the direction is the neighbour closest to the target.
+The stone (updated every step): 22 steps while the catapult swings, then 48
+in the air on a straight line from the catapult to the node, up to 50 pixels
+high in the middle (50 − 50·(24 − t)²/576), then it lands. On empty ground it
+stays as a stone (object 0xC803).
+
+*In the port*: drawn as the stones' ware picture; the direction the catapult
+turns to is the neighbour closest to the target.

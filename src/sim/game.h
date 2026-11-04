@@ -615,6 +615,9 @@ public:
     };
 private:
     std::vector<Shot> shots_;
+public:
+    static constexpr int kShotSwing = 22, kShotFlight = 48;  // steps
+private:
     bool catapultWork(u16 building);
     void shotLands(const Shot& s);
 public:
