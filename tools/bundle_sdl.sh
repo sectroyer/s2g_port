@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Puts the SDL3 library into the app bundle and points the program at it:
 # bundle_sdl.sh <app>/Contents/MacOS/<exe> <path of libSDL3.dylib>
 set -e

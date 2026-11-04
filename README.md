@@ -113,6 +113,13 @@ build/tests/s2tests                          # format and data structure tests
 S2_GAME_DIR=/path/to/game build/tests/s2tests  # plus the game rules and checks against real data
 ```
 
+## Thanks
+
+[Return to the Roots](https://www.rttr.info/), the long-standing open-source
+Settlers II™ engine (GPL), documented much of the game's data first: many of
+the facts S2G_Port uses agree with theirs, listed in
+[docs/rttr.md](docs/rttr.md). S2G_Port takes no code from it.
+
 ## License
 
 S2G_Port is free software: you can redistribute it and/or modify it under the
