@@ -155,10 +155,9 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     SDL_SetRenderColorScale(renderer_, 1.0f);
     drawBorders(x0, y0, x1, y1);
     drawQuality(x0, y0, x1, y1);
-    collectDoorFigures();
+    collectFigures();
     drawObjects(x0, y0, x1, y1, timeMs);
     drawShips();
-    drawFigures();
     drawShots();
     drawRoadPlan();
 }
@@ -321,6 +320,9 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             if (shadow && shadow->shadow) blit(shadow, p);
             blit(cache->get(ms.sprite.index), p);
         }
+        // The row's figures, over its objects and under the next rows'.
+        if (auto it = rowFigures_.find(wrapY(y)); it != rowFigures_.end())
+            for (u16 i : it->second) drawFigure(figures_->all()[i]);
     }
 }
 
@@ -601,16 +603,11 @@ void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* car
     wares_ = wares;
 }
 
-void MapView::drawFigures() {
-    if (!figures_ || !jobsBob_) return;
-    for (const Figure& f : figures_->all())
-        if (f.used && !hidden(f.pos.x, f.pos.y) && !atDoor(f)) drawFigure(f);
-}
-
 // A figure on the step between a building's door and its flag (or standing
 // at the door): it is drawn with the building, before it, so that the
 // building covers it as it goes in or comes out.
 std::optional<NodePos> MapView::atDoor(const Figure& f) const {
+    if (f.job == FigureJob::Builder && f.state == FigureState::Building) return std::nullopt;  // in front of the site
     auto building = [&](NodePos n) { return (world_.object(n) & 0xC000) == kObjectBuilding; };
     if (building(f.pos)) return f.pos;
     if (f.walkDir && f.distance > 0) {
@@ -620,13 +617,31 @@ std::optional<NodePos> MapView::atDoor(const Figure& f) const {
     return std::nullopt;
 }
 
-void MapView::collectDoorFigures() {
+// The figures, sorted for the object pass as the game draws them: by row,
+// after that row's objects (a walking figure in the lower of its two rows),
+// so that what stands in front of them covers them; those at a door with
+// their building.
+void MapView::collectFigures() {
     doorFigures_.clear();
+    rowFigures_.clear();
     if (!figures_ || !jobsBob_) return;
     const auto& all = figures_->all();
-    for (std::size_t i = 0; i < all.size(); ++i)
-        if (all[i].used && !hidden(all[i].pos.x, all[i].pos.y))
-            if (auto d = atDoor(all[i])) doorFigures_[d->y * world_.width() + d->x].push_back(static_cast<u16>(i));
+    const int h = world_.height();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        const Figure& f = all[i];
+        if (!f.used || hidden(f.pos.x, f.pos.y)) continue;
+        if (auto d = atDoor(f)) {
+            doorFigures_[d->y * world_.width() + d->x].push_back(static_cast<u16>(i));
+            continue;
+        }
+        int row = f.pos.y;
+        if (f.job == FigureJob::Builder && f.state == FigureState::Building) row = (f.pos.y + 1) % h;  // in front of the site
+        else if (f.walkDir && f.distance > 0) {
+            const NodePos from = world_.neighbour(f.pos, static_cast<Dir>((static_cast<int>(*f.walkDir) + 3) % kDirections));
+            if ((f.pos.y + 1) % h == from.y) row = from.y;  // coming up from the row below
+        }
+        rowFigures_[row].push_back(static_cast<u16>(i));
+    }
 }
 
 void MapView::drawFiguresAtDoor(NodePos building) {
@@ -653,6 +668,26 @@ void MapView::drawFigure(const Figure& f) {
         frame = ((256 - f.distance) * 8 / 256) & 7;
     }
     at = nearCamera(at);
+    // A builder at work: at his place in front of the site, walking to his
+    // next spot or playing the site's work animation there.
+    if (f.job == FigureJob::Builder && f.state == FigureState::Building) {
+        at.x += f.offX, at.y += f.offY;
+        dir = f.face % kDirections;
+        frame = (std::abs(f.offX) + std::abs(f.offY)) & 7;
+        const Building* site = buildings_ && f.building < buildings_->size() ? &(*buildings_)[f.building] : nullptr;
+        if (site && site->animating && workAnims_ && workPictures_ && site->animIndex < workAnims_->records.size()) {
+            const AnimRecord& r = workAnims_->records[site->animIndex];
+            if (r.command == AnimRecord::Frame && r.value != 0xFFFF && !r.walking) {
+                const Sprite* sp = workPictures_->get(r.value, kPlayerColorBase + 4 * (f.player % 7));
+                if (sp && sp->texture) {
+                    SDL_FRect dst{(at.x + r.dx - static_cast<float>(sp->nx) - camX_) * zoom_, (at.y + r.dy - static_cast<float>(sp->ny) - camY_) * zoom_,
+                                  static_cast<float>(sp->width) * zoom_, static_cast<float>(sp->height) * zoom_};
+                    SDL_RenderTexture(renderer_, sp->texture, nullptr, &dst);
+                }
+                return;
+            }
+        }
+    }
     if (f.job == FigureJob::Animal) {
         // Animals: map archive sprites 1600 + species values.
         if (!sprites_) return;
@@ -857,7 +892,7 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         }
     }
     // A workshop at work: its animation frame (ROM_BOBS picture) over the building.
-    if (b.animating && workAnims_ && workPictures_ && b.animIndex < workAnims_->records.size()) {
+    if (b.animating && b.finished && workAnims_ && workPictures_ && b.animIndex < workAnims_->records.size()) {  // (a site's: the builder's)
         const AnimRecord& r = workAnims_->records[b.animIndex];
         if (r.command == AnimRecord::Frame && r.value != 0xFFFF && !r.walking) {
             const Sprite* s = workPictures_->get(r.value, kPlayerColorBase + 4 * (b.player % 7));
