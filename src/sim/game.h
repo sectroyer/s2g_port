@@ -400,6 +400,7 @@ private:
     void burnSweep();
     int burnRow_ = 0;
     void attack(const cmd::Attack& a);
+    void interceptAttackers();
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);
     void captureBuilding(u16 building, Figure& winner);

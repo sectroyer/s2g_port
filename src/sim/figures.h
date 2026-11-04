@@ -64,7 +64,7 @@ struct Figure {
     u8 task = 0;                 // job-specific sub-state
     u8 carryItem = 0xFF;         // ware graphic (CARRIER.BOB block) while carrying a product (0xFF: none)
     NodePos workPos;             // where a worker works
-    u8 species = 0;              // animals
+    u8 species = 0;              // animals; soldiers: 1 = an attacker already looked out for, 2 = an interceptor
     u16 hunter = 0xFFFF;         // animals: the hunter after it; hunters: their animal; soldiers: their opponent
     int hp = 0;                  // soldiers in a fight
     bool animating = false;      // playing a work animation

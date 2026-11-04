@@ -130,6 +130,15 @@ The game's rules:
   comes out: the weakest inside when the defence setting is below 50, else
   the strongest. Others wait their turn; a winning
   attacker takes on the next defender.
+- **Meeting attackers:** once, when an attacker comes within 10 nodes of
+  its target's flag, the target sends a soldier out to meet it, or else the
+  first building of the defender in rings 2..11 around the target that can:
+  a storehouse with soldiers, or a military building with at least two
+  inside (one stays), each only if a roll of 0..100 does not exceed the
+  defenders setting. The defence strength setting picks the weakest or the
+  strongest. *In the port* the attacker stops and waits for it; after the
+  fight the attacker walks on to the target and a winning interceptor goes
+  home.
 - **Capture:** with no defender left, a military building changes owner:
   the winner goes in, the building's roads go, and its flag passes to the
   winner. A headquarters is destroyed instead.
@@ -177,7 +186,6 @@ Still to do:
 - the original's order of territory sources (building field +26);
 - destroying objects on land that is lost;
 - fight animations;
-- defenders sent by neighbouring buildings (the defenders setting);
 - the game's own count in the attack window, where farther buildings count
   less (the port shows what an attack would take: the sum of the
   buildings' shares within range).

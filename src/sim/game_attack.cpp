@@ -84,6 +84,82 @@ int Game::attackersAvailable(int player, NodePos target) const {
     return n;
 }
 
+// Defenders that come out to meet attackers (every 2 steps): an attacker
+// coming within 10 nodes of its target's flag is looked out for once. The
+// target sends one of its soldiers to meet it, or else the first building
+// of the defender in rings 2..11 around the target that can. A building can
+// when it is a storehouse with soldiers, or a military building with two or
+// more inside (one stays), and the defenders setting's chance allows; the
+// defence strength setting picks the weakest or the strongest. The attacker
+// stops and waits for the interceptor; whoever wins goes on (the attacker to
+// its target, the interceptor home).
+void Game::interceptAttackers() {
+    for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+        Figure& a = figures_.at(static_cast<u16>(i));
+        if (!a.used || a.state != FigureState::Attacking || a.species != 0 || a.path.empty()) continue;
+        if (a.building >= buildings_.size() || !buildings_[a.building].used || buildings_[a.building].player == a.player) continue;
+        const Building& target = buildings_[a.building];
+        const Flag* tf = network_.flag(target.flag);
+        if (!tf || world_.distance(a.pos, tf->pos) >= 10) continue;
+        a.species = 1;
+        const int defender = target.player;
+        // The target first, then the rings around it.
+        std::vector<u16> candidates{a.building};
+        NodePos p{target.pos[0], target.pos[1]};
+        p = world_.neighbour(p, Dir::NorthWest);
+        for (int r = 2; r < 12; ++r) {
+            p = world_.neighbour(p, Dir::NorthWest);
+            for (int d = 0; d < 6; ++d)
+                for (int k = 0; k < r; ++k) {
+                    p = world_.neighbour(p, static_cast<Dir>(d));
+                    if (world_.owner(p) != defender) continue;
+                    const u16 o = world_.object(p);
+                    if ((o & 0xC000) == kObjectBuilding && (o & 0x3FFF) < buildings_.size()) candidates.push_back(o & 0x3FFF);
+                }
+        }
+        for (u16 bi : candidates) {
+            Building& b = buildings_[bi];
+            if (!b.used || !b.finished || b.player != defender) continue;
+            const bool store = isStorehouse(b);
+            if (!store && !(buildingType(b.type).military() && b.occupied)) continue;
+            int inside = 0;
+            for (int r = 0; r < 5; ++r) inside += store ? b.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] : b.soldiers[static_cast<std::size_t>(r)];
+            if (store ? inside < 1 : inside < 2) continue;
+            if (static_cast<int>(rng_.below(101)) > settings(defender).military[kDefenders]) continue;
+            const bool weak = settings(defender).military[kDefenseStrength] < 50;
+            int rank = -1;
+            for (int k = 0; k < 5 && rank < 0; ++k) {
+                const int r = weak ? k : 4 - k;
+                if ((store ? b.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] : b.soldiers[static_cast<std::size_t>(r)]) > 0) rank = r;
+            }
+            const Flag* home = network_.flag(b.flag);
+            if (rank < 0 || !home) continue;
+            auto path = offRoadPath(home->pos, a.pos, 40);
+            if (!path) continue;
+            if (!path->empty()) path->pop_back();  // stop next to the attacker
+            if (store) --b.stock.people[static_cast<std::size_t>(kFirstSoldierJob + rank)];
+            else --b.soldiers[static_cast<std::size_t>(rank)];
+            ++b.defendersOut;
+            std::vector<Dir> steps{Dir::SouthEast};
+            steps.insert(steps.end(), path->begin(), path->end());
+            const NodePos from{b.pos[0], b.pos[1]};
+            const u16 did = figures_.spawn(defender, static_cast<FigureJob>(kFirstSoldierJob + rank), FigureState::Defending, from, steps);
+            Figure& d = figures_.at(did);
+            Figure& at = figures_.at(static_cast<u16>(i));
+            d.building = bi;
+            d.hp = kFirstSoldierJob + rank - 19;
+            d.species = 2;
+            d.hunter = static_cast<u16>(i);
+            at.path.clear();  // finishes its step, then waits
+            at.hunter = did;
+            at.state = FigureState::Fighting;
+            at.workTimer = kFightRoundSteps;
+            at.task = 0;
+            break;
+        }
+    }
+}
+
 void Game::sendSoldierHome(Figure& f) {
     f.state = FigureState::SoldierHome;
     f.hunter = kNone;
@@ -130,6 +206,12 @@ void Game::soldierReady(u16 id, Figure& f) {
         return;
     }
     Building& target = buildings_[f.building];
+    // Back on its way after a fight in the field.
+    if (const Flag* tf = network_.flag(target.flag); tf && !(f.pos == tf->pos)) {
+        if (auto p = offRoadPath(f.pos, tf->pos, 120)) figures_.go(f, *p);
+        else sendSoldierHome(f);
+        return;
+    }
     // Someone else is fighting here already: wait.
     for (const Figure& o : figures_.all())
         if (o.used && &o != &f && o.state == FigureState::Fighting && o.building == f.building && o.player == f.player) return;
@@ -215,9 +297,9 @@ void Game::fightRound(u16 id, Figure& f) {
     }
     Figure& d = figures_.at(f.hunter);
     const bool animated = animations_ != nullptr;
+    // The defender first steps out to the flag (or walks up to meet the attacker).
+    if (d.distance > 0 || !d.path.empty() || f.distance > 0) return;
     if (animated) {
-        // The defender first steps out to the flag.
-        if (d.distance > 0 || !d.path.empty()) return;
         for (Figure* x : {&f, &d})
             if (x->animating) {
                 AnimStep st = advanceAnimation(*animations_, x->animIndex, x->animBack);
@@ -241,7 +323,17 @@ void Game::fightRound(u16 id, Figure& f) {
         } else {
             d.hunter = kNone;  // the defender goes back in
             d.animating = false;
-            figures_.walk(d, Dir::NorthWest);
+            if (d.species == 2) {
+                // An interceptor walks home to its own building.
+                std::vector<Dir> steps;
+                if (d.building < buildings_.size())
+                    if (const Flag* fl = network_.flag(buildings_[d.building].flag))
+                        if (auto p = offRoadPath(d.pos, fl->pos, 60)) steps = *p;
+                steps.push_back(Dir::NorthWest);
+                figures_.go(d, steps);
+            } else {
+                figures_.walk(d, Dir::NorthWest);
+            }
             (void)id;
             ++stats_[static_cast<std::size_t>(d.player & 7)].kills;
             f = Figure{};

@@ -653,7 +653,12 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     // The guardhouse keeps one: two generals go.
     CHECK(g.buildings()[own].soldiers[4] == 1);
     int t = 0;
-    for (; t < 20000 && g.buildings()[2].player != 0; ++t) g.tick();
+    bool intercepted = false;  // the guardhouse (3 inside) sends one out to meet them
+    for (; t < 20000 && g.buildings()[2].player != 0; ++t) {
+        g.tick();
+        for (const Figure& x : g.figures().all()) intercepted |= x.used && x.player == 1 && x.species == 2;
+    }
+    CHECK(intercepted);
     CHECK(g.buildings()[2].player == 0);
     CHECK(g.buildings()[2].occupied);
     CHECK(g.world().owner(guard) == 0);

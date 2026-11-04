@@ -127,6 +127,7 @@ void Game::tick() {
         for (const Figure& f : figures_.all())
             if (f.used && f.player < 2 && (f.state == FigureState::Attacking || f.state == FigureState::Fighting)) reveal(f.pos, 4, f.player);
     if ((tick_ + 4) % 32 == 0) promoteSoldiers();
+    if (tick_ % 2 == 0) interceptAttackers();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
     if (tick_ % 240 == 0) requestInputs();
