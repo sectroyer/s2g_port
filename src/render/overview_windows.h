@@ -68,6 +68,24 @@ private:
     int count_ = 1;
 };
 
+// The end of a game: who won, then go on playing or back to the main menu.
+class GameOverWindow {
+public:
+    enum class Item { Continue, End };
+    void open(int winner) { open_ = true, winner_ = winner; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 260, kH = 130;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 40 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
+    bool open_ = false;
+    int winner_ = -1;
+};
+
 // The inventory: wares or people in all of the player's storehouses
 // together.
 class InventoryWindow {

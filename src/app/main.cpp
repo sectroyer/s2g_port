@@ -93,6 +93,8 @@ struct App {
     s2::MainMenuWindow mainMenu;
     s2::OptionsWindow options;
     s2::AttackWindow attackWin;
+    s2::GameOverWindow gameOver;
+    bool overNoted = false;
     bool effectsOn = true, musicOn = true;
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -503,6 +505,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
+    if (opts->openWindow == "gameover") app->gameOver.open(0);
     if (opts->openWindow == "attack")
         for (const s2::Building& b : app->game->buildings())
             if (b.used && b.player != 0 && !app->attackWin.isOpen()) app->attackWin.open({b.pos[0], b.pos[1]});
@@ -626,6 +629,8 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.info.close();
     app.currentMission = -1;
     app.wonNoted = false;
+    app.overNoted = false;
+    app.gameOver.close();
     app.baseTitle = "The Settlers II - " + s2::gameTextToUtf8(app.map.title);
     updateTitle(app);
     int w = 0, h = 0;
@@ -819,7 +824,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case Kind::Continue: started = true; break;
                     case Kind::Load: started = loadGameFrom(*app, quickSavePath()); break;
                     case Kind::Campaign: started = loadMission(*app, a->mission); break;
-                    case Kind::FreeGame: started = setupGame(*app, a->map, {}, &a->players); break;
+                    case Kind::FreeGame:
+                        started = setupGame(*app, a->map, {}, &a->players);
+                        if (started) app->game->setObjective(static_cast<s2::Game::Objective>(a->objective));
+                        break;
                 }
                 if (started) app->start->show(s2::StartScreens::Screen::None);
                 break;
@@ -938,6 +946,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0);
                     }
                     if (inside) break;
+                }
+                if (app->gameOver.isOpen()) {
+                    if (auto it = app->gameOver.click(ux, uy, uw, uh, &inside))
+                        if (*it == s2::GameOverWindow::Item::End) openStartMenu(*app);
+                    break;  // the window holds the game until answered
                 }
                 if (app->attackWin.isOpen()) {
                     if (auto a = app->attackWin.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*a);
@@ -1109,6 +1122,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
+        if (app->game->over() && !app->overNoted) {
+            app->overNoted = true;
+            app->gameOver.open(app->game->winner());
+        }
+        app->gameOver.draw(*app->ui, &app->texts, uw, uh);
     }
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

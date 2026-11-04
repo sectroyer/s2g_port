@@ -664,6 +664,23 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     CHECK(f->player == 0);
 }
 
+TEST_CASE("objective: total domination wins, no buildings loses") {
+    Game g(twoPlayerMap(), 11);
+    g.setObjective(Game::Objective::Domination);
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK_FALSE(g.over());
+    g.buildingForTesting(1).used = false;  // player 1's last building gone
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK(g.over());
+    CHECK(g.winner() == 0);
+
+    Game h(twoPlayerMap(), 11);
+    h.buildingForTesting(0).used = false;
+    for (int t = 0; t < 200; ++t) h.tick();
+    CHECK(h.over());
+    CHECK(h.winner() == -1);
+}
+
 TEST_CASE("military: blows follow the rank odds") {
     // private against private: hit chance per blow = 70/131 * (1 - 70/161)
     Rng rng(5);

@@ -107,6 +107,7 @@ void Game::tick() {
     burnSweep();
     if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
     if (mission_.active && (tick_ + 6) % 20 == 0) checkMission();
+    if (!over_ && tick_ % 100 == 50) checkObjective();
     // Soldiers on their way look around them (radius 4).
     if (tick_ % 8 == 0)
         for (const Figure& f : figures_.all())

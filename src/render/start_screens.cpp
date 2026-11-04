@@ -16,7 +16,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 
 // Button ids.
 enum : int {
-    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart,
+    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective,
     kChapter = 100, kMapItem = 200, kPlayerItem = 300,
 };
 
@@ -160,6 +160,7 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
                     y += kButtonH + 4;
                 }
             }
+            b.push_back({{px, y + 8, 200, kButtonH}, -1, {}, kObjective});
             b.push_back({{px, y0 + 20 * rowH - 2 * kButtonH - 8, 200, kButtonH}, 353, {}, kStart});
             b.push_back({{px, y0 + 20 * rowH - kButtonH, 200, kButtonH}, 354, {}, kBack});
             break;
@@ -202,7 +203,8 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
             const int p = bt.id - kPlayerItem;
             label = withNumber(gameText(texts, 349), p + 1) + ": " + gameText(texts, p == 0 ? 351 : bt.selected ? 418 : 419);
         }
-        const auto fs = small ? Ui::FontSize::Small : Ui::FontSize::Normal;
+        if (bt.id == kObjective) label = gameText(texts, 384) + ": " + gameText(texts, 385 + objective_);
+        const auto fs = small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
         ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + (small ? 2 : 5), label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
     }
     if (screen_ == Screen::FreeGame && !maps_.empty()) {
@@ -229,11 +231,13 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kFreeGame: show(Screen::FreeGame); return std::nullopt;
             case kQuit: return actionOf(Action::Kind::Quit);
             case kBack: screen_ = Screen::Main; return std::nullopt;
+            case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
             case kStart: {
                 if (maps_.empty()) return std::nullopt;
                 Action a = actionOf(Action::Kind::FreeGame);
                 a.map = maps_[static_cast<std::size_t>(selectedMap_)].path;
                 a.players = inGame_;
+                a.objective = objective_;
                 return a;
             }
             default: break;

@@ -2,6 +2,8 @@
 // docs/rules/statistics.md.
 #include "sim/game.h"
 
+#include "sim/build_quality.h"
+
 namespace s2 {
 
 namespace {
@@ -99,6 +101,41 @@ void Game::recordStatistics(int scale) {
         h[0] = s;
         auto& n = st.samples[static_cast<std::size_t>(scale)];
         if (n < kStatSamples) ++n;
+    }
+}
+
+// The objective: three quarters of the land (nodes not all water), or no
+// other player with a building left. Player 0 with no building loses.
+void Game::checkObjective() {
+    std::array<int, 8> buildings{};
+    for (const Building& b : buildings_)
+        if (b.used) ++buildings[static_cast<std::size_t>(b.player & 7)];
+    if (buildings[0] == 0) {
+        over_ = true;
+        return;
+    }
+    switch (objective_) {
+        case Objective::None: return;
+        case Objective::Domination: {
+            int alive = -1, count = 0;
+            for (int p = 0; p < 7; ++p)
+                if (buildings[static_cast<std::size_t>(p)]) alive = p, ++count;
+            if (count == 1) winner_ = alive, over_ = true;
+            return;
+        }
+        case Objective::ThreeQuarters: {
+            std::array<int, 8> land{};
+            int total = 0;
+            for (int y = 0; y < world_.height(); ++y)
+                for (int x = 0; x < world_.width(); ++x) {
+                    if (terrainMaskAround(world_, {x, y}) & terrain_mask::kAllWater) continue;
+                    ++total;
+                    if (int o = world_.owner({x, y}); o >= 0 && o < 7) ++land[static_cast<std::size_t>(o)];
+                }
+            for (int p = 0; p < 7; ++p)
+                if (total > 0 && 4 * land[static_cast<std::size_t>(p)] >= 3 * total) winner_ = p, over_ = true;
+            return;
+        }
     }
 }
 

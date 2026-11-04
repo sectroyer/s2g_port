@@ -227,4 +227,37 @@ std::optional<cmd::Attack> AttackWindow::click(float x, float y, const Game& gam
     return std::nullopt;
 }
 
+// Texts (ONGAME.ENG): 561 game over, 564 the winner, 349 "player %ld",
+// 562 go on playing, 563 end the game.
+void GameOverWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, 561));
+    if (winner_ >= 0) {
+        std::string who = gameText(texts, 349);
+        if (auto p = who.find("%ld"); p != std::string::npos) who.replace(p, 3, std::to_string(winner_ + 1));
+        const std::string line = gameText(texts, 564) + " " + who;
+        ui.text(f.x + (f.w - ui.textWidth(line)) / 2, f.y + Ui::kTitleHeight + 12, line);
+    }
+    for (int i = 0; i < 2; ++i) {
+        SDL_FRect r = button(f, i);
+        ui.button(r, kBackGreen);
+        const std::string label = gameText(texts, i == 0 ? 562 : 563);
+        ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + 6, label);
+    }
+}
+
+std::optional<GameOverWindow::Item> GameOverWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    for (int i = 0; i < 2; ++i)
+        if (hit(button(f, i), x, y)) {
+            close();
+            return static_cast<Item>(i);
+        }
+    return std::nullopt;
+}
+
 }  // namespace s2

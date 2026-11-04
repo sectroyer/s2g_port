@@ -27,6 +27,7 @@ public:
         int mission = 0;                 // Campaign
         std::string map;                 // FreeGame: the map file
         std::array<bool, 7> players{};   // FreeGame: which of the map's players take part
+        int objective = 0;               // FreeGame: 0 none, 1 three quarters of the land, 2 total domination
     };
 
     StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
@@ -71,6 +72,7 @@ private:
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;
     std::array<bool, 7> inGame_{};
+    int objective_ = 0;
     std::unordered_map<int, SDL_Texture*> pictures_;
 };
 
