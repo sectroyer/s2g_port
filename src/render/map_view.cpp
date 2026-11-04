@@ -114,6 +114,16 @@ void MapView::centerScreenOn(float nodeX, float nodeY, int screenW, int screenH)
     scrollBy(0, 0);
 }
 
+void MapView::setCamera(SDL_FPoint c) {
+    camX_ = c.x, camY_ = c.y;
+    scrollBy(0, 0);
+}
+
+SDL_FPoint MapView::screenOf(NodePos n) const {
+    const SDL_FPoint p = nearCamera(nodePos(n.x, n.y));
+    return {(p.x - camX_) * zoom_, (p.y - camY_) * zoom_};
+}
+
 SDL_FRect MapView::viewInNodes(int screenW, int screenH) const {
     return {camX_ / geom::kTriangleWidth, camY_ / geom::kTriangleHeight,
             static_cast<float>(screenW) / zoom_ / geom::kTriangleWidth,

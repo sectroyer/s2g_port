@@ -79,22 +79,38 @@ window; drag (or swipe with two fingers) to scroll; the wheel or a pinch
 zooms. The menu bar at the bottom opens the map, the building sites, the main
 selection and goes home; the pigeon next to it is the post.
 
+The keys are the original game's (its own list: F8 in the game):
+
 | Key | |
 |---|---|
 | Space | show or hide the building sites |
-| B, [ ], click | build mode: pick a building type, place it |
-| Backspace | take back the last piece of a road being laid out |
-| M | the map |
-| N | the post (letters) |
-| I | the inventory |
-| S | the economy settings |
-| T | the statistics |
-| C | the campaign |
-| H | back to the headquarters |
 | P, Pause | pause |
+| H | go to the headquarters |
+| B | back to where the view was before the last jump |
+| N | the post (letters); in it Delete, G (go there), + / - (next, previous) |
+| L | the map |
+| M | the main selection |
+| C / S | the houses' names / their status (site progress, productivity) on the map |
+| Esc, Alt-W | close the topmost window; with none open, the main menu |
+| Alt-Q | quit |
+| F1 / F2 | load / save a game |
+| F8 / F9 | the keyboard layout / the ReadMe |
+| F12 | the options |
 | arrows, + / - | scroll, zoom |
-| F5 / F9 | quick save / quick load |
-| Esc | close the topmost window; with none open, the main menu |
+
+S2G_Port's own:
+
+| Key | |
+|---|---|
+| I | the inventory |
+| T | the statistics |
+| F5 / F6 | quick save / quick load |
+| F3, [ ], click | build mode: pick a building type, place it |
+| Backspace | take back the last piece of a road being laid out |
+| Page Up / Down | scroll a text window |
+
+Still to come: Z (zoom the window), V (acceleration), I (the game's info
+window), F10 / F11 (the CD and MIDI players).
 
 ## Tools
 

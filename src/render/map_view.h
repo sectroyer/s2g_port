@@ -75,6 +75,11 @@ public:
     void centerOnNode(int x, int y);
     // Centers the screen (of the given size) on a fractional node position.
     void centerScreenOn(float nodeX, float nodeY, int screenW, int screenH);
+    // The camera itself (to come back to a place).
+    SDL_FPoint camera() const { return {camX_, camY_}; }
+    void setCamera(SDL_FPoint c);
+    // Where a node is on the screen (screen pixels), as drawn.
+    SDL_FPoint screenOf(NodePos n) const;
     // Visible area in node units (x = columns, y = rows).
     SDL_FRect viewInNodes(int screenW, int screenH) const;
     void zoomAt(float factor, float screenX, float screenY);

@@ -139,6 +139,9 @@ public:
     void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, float sw, float sh);
     // A place to go to, if that was clicked.
     std::optional<NodePos> click(float x, float y, float sw, float sh, bool* inside);
+    // A button by its number (0 first, 1 previous, 2 next, 3 last, 4 go to,
+    // 5 delete), as the game's keys press them: the place for "go to".
+    std::optional<NodePos> press(int button);
     // The game text of a letter (with '@' line breaks).
     static std::string text(const Letter& l, const TextArchive* texts, const TextArchive* names);
 
@@ -201,6 +204,30 @@ private:
     static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 40 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
     bool open_ = false;
     int winner_ = -1, message_ = -1;
+};
+
+// A text file of the game in a window (the keyboard layout, DATA/TXT2/KEYS.ENG,
+// and the ReadMe), scrolled by the wheel or Page Up/Down.
+class TextFileWindow : public Movable {
+public:
+    void open(std::string title, const Bytes& file);
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void draw(Ui& ui, float sw, float sh);
+    void click(float x, float y, float sw, float sh, bool* inside);
+    // Lines up (negative) or down; true if the window is under (x, y).
+    bool scroll(int lines, float x, float y, float sw, float sh);
+    void page(int pages) { scrollBy(pages * (rows() - 1)); }
+
+private:
+    static constexpr float kW = 440, kH = 340, kLine = 14;
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
+    int rows() const { return static_cast<int>((kH - Ui::kTitleHeight - Ui::kBottomHeight - 8) / kLine); }
+    void scrollBy(int lines);
+    bool open_ = false;
+    std::string title_;
+    std::vector<std::string> lines_;
+    int top_ = 0;
 };
 
 // The inventory: wares or people in all of the player's storehouses

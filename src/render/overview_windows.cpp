@@ -609,20 +609,77 @@ std::optional<NodePos> PostWindow::click(float x, float y, float sw, float sh, b
             at_ = static_cast<int>(visible().size()) - 1;
             return std::nullopt;
         }
+    for (int i = 0; i < 6; ++i)
+        if (hit(button(f, i), x, y)) return press(i);
+    return std::nullopt;
+}
+
+std::optional<NodePos> PostWindow::press(int b) {
     const std::vector<int> v = visible();
-    if (v.empty()) return std::nullopt;
+    if (!open_ || v.empty()) return std::nullopt;
     const int last = static_cast<int>(v.size()) - 1;
     at_ = std::clamp(at_, 0, last);
-    if (hit(button(f, 0), x, y)) at_ = 0;
-    else if (hit(button(f, 1), x, y)) at_ = std::max(0, at_ - 1);
-    else if (hit(button(f, 2), x, y)) at_ = std::min(last, at_ + 1);
-    else if (hit(button(f, 3), x, y)) at_ = last;
-    else if (hit(button(f, 4), x, y)) return letters_[static_cast<std::size_t>(v[static_cast<std::size_t>(at_)])].notice.pos;
-    else if (hit(button(f, 5), x, y)) {
-        letters_.erase(letters_.begin() + v[static_cast<std::size_t>(at_)]);
-        at_ = std::min(at_, static_cast<int>(visible().size()) - 1);
+    switch (b) {
+        case 0: at_ = 0; break;
+        case 1: at_ = std::max(0, at_ - 1); break;
+        case 2: at_ = std::min(last, at_ + 1); break;
+        case 3: at_ = last; break;
+        case 4: return letters_[static_cast<std::size_t>(v[static_cast<std::size_t>(at_)])].notice.pos;
+        case 5:
+            letters_.erase(letters_.begin() + v[static_cast<std::size_t>(at_)]);
+            at_ = std::min(at_, static_cast<int>(visible().size()) - 1);
+            break;
+        default: break;
     }
     return std::nullopt;
+}
+
+void TextFileWindow::open(std::string title, const Bytes& file) {
+    open_ = true, title_ = std::move(title), top_ = 0;
+    lines_.assign(1, std::string());
+    for (u8 c : file) {
+        if (c == '\r' || c == 0x1A) continue;  // carriage returns, the DOS end-of-file mark
+        if (c == '\n') lines_.emplace_back();
+        else if (c == '\t') lines_.back() += "    ";
+        else lines_.back() += static_cast<char>(c);
+    }
+    while (!lines_.empty() && lines_.back().empty()) lines_.pop_back();
+}
+
+void TextFileWindow::scrollBy(int lines) {
+    top_ = std::clamp(top_ + lines, 0, std::max(0, static_cast<int>(lines_.size()) - rows()));
+}
+
+bool TextFileWindow::scroll(int lines, float x, float y, float sw, float sh) {
+    if (!open_ || !hit(frame(sw, sh), x, y)) return false;
+    scrollBy(lines);
+    return true;
+}
+
+void TextFileWindow::draw(Ui& ui, float sw, float sh) {
+    if (!open_) return;
+    const SDL_FRect f = frame(sw, sh);
+    ui.window(f, title_, this);
+    const float x = f.x + Ui::kSideWidth + 6, y0 = f.y + Ui::kTitleHeight + 4;
+    for (int r = 0; r < rows() && top_ + r < static_cast<int>(lines_.size()); ++r)
+        ui.text(x, y0 + static_cast<float>(r) * kLine, lines_[static_cast<std::size_t>(top_ + r)]);
+    // How far down: a mark on the right edge.
+    const int n = static_cast<int>(lines_.size());
+    if (n > rows()) {
+        const float h = f.h - Ui::kTitleHeight - Ui::kBottomHeight - 8;
+        const float at = y0 + h * static_cast<float>(top_) / static_cast<float>(n);
+        ui.fill({f.x + f.w - Ui::kSideWidth - 5, at, 3, std::max(6.0f, h * static_cast<float>(rows()) / static_cast<float>(n))}, Ui::kTextYellow);
+    }
+}
+
+void TextFileWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return;
+    const SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (*inside && closeHit(f, x, y)) close();
+    // A click in the upper or lower half turns a page.
+    else if (*inside && y > f.y + Ui::kTitleHeight) page(y < f.y + f.h / 2 ? -1 : 1);
 }
 
 }  // namespace s2

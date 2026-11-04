@@ -124,6 +124,9 @@ struct App {
     std::uint64_t noticeUntil = 0;
     s2::GameOverWindow gameOver;
     s2::SaveLoadWindow saveLoad;
+    s2::TextFileWindow textFile;       // F8 the keyboard layout, F9 the ReadMe
+    bool showNames = false, showStatus = false;  // C, S: the houses' names and status on the map
+    std::optional<SDL_FPoint> lastPlace;          // B: where the view was before the last jump
     bool overNoted = false;
     bool effectsOn = true, musicOn = true;
     int effectsVolume = 100, musicVolume = 100;
@@ -377,6 +380,7 @@ void openStartMenu(App& app);
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
 std::string quickSavePath();
 std::string userFile(const char* name);
+std::string ongameText(const struct App& app, std::size_t i);
 std::filesystem::path cdMusicDir();
 bool startCdMusic(App& app);
 bool saveGameTo(App& app, const std::string& path);
@@ -683,6 +687,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
+    if (opts->openWindow == "keys")
+        if (auto d = app->vfs->tryRead("DATA/TXT2/KEYS.ENG")) app->textFile.open(ongameText(*app, 182), *d);
+    if (opts->openWindow == "labels") app->showNames = app->showStatus = true;
     if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app, true));
     if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
     if (opts->openWindow == "gameover") app->gameOver.open(0);
@@ -1064,6 +1071,52 @@ bool loadGameFrom(App& app, const std::string& path) {
     return true;
 }
 
+// How far a construction site is: the materials built in, of all it needs.
+int constructionPercent(const s2::Building& b) {
+    const s2::BuildingTypeInfo& t = s2::buildingType(b.type);
+    const int need = t.material(0) + t.material(1);
+    return need > 0 ? 100 * (b.builtIn[0] + b.builtIn[1]) / need : 0;
+}
+
+// C and S: the name of each of the player's houses on the map, and its
+// status: how far a site is, how productive a workshop is.
+void drawHouseLabels(App& app, int w, int h) {
+    const float s = app.ui->scale(), zoom = app.view->zoom();
+    for (const s2::Building& b : app.game->buildings()) {
+        if (!b.used || b.player != 0) continue;
+        const s2::NodePos n{b.pos[0], b.pos[1]};
+        if (!app.game->world().seen(n, 0)) continue;
+        const SDL_FPoint p = app.view->screenOf(n);
+        if (p.x < -100 || p.y < -60 || p.x > static_cast<float>(w) + 100 || p.y > static_cast<float>(h) + 60) continue;
+        // Above the house: higher for the larger ones, the headquarters highest.
+        const int size = s2::buildingType(b.type).size();
+        float y = (p.y - (b.type == s2::kBuildingHeadquarters ? 100.0f : size == 4 ? 70.0f : size == 2 ? 46.0f : 34.0f) * zoom) / s;
+        const float x = p.x / s;
+        auto label = [&](const std::string& t, int colour) {
+            app.ui->text(x - app.ui->textWidth(t, s2::Ui::FontSize::Small) / 2, y, t, s2::Ui::FontSize::Small, colour);
+            y += 10;
+        };
+        const std::size_t name = static_cast<std::size_t>(50 + b.type);
+        if (app.showNames && name < app.names.strings.size() && app.names.strings[name]) label(*app.names.strings[name], s2::Ui::kTextYellow);
+        if (app.showStatus) {
+            if (!b.finished) label("(" + std::to_string(constructionPercent(b)) + "%)", s2::Ui::kTextYellow + 2);
+            else if (s2::buildingType(b.type).category() == 1 && s2::buildingType(b.type).workerJob() != 0xFF)
+                label(std::to_string(b.productivity) + "%", b.productivity >= 50 ? s2::Ui::kTextYellow : s2::Ui::kTextYellow + 3);
+        }
+    }
+}
+
+// Moves the view to a place; B comes back to where it was.
+void jumpTo(App& app, float nodeX, float nodeY, int w, int h) {
+    app.lastPlace = app.view->camera();
+    app.view->centerScreenOn(nodeX, nodeY, w, h);
+}
+
+// The game's text of a window title (ONGAME.ENG).
+std::string ongameText(const App& app, std::size_t i) {
+    return i < app.texts.strings.size() && app.texts.strings[i] ? *app.texts.strings[i] : std::string();
+}
+
 SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     auto* app = static_cast<App*>(appstate);
     float density = SDL_GetWindowPixelDensity(app->window);
@@ -1074,7 +1127,35 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 endIntro(*app);  // any key ends the introduction
                 break;
             }
+            if (app->textFile.isOpen() && (ev->key.key == SDLK_PAGEUP || ev->key.key == SDLK_PAGEDOWN)) {
+                app->textFile.page(ev->key.key == SDLK_PAGEUP ? -1 : 1);
+                break;
+            }
+            // In the post: Delete, G (go there), + and - (next, previous letter).
+            if (app->post.isOpen() && app->start->screen() == s2::StartScreens::Screen::None) {
+                int b = -1;
+                switch (ev->key.key) {
+                    case SDLK_DELETE: b = 5; break;
+                    case SDLK_G: b = 4; break;
+                    case SDLK_EQUALS:
+                    case SDLK_PLUS:
+                    case SDLK_KP_PLUS: b = 2; break;
+                    case SDLK_MINUS:
+                    case SDLK_KP_MINUS: b = 1; break;
+                    default: break;
+                }
+                if (b >= 0) {
+                    int w = 0, h = 0;
+                    SDL_GetRenderOutputSize(app->renderer, &w, &h);
+                    if (auto p = app->post.press(b)) jumpTo(*app, static_cast<float>(p->x), static_cast<float>(p->y), w, h);
+                    break;
+                }
+            }
+            if (ev->key.key == SDLK_Q && (ev->key.mod & SDL_KMOD_ALT)) return SDL_APP_SUCCESS;  // Alt-Q: out of the game
             switch (ev->key.key) {
+                case SDLK_W:  // Alt-W closes the active window, as Esc does
+                    if (!(ev->key.mod & SDL_KMOD_ALT)) break;
+                    [[fallthrough]];
                 case SDLK_ESCAPE:
                     if (app->start->screen() == s2::StartScreens::Screen::Main) {
                         if (app->game) app->start->show(s2::StartScreens::Screen::None);
@@ -1082,7 +1163,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->start->show(s2::StartScreens::Screen::Main);
                     } else if (app->roadPlan) {
                         app->roadPlan.reset();
-                    } else if (app->post.isOpen()) app->post.close();
+                    } else if (app->textFile.isOpen()) app->textFile.close();
+                    else if (app->post.isOpen()) app->post.close();
                     else if (app->expedition.isOpen()) app->expedition.close();
                     else if (app->shipList.isOpen()) app->shipList.close();
                     else if (app->attackWin.isOpen()) app->attackWin.close();
@@ -1108,7 +1190,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (app->post.isOpen()) app->post.close();
                     else app->post.open();
                     break;
-                case SDLK_I:
+                case SDLK_I:  // (the port's own: the inventory)
                     if (app->inventory.isOpen()) app->inventory.close();
                     else app->inventory.open();
                     break;
@@ -1116,25 +1198,46 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     int w = 0, h = 0;
                     SDL_GetRenderOutputSize(app->renderer, &w, &h);
                     for (const s2::Building& b : app->game->buildings())
-                        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) app->view->centerScreenOn(b.pos[0], b.pos[1], w, h);
+                        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, b.pos[0], b.pos[1], w, h);
                     break;
                 }
-                case SDLK_C:
-                    fillCampaign(*app);
-                    app->campaign.open();
+                case SDLK_B:  // back to where the view was before the last jump
+                    if (app->lastPlace) {
+                        const SDL_FPoint here = app->view->camera();
+                        app->view->setCamera(*app->lastPlace);
+                        app->lastPlace = here;
+                    }
                     break;
-                case SDLK_T:
+                case SDLK_C: app->showNames = !app->showNames; break;
+                case SDLK_S: app->showStatus = !app->showStatus; break;
+                case SDLK_L: app->showMinimap = !app->showMinimap; break;
+                case SDLK_M:
+                    if (app->mainMenu.isOpen()) app->mainMenu.close();
+                    else app->mainMenu.open();
+                    break;
+                case SDLK_T:  // (the port's own: the statistics)
                     if (app->stats.isOpen()) app->stats.close();
                     else app->stats.open();
                     break;
-                case SDLK_S:
-                    if (app->settings.isOpen()) app->settings.close();
-                    else app->settings.open(s2::SettingsWindow::Page::Distribution);
-                    break;
-                case SDLK_F5:
-                    if (saveGameTo(*app, quickSavePath())) std::fprintf(stderr, "saved to %s\n", quickSavePath().c_str());
+                case SDLK_F1: app->saveLoad.open(false, saveSlots(*app, false)); break;
+                case SDLK_F2: app->saveLoad.open(true, saveSlots(*app, true)); break;
+                case SDLK_F8:
+                    if (auto d = app->vfs->tryRead("DATA/TXT2/KEYS.ENG")) app->textFile.open(ongameText(*app, 182), *d);
                     break;
                 case SDLK_F9:
+                    if (auto d = app->vfs->tryRead("README.TXT")) app->textFile.open(ongameText(*app, 172), *d);
+                    break;
+                case SDLK_F12:
+                    if (app->options.isOpen()) app->options.close();
+                    else {
+                        app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume, app->autosaveMinutes);
+                        app->options.open();
+                    }
+                    break;
+                case SDLK_F5:  // (the port's own: quick save and load)
+                    if (saveGameTo(*app, quickSavePath())) std::fprintf(stderr, "saved to %s\n", quickSavePath().c_str());
+                    break;
+                case SDLK_F6:
                     if (loadGameFrom(*app, quickSavePath())) std::fprintf(stderr, "loaded %s\n", quickSavePath().c_str());
                     break;
                 case SDLK_BACKSPACE:
@@ -1148,8 +1251,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 case SDLK_KP_PLUS: app->view->setZoom(app->view->zoom() * kZoomStep); break;
                 case SDLK_MINUS:
                 case SDLK_KP_MINUS: app->view->setZoom(app->view->zoom() / kZoomStep); break;
-                case SDLK_M: app->showMinimap = !app->showMinimap; break;
-                case SDLK_B:
+                case SDLK_F3:  // (the port's own: build mode, [ and ] pick the type)
                     app->buildMode = !app->buildMode;
                     app->roadPlan.reset();
                     updateTitle(*app);
@@ -1217,7 +1319,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             *toggles[i] = !*toggles[i];
                             app->minimap->update(app->game->world(), app->fogPlayer, l);
                         }
-                    if (auto node = app->minimap->nodeAt(sx, sy)) app->view->centerScreenOn(node->x, node->y, w, h);
+                    if (auto node = app->minimap->nodeAt(sx, sy)) jumpTo(*app, node->x, node->y, w, h);
                     break;
                 }
             }
@@ -1263,7 +1365,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 for (std::size_t i = 0; i < app->game->buildings().size(); ++i) {
                                     const s2::Building& b = app->game->buildings()[i];
                                     if (!b.used || b.player != 0 || b.type != s2::kBuildingHeadquarters) continue;
-                                    app->view->centerScreenOn(b.pos[0], b.pos[1], sw, sh);
+                                    jumpTo(*app, b.pos[0], b.pos[1], sw, sh);
                                 }
                                 break;
                         }
@@ -1365,8 +1467,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     if (inside) break;
                 }
+                if (app->textFile.isOpen()) {
+                    app->textFile.click(ux, uy, uw, uh, &inside);
+                    if (inside) break;
+                }
                 if (app->post.isOpen()) {
-                    if (auto p = app->post.click(ux, uy, uw, uh, &inside)) app->view->centerScreenOn(static_cast<float>(p->x), static_cast<float>(p->y), sw, sh);
+                    if (auto p = app->post.click(ux, uy, uw, uh, &inside)) jumpTo(*app, static_cast<float>(p->x), static_cast<float>(p->y), sw, sh);
                     if (inside) break;
                 }
                 if (app->expedition.isOpen()) {
@@ -1377,7 +1483,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (auto a = app->shipList.click(ux, uy, *app->game, 0, uw, uh, &inside)) {
                         const s2::Ship& ship = app->game->ships()[static_cast<std::size_t>(a->second)];
                         if (a->first == s2::ShipListWindow::Action::Expedition) app->expedition.open(a->second);
-                        else app->view->centerScreenOn(static_cast<float>(ship.pos.x), static_cast<float>(ship.pos.y), sw, sh);
+                        else jumpTo(*app, static_cast<float>(ship.pos.x), static_cast<float>(ship.pos.y), sw, sh);
                     }
                     if (inside) break;
                 }
@@ -1527,6 +1633,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             // scrolls the map; a mouse wheel (whole steps) zooms. A swipe sends
             // whole amounts too now and then (and in its momentum), so events
             // shortly after a trackpad one belong to the same swipe.
+            {
+                const float s = app->ui->scale(), mx = ev->wheel.mouse_x * density / s, my = ev->wheel.mouse_y * density / s;
+                int w = 0, h = 0;
+                SDL_GetRenderOutputSize(app->renderer, &w, &h);
+                const int lines = ev->wheel.y > 0 ? -3 : ev->wheel.y < 0 ? 3 : 0;
+                if (app->textFile.scroll(lines, mx, my, static_cast<float>(w) / s, static_cast<float>(h) / s)) break;
+            }
             const std::uint64_t now = SDL_GetTicks();
             bool trackpad = ev->wheel.x != 0 || ev->wheel.y != std::floor(ev->wheel.y);
             if (!trackpad && now - app->lastSwipe < 400) trackpad = true;
@@ -1622,6 +1735,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->setStep(app->game->currentTick());
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
+    if (app->showNames || app->showStatus) drawHouseLabels(*app, w, h);
     app->action.draw(*app->ui, nation, &app->names);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
     app->menu.setTexts(&app->texts);
@@ -1632,6 +1746,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
+        app->textFile.draw(*app->ui, uw, uh);
         app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->shipList.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->expedition.draw(*app->ui, *app->game, &app->texts, uw, uh);
