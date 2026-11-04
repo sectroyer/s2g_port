@@ -11,7 +11,7 @@ namespace s2 {
 // The player's economy settings in one window with three pages: the
 // distribution of wares to buildings, the transport order and the tools the
 // metalworks makes. Changes come back as commands for the game.
-class SettingsWindow {
+class SettingsWindow : public Movable {
 public:
     enum class Page { Distribution, Transport, Tools, Military };
 

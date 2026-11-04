@@ -12,7 +12,7 @@ namespace s2 {
 // The window for a building or a flag the player clicked: what is in the
 // building, built from the live game state every frame, and buttons for
 // what can be done with it.
-class InfoWindow {
+class InfoWindow : public Movable {
 public:
     enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, SendScout };
 

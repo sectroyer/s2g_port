@@ -23,7 +23,7 @@ bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y 
 
 SDL_FRect StatisticsWindow::frame(float sw, float sh) const {
     float h = Ui::kTitleHeight + 6 + kGraphH + 8 + 2 * 30 + 4 + 22 + 6 + Ui::kBottomHeight;
-    return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h};
+    return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
 }
 
 SDL_FRect StatisticsWindow::graph(SDL_FRect f) {
@@ -48,7 +48,7 @@ SDL_FRect StatisticsWindow::scaleButton(SDL_FRect f, int i) {
 void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, "");
+    ui.window(f, "", this);
     SDL_FRect g = graph(f);
     ui.button(g, kBackStone, true);
     const SDL_FRect area{g.x + 4, g.y + 14, g.w - 8, g.h - 18};

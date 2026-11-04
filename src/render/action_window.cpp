@@ -24,7 +24,7 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     const int rows = (static_cast<int>(types.size()) + kColumns - 1) / kColumns;
     const int cols = std::min(kColumns, static_cast<int>(types.size()));
     float cw = static_cast<float>(cols) * kCellW + kPad * 2, ch = static_cast<float>(rows) * kCellH + kPad * 2;
-    frame_ = {x, y, std::max(cw + 2 * Ui::kSideWidth, 160.0f), ch + Ui::kTitleHeight + Ui::kBottomHeight};
+    frame_ = {x, y, std::max(cw + 2 * Ui::kSideWidth, 160.0f), ch + Ui::kTitleHeight + Ui::kBottomHeight};  // a pop-up where it was asked for: not moved
     for (std::size_t i = 0; i < types.size(); ++i) {
         float cx = frame_.x + Ui::kSideWidth + kPad + static_cast<float>(i % kColumns) * kCellW;
         float cy = frame_.y + Ui::kTitleHeight + kPad + static_cast<float>(i / kColumns) * kCellH;

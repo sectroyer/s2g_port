@@ -11,7 +11,7 @@ namespace s2 {
 
 // The campaign: the missions with their maps' titles; those not yet opened
 // up are greyed out. Clicking an open one chooses it.
-class CampaignWindow {
+class CampaignWindow : public Movable {
 public:
     struct Mission {
         int number;         // MIS_nnnn.RTX

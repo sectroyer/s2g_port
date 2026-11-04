@@ -39,7 +39,7 @@ int sliderValue(SDL_FRect r, float x) {
 
 SDL_FRect SettingsWindow::frame(float sw, float sh) const {
     float h = Ui::kTitleHeight + 6 + kContent + 6 + 36 + Ui::kBottomHeight;
-    return {std::max(4.0f, sw - kW - 20), std::max(4.0f, (sh - h) / 2), kW, h};
+    return moved({std::max(4.0f, sw - kW - 20), std::max(4.0f, (sh - h) / 2), kW, h});
 }
 
 float SettingsWindow::contentTop(SDL_FRect f) const { return f.y + Ui::kTitleHeight + 6; }
@@ -68,7 +68,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
     if (!open_) return;
     const PlayerSettings& s = game.settings(viewer);
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, "");
+    ui.window(f, "", this);
     const float x0 = f.x + Ui::kSideWidth + 6;
     float top = contentTop(f);
     switch (page_) {

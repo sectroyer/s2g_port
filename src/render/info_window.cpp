@@ -42,10 +42,11 @@ int countSoldiers(const Building& b) {
 
 void InfoWindow::openBuilding(u16 building, float x, float y) {
     kind_ = Kind::Building, building_ = building, x_ = x, y_ = y, page_ = 0;
+    dx = dy = 0;  // opens where it was asked for
     selected_.fill(false);
 }
 
-void InfoWindow::openFlag(u16 flag, float x, float y) { kind_ = Kind::Flag, flag_ = flag, x_ = x, y_ = y; }
+void InfoWindow::openFlag(u16 flag, float x, float y) { kind_ = Kind::Flag, flag_ = flag, x_ = x, y_ = y, dx = dy = 0; }
 
 void InfoWindow::layout(const Game& game, int viewer) {
     buttons_.clear();
@@ -91,7 +92,7 @@ void InfoWindow::layout(const Game& game, int viewer) {
     }
     float h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + rows * kLine + (buttons.empty() ? 0 : 40);
     const float w = std::max(kWidth, static_cast<float>(buttons.size()) * 40 + 2 * Ui::kSideWidth + 12);
-    frame_ = {x_, y_, w, h};
+    frame_ = moved({x_, y_, w, h});
     float bx = frame_.x + Ui::kSideWidth + 6;
     for (auto [a, icon] : buttons) {
         buttons_.push_back({a, icon, {bx, frame_.y + h - Ui::kBottomHeight - 38, 36, 34}});
@@ -108,14 +109,14 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
     auto line = [&](const std::string& s, float dx = 0) { ui.text(x0 + dx, y + 4, s); };
     if (kind_ == Kind::Flag) {
         const Flag* f = game.network().flag(flag_);
-        ui.window(frame_, "");
+        ui.window(frame_, "", this);
         int wares = 0;
         for (u16 w : f->wares) wares += w != kNone;
         line(std::to_string(wares) + " / 8");
     } else {
         const Building& b = game.buildings()[building_];
         const BuildingTypeInfo& info = buildingType(b.type);
-        ui.window(frame_, gameName(names, static_cast<std::size_t>(50 + b.type)));
+        ui.window(frame_, gameName(names, static_cast<std::size_t>(50 + b.type)), this);
         if (info.category() != 2)
             ui.buildingIcon(nation, info.gfx(), {frame_.x + frame_.w - Ui::kSideWidth - 50, frame_.y + Ui::kTitleHeight + 2, 46, 40});
         if (b.player != viewer) {

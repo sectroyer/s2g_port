@@ -4,13 +4,13 @@ namespace s2 {
 
 SDL_FRect CampaignWindow::frame(float sw, float sh) const {
     float h = Ui::kTitleHeight + Ui::kBottomHeight + 12 + kRow * static_cast<float>(missions_.size());
-    return {(sw - kW) / 2, std::max(10.0f, (sh - h) / 2), kW, h};
+    return moved({(sw - kW) / 2, std::max(10.0f, (sh - h) / 2), kW, h});
 }
 
 void CampaignWindow::draw(Ui& ui, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, "");
+    ui.window(f, "", this);
     float y = f.y + Ui::kTitleHeight + 6;
     for (const Mission& m : missions_) {
         SDL_FRect r{f.x + Ui::kSideWidth + 6, y, kW - 2 * Ui::kSideWidth - 12, kRow - 3};

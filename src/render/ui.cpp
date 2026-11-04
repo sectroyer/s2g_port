@@ -66,7 +66,8 @@ void Ui::tile(const Tex* t, SDL_FRect r) {
         }
 }
 
-SDL_FRect Ui::window(SDL_FRect o, std::string_view title) {
+SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable) {
+    if (movable) handles_.push_back({{o.x + 28, o.y, o.w - 56, kTitleHeight}, movable});
     SDL_FRect client{o.x + kSideWidth, o.y + kTitleHeight, o.w - 2 * kSideWidth, o.h - kTitleHeight - kBottomHeight};
     tile(resource("patter01"), client);
     // Sides and bottom.
@@ -263,6 +264,23 @@ void Ui::drawTip() {
     fill(box, 0);
     text(box.x + 4, box.y + 4, tip_, FontSize::Small);
     tip_.clear();
+}
+
+bool Ui::grab(float x, float y) {
+    // The window drawn last is on top.
+    for (auto it = handles_.rbegin(); it != handles_.rend(); ++it) {
+        const SDL_FRect& r = it->first;
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
+            dragged_ = it->second;
+            grabX_ = x - dragged_->dx, grabY_ = y - dragged_->dy;
+            return true;
+        }
+    }
+    return false;
+}
+
+void Ui::dragTo(float x, float y) {
+    if (dragged_) dragged_->dx = x - grabX_, dragged_->dy = y - grabY_;
 }
 
 }  // namespace s2

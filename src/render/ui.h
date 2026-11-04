@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <vector>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -12,6 +13,13 @@
 namespace s2 {
 
 class Vfs;
+
+// A window the player can move by its title bar (like the game's): how far
+// it is from where it would be.
+struct Movable {
+    float dx = 0, dy = 0;
+    SDL_FRect moved(SDL_FRect r) const { return {r.x + dx, r.y + dy, r.w, r.h}; }
+};
 
 // The game's user-interface graphics: RESOURCE.DAT (fonts, window pieces,
 // cursors), IO.DAT (backgrounds, frames, icons) and the nations' building
@@ -48,7 +56,14 @@ public:
     static constexpr float kTitleHeight = 20, kSideWidth = 10, kBottomHeight = 11;
     // A window frame with title bar (and its close button on the left);
     // `outer` in unscaled UI pixels. Returns the client area.
-    SDL_FRect window(SDL_FRect outer, std::string_view gameTitle);
+    SDL_FRect window(SDL_FRect outer, std::string_view gameTitle, Movable* movable = nullptr);
+    // Moving windows: the title bars drawn this frame are handles; a press
+    // on one (not on the close button) picks its window up, motion moves it.
+    void beginFrame() { handles_.clear(); }
+    bool grab(float x, float y);
+    bool dragging() const { return dragged_ != nullptr; }
+    void dragTo(float x, float y);
+    void release() { dragged_ = nullptr; }
     // Where the close button is, for a window at `outer`.
     static SDL_FRect closeButton(SDL_FRect outer) { return {outer.x + 10, outer.y + 2, 16, 16}; }
 
@@ -83,6 +98,9 @@ public:
 
 private:
     std::string tip_;
+    std::vector<std::pair<SDL_FRect, Movable*>> handles_;
+    Movable* dragged_ = nullptr;
+    float grabX_ = 0, grabY_ = 0;
     float tipX_ = 0, tipY_ = 0;
     struct Tex {
         SDL_Texture* texture = nullptr;

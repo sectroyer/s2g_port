@@ -12,7 +12,7 @@ namespace s2 {
 
 // The main selection: a window of buttons that open the player's other
 // windows.
-class MainMenuWindow {
+class MainMenuWindow : public Movable {
 public:
     enum class Item { Distribution, Transport, Tools, Statistics, WareStatistics, Buildings, Inventory, Productivity, Military, Ships, Options };
 
@@ -26,14 +26,14 @@ public:
 
 private:
     static constexpr float kW = 196, kH = 300;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i);
     bool open_ = false;
 };
 
 // The options: save and load, sound effects and music on or off, full
 // screen, back to the main menu, quit.
-class OptionsWindow {
+class OptionsWindow : public Movable {
 public:
     enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume, Autosave };
     void open() { open_ = true; }
@@ -52,7 +52,7 @@ public:
 
 private:
     static constexpr float kW = 260, kH = 10 * 30 + 46;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
     bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
     int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100, autosave_ = 0;
@@ -60,7 +60,7 @@ private:
 
 // The attack window for an enemy building: how many soldiers to send (up to
 // what is available), strong or weak ones first, and the attack.
-class AttackWindow {
+class AttackWindow : public Movable {
 public:
     void open(NodePos target) { open_ = true, target_ = target, count_ = 1, strong_ = true; }
     void close() { open_ = false; }
@@ -71,7 +71,7 @@ public:
 
 private:
     static constexpr float kW = 240, kH = 150;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i);  // 0 less, 1 more, 2 strong, 3 weak, 4 attack
     bool open_ = false, strong_ = true;
     NodePos target_{};
@@ -80,7 +80,7 @@ private:
 
 // An expedition ship waiting for orders: sail one of six ways (where a
 // harbour site lies), found a colony, or call it off.
-class ExpeditionWindow {
+class ExpeditionWindow : public Movable {
 public:
     void open(int ship) { open_ = true, ship_ = ship; }
     void close() { open_ = false; }
@@ -91,7 +91,7 @@ public:
 
 private:
     static constexpr float kW = 200, kH = 200;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, sw - kW - 12), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, sw - kW - 12), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i);  // 0..5 the ways (N, NE, SE, S, SW, NW), 6 found, 7 cancel, 8 the ship
     bool open_ = false;
     int ship_ = -1;
@@ -99,7 +99,7 @@ private:
 
 // The player's ships, one at a time: where it is, what it carries; go to
 // it on the map, or open its expedition window.
-class ShipListWindow {
+class ShipListWindow : public Movable {
 public:
     enum class Action { GoTo, Expedition };
     void open() { open_ = true; }
@@ -111,7 +111,7 @@ public:
 
 private:
     static constexpr float kW = 260, kH = 250;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 expedition
     // The viewer's ships (indices into the game's ships).
     static std::vector<int> shipsOf(const Game& game, int viewer);
@@ -121,7 +121,7 @@ private:
 
 // The post: the game's letters to the player (at most 20, the oldest goes),
 // one at a time with its time; go to the place, delete it.
-class PostWindow {
+class PostWindow : public Movable {
 public:
     struct Letter {
         Game::Notice notice;
@@ -143,7 +143,7 @@ public:
 
 private:
     static constexpr float kW = 340, kH = 200;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, sh - kH - 60), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, sh - kH - 60), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 delete, 6..8 the filters
     // The game's filters: all letters, military ones, the geologists'.
     enum class Filter { All, Military, Geologist };
@@ -157,7 +157,7 @@ private:
 
 // Saving and loading: ten slots, each with the map and the game time it
 // was saved at.
-class SaveLoadWindow {
+class SaveLoadWindow : public Movable {
 public:
     struct Slot {
         bool used = false;
@@ -176,7 +176,7 @@ private:
     static constexpr float kW = 300, kRow = 24;
     SDL_FRect frame(float sw, float sh) const {
         const float h = Ui::kTitleHeight + 8 + kRow * static_cast<float>(slots_.size()) + Ui::kBottomHeight;
-        return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h};
+        return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
     }
     SDL_FRect row(SDL_FRect f, int i) const { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 4 + static_cast<float>(i) * kRow, kW - 2 * Ui::kSideWidth - 12, kRow - 3}; }
     bool open_ = false, saving_ = false;
@@ -184,7 +184,7 @@ private:
 };
 
 // The end of a game: who won, then go on playing or back to the main menu.
-class GameOverWindow {
+class GameOverWindow : public Movable {
 public:
     enum class Item { Continue, End };
     void open(int winner) { open_ = true, winner_ = winner; }
@@ -195,7 +195,7 @@ public:
 
 private:
     static constexpr float kW = 260, kH = 130;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 40 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
     bool open_ = false;
     int winner_ = -1;
@@ -203,7 +203,7 @@ private:
 
 // The inventory: wares or people in all of the player's storehouses
 // together.
-class InventoryWindow {
+class InventoryWindow : public Movable {
 public:
     void open() { open_ = true, page_ = 0; }
     void close() { open_ = false; }
@@ -213,7 +213,7 @@ public:
 
 private:
     static constexpr float kW = 240, kH = 270;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect pageButton(SDL_FRect f) { return {f.x + Ui::kSideWidth + 6, f.y + f.h - Ui::kBottomHeight - 38, 36, 34}; }
     bool open_ = false;
     int page_ = 0;  // 0 wares, 1 people
@@ -221,7 +221,7 @@ private:
 
 // The player's buildings by type: how many (finished and under
 // construction), or how productive each type is.
-class BuildingsWindow {
+class BuildingsWindow : public Movable {
 public:
     void open(bool productivity) { open_ = true, productivity_ = productivity; }
     void close() { open_ = false; }
@@ -231,7 +231,7 @@ public:
 
 private:
     static constexpr float kW = 300, kH = 345;
-    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     bool open_ = false;
     bool productivity_ = false;
 };

@@ -37,7 +37,7 @@ SDL_FRect MainMenuWindow::button(SDL_FRect f, int i) {
 void MainMenuWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 175));
+    ui.window(f, gameText(texts, 175), this);
     for (int i = 0; i < static_cast<int>(kMenuIcon.size()); ++i) {
         SDL_FRect r = button(f, i);
         ui.button(r, kBackGreen);
@@ -66,7 +66,7 @@ std::optional<MainMenuWindow::Item> MainMenuWindow::click(float x, float y, floa
 void InventoryWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 148));
+    ui.window(f, gameText(texts, 148), this);
     Inventory total;
     for (const Building& b : game.buildings())
         if (b.used && b.finished && b.player == viewer && buildingType(b.type).category() == 2) {
@@ -101,7 +101,7 @@ void InventoryWindow::click(float x, float y, float sw, float sh, bool* inside) 
 void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, productivity_ ? 147 : 142));
+    ui.window(f, gameText(texts, productivity_ ? 147 : 142), this);
     std::array<int, 32> done{}, sites{}, prodSum{}, prodCount{};
     for (const Building& b : game.buildings()) {
         if (!b.used || b.player != viewer) continue;
@@ -137,7 +137,7 @@ void BuildingsWindow::click(float x, float y, float sw, float sh, bool* inside) 
 void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 389));
+    ui.window(f, gameText(texts, 389), this);
     constexpr std::array<int, 7> kText = {128, 129, 220, 222, 252, 211, 125};
     // The volumes (221 effects, 223 music) under the switches.
     for (int k = 0; k < 2; ++k) {
@@ -206,7 +206,7 @@ SDL_FRect AttackWindow::button(SDL_FRect f, int i) {
 void AttackWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 236));
+    ui.window(f, gameText(texts, 236), this);
     const int available = game.attackersAvailable(viewer, target_);
     count_ = std::clamp(count_, available > 0 ? 1 : 0, available);
     const float x0 = f.x + Ui::kSideWidth + 6, y0 = f.y + Ui::kTitleHeight + 6;
@@ -257,7 +257,7 @@ std::optional<cmd::Attack> AttackWindow::click(float x, float y, const Game& gam
 void GameOverWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 561));
+    ui.window(f, gameText(texts, 561), this);
     if (winner_ >= 0) {
         std::string who = gameText(texts, 349);
         if (auto p = who.find("%ld"); p != std::string::npos) who.replace(p, 3, std::to_string(winner_ + 1));
@@ -289,7 +289,7 @@ std::optional<GameOverWindow::Item> GameOverWindow::click(float x, float y, floa
 void SaveLoadWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, saving_ ? 128 : 129));
+    ui.window(f, gameText(texts, saving_ ? 128 : 129), this);
     for (int i = 0; i < static_cast<int>(slots_.size()); ++i) {
         const Slot& s = slots_[static_cast<std::size_t>(i)];
         SDL_FRect r = row(f, i);
@@ -338,7 +338,7 @@ void ExpeditionWindow::draw(Ui& ui, const Game& game, const TextArchive* texts, 
     }
     const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 535));
+    ui.window(f, gameText(texts, 535), this);
     static constexpr int kArrows[6] = {185, 183, 184, 182, 186, 181};
     for (int k = 0; k < 6; ++k) {
         const bool on = s.sectors[static_cast<std::size_t>(k)] && !s.sailing;
@@ -404,7 +404,7 @@ void ShipListWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchiv
     SDL_FRect f = frame(sw, sh);
     std::string title = gameText(texts, 519);
     if (auto slash = title.find('/'); slash != std::string::npos) title.resize(slash);
-    ui.window(f, title);
+    ui.window(f, title, this);
     const float x0 = f.x + Ui::kSideWidth + 6;
     float y = f.y + Ui::kTitleHeight + 6;
     const std::vector<int> ships = shipsOf(game, viewer);
@@ -543,7 +543,7 @@ SDL_FRect PostWindow::button(SDL_FRect f, int i) {
 void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, "");
+    ui.window(f, "", this);
     const float x0 = f.x + Ui::kSideWidth + 6;
     float y = f.y + Ui::kTitleHeight + 6;
     // The filters (450 all, 451 military, 452 the geologists' letters): IO.DAT

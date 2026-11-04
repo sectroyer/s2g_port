@@ -124,6 +124,7 @@ struct App {
     int autosaveMinutes = 0;           // 0 off
     std::uint64_t lastSwipe = 0;       // time of the last trackpad scroll event (ms)
     bool paused = false;               // P: the game stands still
+    s2::Movable mapMove;               // the map window, moved by its title bar
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -1113,11 +1114,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 if (started) app->start->show(s2::StartScreens::Screen::None);
                 break;
             }
+            // A window's title bar: the window is picked up and moved.
+            if (ev->button.button == SDL_BUTTON_LEFT && app->ui->grab(sx / app->ui->scale(), sy / app->ui->scale())) break;
             if (app->showMinimap) {
                 int w = 0, h = 0;
                 SDL_GetRenderOutputSize(app->renderer, &w, &h);
                 const float us = app->ui->scale(), ux = sx / us, uy = sy / us;
-                const SDL_FRect f = mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect());
+                const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect()));
                 auto in = [&](SDL_FRect r) { return ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h; };
                 if (in(f)) {
                     if (in(s2::Ui::closeButton(f))) {
@@ -1142,6 +1145,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         }
         case SDL_EVENT_MOUSE_BUTTON_UP: {
             app->dragging = false;
+            if (app->ui->dragging()) {
+                app->ui->release();
+                app->pressed = false;
+                break;
+            }
             float sx = ev->button.x * density, sy = ev->button.y * density;
             bool click = app->pressed && std::abs(sx - app->pressX) < 6 * density && std::abs(sy - app->pressY) < 6 * density;
             app->pressed = false;
@@ -1428,7 +1436,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         }
         case SDL_EVENT_MOUSE_MOTION:
             if (app->action.isOpen()) app->action.hover(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
-            if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
+            if (app->ui->dragging()) app->ui->dragTo(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
+            else if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
             break;
         case SDL_EVENT_MOUSE_WHEEL: {
             // A trackpad's two-finger swipe (fractional or sideways amounts)
@@ -1484,6 +1493,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
     SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
     SDL_RenderClear(app->renderer);
+    app->ui->beginFrame();  // the windows drawn below register their title bars
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
     if (app->paused) steps = 0;  // the clock runs on, the game does not
@@ -1606,9 +1616,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->campaign.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
         const float us = app->ui->scale();
-        const SDL_FRect f = mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect());
+        const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect()));
         const std::string title = app->texts.strings.size() > 157 && app->texts.strings[157] ? *app->texts.strings[157] : "";
-        app->ui->window(f, title);
+        app->ui->window(f, title, &app->mapMove);
         const SDL_FRect in = mapWindowInner(f);
         app->minimap->draw({in.x * us, in.y * us, in.w * us, in.h * us}, app->view->viewInNodes(w, h));
         const s2::Minimap::Layers& l = app->minimap->layers();

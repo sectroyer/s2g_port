@@ -9,7 +9,7 @@ namespace s2 {
 // time spans, a line per player in the player's colour. In its ware mode
 // (the ware statistics) it shows the viewer's wares made, a line per chosen
 // ware group.
-class StatisticsWindow {
+class StatisticsWindow : public Movable {
 public:
     void open() { open_ = true, wares_ = false; }
     void openWares() { open_ = true, wares_ = true; }

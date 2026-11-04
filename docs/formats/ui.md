@@ -197,3 +197,10 @@ selection, 258 to the headquarters, 179 post), the post (456..459 first ..
 last letter, 460 go to, 461 delete), the ship list (528..531, 532 go to the
 ship), the expedition window (536..541 the ways, 542 found a colony) and the
 map window (521 buildings, 206 zoom).
+
+## Moving windows
+
+Like the game's, a window can be dragged by its title bar (not the close
+button); it keeps its place until the program ends. Building and flag
+windows open where they are asked for each time; the building menu is a
+pop-up and stays where it opened.
