@@ -260,4 +260,37 @@ std::optional<GameOverWindow::Item> GameOverWindow::click(float x, float y, floa
     return std::nullopt;
 }
 
+// Titles (ONGAME.ENG): 128 save the game, 129 load a game.
+void SaveLoadWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, saving_ ? 128 : 129));
+    for (int i = 0; i < static_cast<int>(slots_.size()); ++i) {
+        const Slot& s = slots_[static_cast<std::size_t>(i)];
+        SDL_FRect r = row(f, i);
+        const bool active = saving_ || s.used;
+        ui.button(r, active ? kBackGreen : kBackStone);
+        const std::string label = std::to_string(i + 1) + ". " + (s.used ? s.label : "-");
+        ui.text(r.x + 6, r.y + 5, label, Ui::FontSize::Small, active ? Ui::kTextYellow : 0x4C);
+    }
+}
+
+std::optional<int> SaveLoadWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (!*inside) return std::nullopt;
+    if (closeHit(f, x, y)) {
+        close();
+        return std::nullopt;
+    }
+    for (int i = 0; i < static_cast<int>(slots_.size()); ++i)
+        if (hit(row(f, i), x, y) && (saving_ || slots_[static_cast<std::size_t>(i)].used)) {
+            close();
+            return i;
+        }
+    return std::nullopt;
+}
+
 }  // namespace s2

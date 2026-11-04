@@ -27,7 +27,12 @@ exactly as the saved one would have.
 
 In the app: F5 saves to `quicksave.s2s` in the user's data folder, F9 loads
 it. Next to it, `quicksave.s2s.map` holds the path of the map the game was
-started on, so the menu's "load" can set that map up first. `--save FILE` writes the game after `--ticks`, `--load FILE` starts from
+started on, so the menu's "load" can set that map up first.
+
+The options' save and load open ten slots, `save01.s2s` .. `save10.s2s` in
+the same folder; next to each save `.map` holds the map path and `.info` the
+line the slot shows (the map's title and the game time, about 8 steps a
+second). `--save FILE` writes the game after `--ticks`, `--load FILE` starts from
 a saved game.
 
 What is not saved:

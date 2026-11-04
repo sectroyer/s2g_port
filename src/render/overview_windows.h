@@ -5,6 +5,8 @@
 #include "sim/game.h"
 
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace s2 {
 
@@ -66,6 +68,33 @@ private:
     bool open_ = false, strong_ = true;
     NodePos target_{};
     int count_ = 1;
+};
+
+// Saving and loading: ten slots, each with the map and the game time it
+// was saved at.
+class SaveLoadWindow {
+public:
+    struct Slot {
+        bool used = false;
+        std::string label;  // game text
+    };
+    void open(bool saving, std::vector<Slot> slots) { open_ = true, saving_ = saving, slots_ = std::move(slots); }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    bool saving() const { return saving_; }
+    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    // The slot clicked (loading: only a used one); `inside` as usual.
+    std::optional<int> click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 300, kRow = 24;
+    SDL_FRect frame(float sw, float sh) const {
+        const float h = Ui::kTitleHeight + 8 + kRow * static_cast<float>(slots_.size()) + Ui::kBottomHeight;
+        return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h};
+    }
+    SDL_FRect row(SDL_FRect f, int i) const { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 4 + static_cast<float>(i) * kRow, kW - 2 * Ui::kSideWidth - 12, kRow - 3}; }
+    bool open_ = false, saving_ = false;
+    std::vector<Slot> slots_;
 };
 
 // The end of a game: who won, then go on playing or back to the main menu.

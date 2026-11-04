@@ -94,6 +94,7 @@ struct App {
     s2::OptionsWindow options;
     s2::AttackWindow attackWin;
     s2::GameOverWindow gameOver;
+    s2::SaveLoadWindow saveLoad;
     bool overNoted = false;
     bool effectsOn = true, musicOn = true;
     s2::InventoryWindow inventory;
@@ -274,6 +275,8 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
 std::string quickSavePath();
 std::string userFile(const char* name);
 bool saveGameTo(const App& app, const std::string& path);
+std::string slotPath(int slot);
+std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app);
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
@@ -518,6 +521,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
+    if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app));
     if (opts->openWindow == "gameover") app->gameOver.open(0);
     if (opts->openWindow == "attack")
         for (const s2::Building& b : app->game->buildings())
@@ -723,6 +727,29 @@ void openStartMenu(App& app) {
     app.start->show(s2::StartScreens::Screen::Main);
 }
 
+// The ten save slots in the user's data folder.
+std::string slotPath(int slot) {
+    char name[32];
+    std::snprintf(name, sizeof name, "save%02d.s2s", slot + 1);
+    return userFile(name);
+}
+
+std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App&) {
+    std::vector<s2::SaveLoadWindow::Slot> slots(10);
+    for (int i = 0; i < 10; ++i) {
+        std::size_t size = 0;
+        if (void* d = SDL_LoadFile((slotPath(i) + ".info").c_str(), &size)) {
+            slots[static_cast<std::size_t>(i)].used = true;
+            slots[static_cast<std::size_t>(i)].label.assign(static_cast<const char*>(d), size);
+            SDL_free(d);
+        } else if (std::FILE* f = std::fopen(slotPath(i).c_str(), "rb")) {
+            std::fclose(f);
+            slots[static_cast<std::size_t>(i)].used = true;
+        }
+    }
+    return slots;
+}
+
 // The quick save: one file in the user's data folder.
 std::string quickSavePath() {
     char* dir = SDL_GetPrefPath("s2g", "s2g");
@@ -732,9 +759,18 @@ std::string quickSavePath() {
 }
 
 bool saveGameTo(const App& app, const std::string& path) {
-    // The map the game was started on, for loading it from the menu.
+    // The map the game was started on, for loading it from the menu, and
+    // what the save slots show: the map's title and the game time.
     if (SDL_IOStream* m = SDL_IOFromFile((path + ".map").c_str(), "wb")) {
         SDL_WriteIO(m, app.mapPath.data(), app.mapPath.size());
+        SDL_CloseIO(m);
+    }
+    if (SDL_IOStream* m = SDL_IOFromFile((path + ".info").c_str(), "wb")) {
+        const std::uint64_t seconds = app.game->currentTick() / 8;  // about 8 steps a second
+        char time[32];
+        std::snprintf(time, sizeof time, " - %llu:%02llu", static_cast<unsigned long long>(seconds / 3600), static_cast<unsigned long long>(seconds / 60 % 60));
+        const std::string info = app.map.title + time;
+        SDL_WriteIO(m, info.data(), info.size());
         SDL_CloseIO(m);
     }
     s2::Bytes data = app.game->save();
@@ -956,8 +992,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     using O = s2::OptionsWindow::Item;
                     if (auto it = app->options.click(ux, uy, uw, uh, &inside)) {
                         switch (*it) {
-                            case O::Save: saveGameTo(*app, quickSavePath()); app->options.close(); break;
-                            case O::Load: loadGameFrom(*app, quickSavePath()); app->options.close(); break;
+                            case O::Save:
+                            case O::Load:
+                                app->options.close();
+                                app->saveLoad.open(*it == O::Save, saveSlots(*app));
+                                break;
                             case O::Effects: app->effectsOn = !app->effectsOn; break;
                             case O::Music:
                                 app->musicOn = !app->musicOn;
@@ -978,6 +1017,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (auto it = app->gameOver.click(ux, uy, uw, uh, &inside))
                         if (*it == s2::GameOverWindow::Item::End) openStartMenu(*app);
                     break;  // the window holds the game until answered
+                }
+                if (app->saveLoad.isOpen()) {
+                    if (auto slot = app->saveLoad.click(ux, uy, uw, uh, &inside)) {
+                        const std::string path = slotPath(*slot);
+                        if (app->saveLoad.saving()) saveGameTo(*app, path);
+                        else loadGameFrom(*app, path);
+                    }
+                    if (inside) break;
                 }
                 if (app->attackWin.isOpen()) {
                     if (auto a = app->attackWin.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*a);
@@ -1154,6 +1201,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->gameOver.open(app->game->winner());
         }
         app->gameOver.draw(*app->ui, &app->texts, uw, uh);
+        app->saveLoad.draw(*app->ui, &app->texts, uw, uh);
     }
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
