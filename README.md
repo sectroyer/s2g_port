@@ -36,6 +36,30 @@ Any of (first match wins):
 The directory is the one containing `DATA/` and `GFX/`. File names are matched
 case-insensitively.
 
+## Playing
+
+Mouse: click a free node for the building menu, a flag or building for its
+window; drag (or swipe with two fingers) to scroll; the wheel or a pinch
+zooms. The menu bar at the bottom opens the map, the building sites, the main
+selection and goes home; the pigeon next to it is the post.
+
+| Key | |
+|---|---|
+| Space | show or hide the building sites |
+| B, [ ], click | build mode: pick a building type, place it |
+| Backspace | take back the last piece of a road being laid out |
+| M | the map |
+| N | the post (letters) |
+| I | the inventory |
+| S | the economy settings |
+| T | the statistics |
+| C | the campaign |
+| H | back to the headquarters |
+| P, Pause | pause |
+| arrows, + / - | scroll, zoom |
+| F5 / F9 | quick save / quick load |
+| Esc | close the topmost window; with none open, the main menu |
+
 ## Tools
 
 ```sh

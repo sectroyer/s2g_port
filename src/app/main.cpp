@@ -123,6 +123,7 @@ struct App {
     int effectsVolume = 100, musicVolume = 100;
     int autosaveMinutes = 0;           // 0 off
     std::uint64_t lastSwipe = 0;       // time of the last trackpad scroll event (ms)
+    bool paused = false;               // P: the game stands still
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -933,11 +934,43 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->start->show(s2::StartScreens::Screen::Main);
                     } else if (app->roadPlan) {
                         app->roadPlan.reset();
-                    } else {
-                        // To the main menu; "continue" comes back.
+                    } else if (app->post.isOpen()) app->post.close();
+                    else if (app->expedition.isOpen()) app->expedition.close();
+                    else if (app->shipList.isOpen()) app->shipList.close();
+                    else if (app->attackWin.isOpen()) app->attackWin.close();
+                    else if (app->info.isOpen()) app->info.close();
+                    else if (app->action.isOpen()) app->action.close();
+                    else if (app->settings.isOpen()) app->settings.close();
+                    else if (app->stats.isOpen()) app->stats.close();
+                    else if (app->inventory.isOpen()) app->inventory.close();
+                    else if (app->buildingList.isOpen()) app->buildingList.close();
+                    else if (app->saveLoad.isOpen()) app->saveLoad.close();
+                    else if (app->options.isOpen()) app->options.close();
+                    else if (app->mainMenu.isOpen()) app->mainMenu.close();
+                    else if (app->campaign.isOpen()) app->campaign.close();
+                    else {
+                        // Nothing open: to the main menu; "continue" comes back.
                         openStartMenu(*app);
                     }
                     break;
+                case SDLK_SPACE: app->showSites = !app->showSites; break;  // the building sites
+                case SDLK_P:
+                case SDLK_PAUSE: app->paused = !app->paused; break;
+                case SDLK_N:
+                    if (app->post.isOpen()) app->post.close();
+                    else app->post.open();
+                    break;
+                case SDLK_I:
+                    if (app->inventory.isOpen()) app->inventory.close();
+                    else app->inventory.open();
+                    break;
+                case SDLK_H: {
+                    int w = 0, h = 0;
+                    SDL_GetRenderOutputSize(app->renderer, &w, &h);
+                    for (const s2::Building& b : app->game->buildings())
+                        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) app->view->centerScreenOn(b.pos[0], b.pos[1], w, h);
+                    break;
+                }
                 case SDLK_C:
                     fillCampaign(*app);
                     app->campaign.open();
@@ -1388,6 +1421,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     SDL_RenderClear(app->renderer);
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
+    if (app->paused) steps = 0;  // the clock runs on, the game does not
     for (int i = 0; i < steps; ++i) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
@@ -1474,6 +1508,15 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->post.draw(*app->ui, &app->texts, &app->names, nation, uw, uh);
         if (!app->notice.empty() && SDL_GetTicks() < app->noticeUntil)
             app->ui->text((uw - app->ui->textWidth(app->notice)) / 2, 40, app->notice);
+        if (app->paused) {
+            // Paused: two bars at the top, in the game's yellow.
+            const float us = app->ui->scale(), cx = static_cast<float>(w) / 2, y = 60 * us;
+            SDL_SetRenderDrawColor(app->renderer, 252, 232, 0, 255);
+            for (float dx : {-14.0f, 6.0f}) {
+                const SDL_FRect r{cx + dx * us, y, 8 * us, 28 * us};
+                SDL_RenderFillRect(app->renderer, &r);
+            }
+        }
         if (app->game->over() && !app->overNoted) {
             app->overNoted = true;
             app->gameOver.open(app->game->winner());
