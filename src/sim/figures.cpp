@@ -192,6 +192,11 @@ std::optional<std::vector<Dir>> Figures::pathBetweenFlags(NodePos from, NodePos 
 void Figures::startStep(Figure& f) {
     Dir d = f.path.front();
     f.path.pop_front();
+    // A settler walking the roads (to work, to a site, home) uses each road
+    // it sets off on from a flag: busy roads get a donkey (the game's rule).
+    if (f.state == FigureState::GoingToWork || f.state == FigureState::GoingToSite || f.state == FigureState::GoingHome)
+        if (auto fl = network_.flagAt(f.pos))
+            if (const u16 r = network_.flag(*fl)->road[static_cast<std::size_t>(d)]; r != kNone) network_.countUse(r);
     NodePos next = world_.neighbour(f.pos, d);
     f.speed = speed_.next(world_.altitude(f.pos), world_.altitude(next));
     f.distance = 256 - f.speed;

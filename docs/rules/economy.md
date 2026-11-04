@@ -85,9 +85,11 @@ Road record byte +1 holds a 2-bit state (1 normal road, 2 donkey road) and
   ware is map sprite `2350 + graphic`, offset per direction and frame by
   two 48-entry tables (x − 140, y − 80).
 
+- A settler walking along the roads (to work, to a building site, home)
+  counts too, for each road it steps onto.
+
 *In the port:* all of the above. Donkeys come from the storehouse's stock
-when a dispatch round finds a donkey road without one. The original also
-counts figures walking along a road.
+when a dispatch round finds a donkey road without one.
 
 ## Ware requests (the original's timing)
 
