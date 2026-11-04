@@ -513,7 +513,9 @@ private:
     // Military (game_military.cpp).
     void requestSoldiers();
     void soldierArrived(Building& b, int job);
-    void updateTerritory();
+    // Land recomputed; `cause`: a building just occupied or taken, whose
+    // neighbours that lose land get the game's letter (not `spared`).
+    void updateTerritory(const Building* cause = nullptr, int spared = -1);
     // Fog of war: `player` (0 or 1, the human players) sees every node within
     // `radius` of `center`.
     void reveal(NodePos center, int radius, int player);

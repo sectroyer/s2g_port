@@ -358,6 +358,29 @@ TEST_CASE("economy: the emergency programme keeps the last boards for a woodcutt
     CHECK(c.delivered[0] + c.builtIn[0] > 0);
 }
 
+TEST_CASE("economy: a ware on its way to a building that is pulled down is put down safely") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 5});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    g.tick();
+    bool pulled = false;
+    for (int t = 0; t < 20000 && !pulled; ++t) {
+        g.tick();
+        for (const Ware& w : g.wares())
+            if (w.used && w.destination == 1 && w.carrier != 0xFFFF && g.buildings()[1].finished) {
+                g.submit(cmd::DestroyBuilding{0, site});
+                pulled = true;
+                break;
+            }
+    }
+    REQUIRE(pulled);
+    for (int t = 0; t < 3000; ++t) g.tick();  // the carrier gets there and puts it down
+    for (const Ware& w : g.wares())
+        if (w.used) CHECK((w.destination == 0xFFFF || g.buildings()[w.destination].used));
+}
+
 namespace {
 // Runs a building of `type` at (16, 22) connected to the headquarters and
 // returns the steps until the headquarters holds `count` more of `ware`.

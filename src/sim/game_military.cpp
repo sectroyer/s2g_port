@@ -102,12 +102,17 @@ void Game::soldierArrived(Building& b, int job) {
     if (!b.occupied) {
         post(b, Notice::MilitaryOccupied);
         b.occupied = true;  // the first soldier: the building claims its land
-        updateTerritory();
+        updateTerritory(&b);
     }
 }
 
 // Land comes from the headquarters, harbours and occupied military buildings.
-void Game::updateTerritory() {
+void Game::updateTerritory(const Building* cause, int spared) {
+    std::array<int, 8> before{};
+    if (cause)
+        for (int y = 0; y < world_.height(); ++y)
+            for (int x = 0; x < world_.width(); ++x)
+                if (world_.owner({x, y}) < 8) ++before[world_.owner({x, y})];
     std::vector<TerritorySource> sources;
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         const Building& b = buildings_[i];
@@ -124,6 +129,16 @@ void Game::updateTerritory() {
     }
     recomputeTerritory(world_, sources);
     updateBuildQualityAll(world_);
+    // Neighbours pushed back by the building get the game's letter.
+    if (cause) {
+        std::array<int, 8> after{};
+        for (int y = 0; y < world_.height(); ++y)
+            for (int x = 0; x < world_.width(); ++x)
+                if (world_.owner({x, y}) < 8) ++after[world_.owner({x, y})];
+        for (int p = 0; p < 7; ++p)
+            if (p != cause->player && p != spared && after[static_cast<std::size_t>(p)] < before[static_cast<std::size_t>(p)])
+                post(p, Notice::LandLost, {cause->pos[0], cause->pos[1]}, cause->type);
+    }
     // Buildings that claim land also look around (view radius, byte 19).
     for (const Building& b : buildings_)
         if (b.used && b.finished && buildingType(b.type).viewRadius() > 0 && (!buildingType(b.type).military() || b.occupied))

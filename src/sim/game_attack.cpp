@@ -498,6 +498,7 @@ void Game::destroyBuilding(u16 id) {
 void Game::captureBuilding(u16 id, Figure& winner) {
     Building& b = buildings_[id];
     post(b, Notice::BuildingLost);
+    const int loser = b.player;
     if (b.type == kBuildingHeadquarters) {
         destroyBuilding(id);
         sendSoldierHome(winner);
@@ -512,7 +513,9 @@ void Game::captureBuilding(u16 id, Figure& winner) {
         post(b, Notice::BuildingTaken);
         winner = Figure{};
     }
-    updateTerritory();
+    // The other neighbours that lose land get a letter (the loser has one).
+    if (b.used) updateTerritory(&b, loser);
+    else updateTerritory();
     resolveLandLoss();
 }
 

@@ -22,6 +22,7 @@ bar (IO.DAT 60, blinking; 59 with letters, 62 the bare branch without).
 | 17, 18 | a fisher finds no fish, a quarry no stone | 488, 489 |
 | 19, 20 | an expedition is ready, has landed | 490, 491 |
 | 21 | a lookout tower is occupied | 492 |
+| 22 | another player's building occupied or taken pushes the player's border back (not the loser of a building taken) | 494 |
 | 23 | a catapult's stone hit a military building | 495 |
 | 24 | a building is attacked (one letter per place while it is kept) | 470 |
 
@@ -31,4 +32,4 @@ text ('@' breaks lines), the building; buttons first, previous, next, last
 469 when there are none.
 
 *In the port*: the letters are kept by the app, not in saved games, and
-are also printed to the terminal; kind 22 (land lost) is not sent yet.
+are also printed to the terminal; all kinds the port has events for are sent.

@@ -469,7 +469,10 @@ void Game::carrierReady(u16 id, Figure& f) {
             u16 flagId = f.target == 0 ? r->startFlag : r->endFlag;
             Flag* fl = network_.mutableFlag(flagId);
             Ware& w = wares_[f.ware];
-            bool intoBuilding = buildings_[w.destination].used && buildings_[w.destination].flag == flagId;
+            // Its building may be gone meanwhile: then it is put down at the flag
+            // and the destination round finds it a new one.
+            const bool hasDestination = w.destination < buildings_.size() && buildings_[w.destination].used;
+            bool intoBuilding = hasDestination && buildings_[w.destination].flag == flagId;
             // A full flag: wait one node short of it.
             if (!intoBuilding && freeSlot(*fl) < 0 && std::abs(f.target - f.roadIndex) <= 1 && f.roadIndex != f.target) return;
             if (f.roadIndex != f.target) return carrierStepToward(f, *r);
@@ -483,7 +486,8 @@ void Game::carrierReady(u16 id, Figure& f) {
             fl->wares[static_cast<std::size_t>(slot)] = f.ware;
             w.flag = flagId;
             w.carrier = kNone;
-            auto route = network_.nextRoadToward(flagId, buildings_[w.destination].flag);
+            if (!hasDestination) w.destination = kNone;
+            auto route = hasDestination ? network_.nextRoadToward(flagId, buildings_[w.destination].flag) : std::nullopt;
             w.nextRoad = route ? *route : kNone;
             f.ware = kNone;
             return carrierAfterDrop(id, f, *r);
