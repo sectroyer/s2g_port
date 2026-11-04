@@ -836,34 +836,59 @@ std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, in
 }
 
 void MapView::drawBorders(int x0, int y0, int x1, int y1) {
-    // Influence bits 4..6 mark the outer edges of a territory, from the node
-    // towards E, SE, SW. The original draws sprite 0 of the owner's nation
-    // archive (a border stone) at the start, middle and end of each such edge,
-    // in the owner's colour.
+    // Border stones (sprite 0 of the owner's nation archive, in the owner's
+    // colour): on every node of a territory that touches another owner's (or
+    // nobody's) node, and halfway along each edge between two such nodes of
+    // the same owner when a triangle beside the edge has a corner of someone
+    // else. (The influence layer's edge bits miss the edges whose outside
+    // triangle points up or down, so the edges are worked out here.)
+    auto ownerAt = [&](int x, int y) { return world_.owner({wrapX(x), wrapY(y)}); };
+    auto at = [&](int x, int y, int d) {
+        // Neighbour of unwrapped (x, y) in direction d (E, SE, SW, W, NW, NE).
+        const int l = (y & 1) ? x : x - 1;  // the column of the row below / above to the left
+        switch (d) {
+            case 0: return std::pair{x + 1, y};
+            case 1: return std::pair{l + 1, y + 1};
+            case 2: return std::pair{l, y + 1};
+            case 3: return std::pair{x - 1, y};
+            case 4: return std::pair{l, y - 1};
+            default: return std::pair{l + 1, y - 1};
+        }
+    };
+    auto onBorder = [&](int x, int y, u8 owner) {
+        for (int d = 0; d < kDirections; ++d) {
+            auto [nx, ny] = at(x, y, d);
+            if (ownerAt(nx, ny) != owner) return true;
+        }
+        return false;
+    };
+    auto stoneAt = [&](const Sprite* stone, SDL_FPoint p) {
+        SDL_FRect dst{(p.x - static_cast<float>(stone->nx) - camX_) * zoom_, (p.y - static_cast<float>(stone->ny) - camY_) * zoom_,
+                      static_cast<float>(stone->width) * zoom_, static_cast<float>(stone->height) * zoom_};
+        SDL_RenderTexture(renderer_, stone->texture, nullptr, &dst);
+    };
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
-            NodePos w{wrapX(x), wrapY(y)};
-            u8 bits = world_.influence(w) & 0x70;
-            if (!bits || hidden(x, y)) continue;
-            u8 owner = world_.owner(w);
-            if (owner >= 7) continue;
+            const u8 owner = ownerAt(x, y);
+            if (owner >= 7 || hidden(x, y) || !onBorder(x, y, owner)) continue;
             SpriteCache* cache = nationCaches_[static_cast<std::size_t>(playerNation_[owner] & 3)].get();
             const Sprite* stone = cache ? cache->get(0, kPlayerColorBase + 4 * owner) : nullptr;
             if (!stone) continue;
-            int blX = (y & 1) ? x : x - 1;
-            const NodePos targets[3] = {{x + 1, y}, {blX + 1, y + 1}, {blX, y + 1}};
-            SDL_FPoint a = nodePos(x, y);
-            for (int k = 0; k < 3; ++k) {
-                if (!(bits & (0x10 << k))) continue;
-                SDL_FPoint b = nodePos(targets[k].x, targets[k].y);
-                for (int i = 0; i <= 2; ++i) {
-                    float t = static_cast<float>(i) / 2.0f;
-                    float px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
-                    SDL_FRect dst{(px - static_cast<float>(stone->nx) - camX_) * zoom_,
-                                  (py - static_cast<float>(stone->ny) - camY_) * zoom_,
-                                  static_cast<float>(stone->width) * zoom_, static_cast<float>(stone->height) * zoom_};
-                    SDL_RenderTexture(renderer_, stone->texture, nullptr, &dst);
+            const SDL_FPoint a = nodePos(x, y);
+            stoneAt(stone, a);
+            // Edges towards E, SE, SW (each edge once); the corners beside each.
+            static constexpr int kBeside[3][2] = {{1, 5}, {0, 2}, {1, 3}};
+            for (int d = 0; d < 3; ++d) {
+                auto [mx, my] = at(x, y, d);
+                if (ownerAt(mx, my) != owner || !onBorder(mx, my, owner)) continue;
+                bool edge = false;
+                for (int k : kBeside[d]) {
+                    auto [cx, cy] = at(x, y, k);
+                    edge |= ownerAt(cx, cy) != owner;
                 }
+                if (!edge) continue;
+                const SDL_FPoint b = nodePos(mx, my);
+                stoneAt(stone, {(a.x + b.x) / 2, (a.y + b.y) / 2});
             }
         }
 }

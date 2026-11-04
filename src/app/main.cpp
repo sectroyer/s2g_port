@@ -109,6 +109,7 @@ struct App {
     bool effectsOn = true, musicOn = true;
     int effectsVolume = 100, musicVolume = 100;
     int autosaveMinutes = 0;           // 0 off
+    std::uint64_t lastSwipe = 0;       // time of the last trackpad scroll event (ms)
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -1301,8 +1302,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         case SDL_EVENT_MOUSE_WHEEL: {
             // A trackpad's two-finger swipe (fractional or sideways amounts)
-            // scrolls the map; a mouse wheel (whole steps) zooms.
-            const bool trackpad = ev->wheel.x != 0 || ev->wheel.y != std::floor(ev->wheel.y);
+            // scrolls the map; a mouse wheel (whole steps) zooms. A swipe sends
+            // whole amounts too now and then (and in its momentum), so events
+            // shortly after a trackpad one belong to the same swipe.
+            const std::uint64_t now = SDL_GetTicks();
+            bool trackpad = ev->wheel.x != 0 || ev->wheel.y != std::floor(ev->wheel.y);
+            if (!trackpad && now - app->lastSwipe < 400) trackpad = true;
+            if (trackpad) app->lastSwipe = now;
             if (trackpad) {
                 const float flip = ev->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
                 app->view->scrollBy(-ev->wheel.x * flip * 16 * density, ev->wheel.y * flip * 16 * density);

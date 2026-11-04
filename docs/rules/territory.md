@@ -80,6 +80,14 @@ Each outer edge is drawn with sprite 0 of the owner's nation archive (a
 border stone) at its start, middle and end, in the owner's colour. The per-player
 sprite table holds each player's nation archive.
 
+*In the port* the stones are placed from the owner layer rather than the
+edge bits (which only cover edges whose outside triangle has the pair in two
+of the three corner patterns, so edges along the top and bottom of a
+territory would get none): a stone on every node that has a neighbour of
+another owner, and one halfway to each neighbour of the same owner that is
+such a node too, when a triangle beside that edge has a corner of another
+owner.
+
 ## In the port
 
 `recomputeTerritory()` recomputes everything from a list of sources. Each
