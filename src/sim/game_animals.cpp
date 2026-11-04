@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Animals: placement, wandering and the spawner. See docs/rules/animals.md.
 #include "sim/game.h"
 

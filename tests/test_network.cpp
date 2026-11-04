@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "doctest/doctest.h"
 #include "sim/build_quality.h"
 #include "sim/network.h"

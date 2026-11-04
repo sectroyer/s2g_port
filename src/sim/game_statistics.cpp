@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Statistics: the samples behind the statistics window. See
 // docs/rules/statistics.md.
 #include "sim/game.h"

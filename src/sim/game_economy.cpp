@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Wares, carriers and construction. See docs/rules/economy.md.
 #include "sim/game.h"
 

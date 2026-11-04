@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/text_encoding.h"
 #include "doctest/doctest.h"
 #include "formats/archive.h"

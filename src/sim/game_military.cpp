@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Military buildings and soldiers. See docs/rules/military.md.
 #include "sim/game.h"
 

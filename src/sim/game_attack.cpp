@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Attacks and fights. See docs/rules/military.md.
 #include "sim/game.h"
 

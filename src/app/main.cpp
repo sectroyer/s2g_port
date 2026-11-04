@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // s2g — game entry point.
 //
 // Uses SDL's callback entry points (SDL_AppInit/Event/Iterate/Quit) so the

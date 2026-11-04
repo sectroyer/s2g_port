@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // The computer player's four difficulty tables: 179 words each, read as
 // word (byte offset / 2). Generated from the game data; do not edit.
 constexpr u16 kClassicProfiles[4][179] = {

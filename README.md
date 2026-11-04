@@ -88,3 +88,12 @@ build/tools/s2dump export-all out
 build/tests/s2tests                          # format unit tests
 S2_GAME_DIR=/path/to/game build/tests/s2tests  # plus checks against real data
 ```
+
+## License
+
+S2G_Port is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (see [LICENSE](LICENSE)). It contains no data of the original game;
+The Settlers II™ data stays the property of its owners and is only read from
+the player's own copy.

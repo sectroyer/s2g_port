@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // s2dump — inspect, verify and export original Settlers II assets.
 //
 //   s2dump [--game-dir DIR] verify

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // A small General MIDI software synthesizer through SDL audio, for systems
 // without a system synthesizer (Linux, and later the web and iOS). The
 // instruments are approximated by families: simple waveforms with envelopes;

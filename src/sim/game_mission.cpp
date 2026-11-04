@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Missions: setting the game up from a script, and its events.
 // See docs/formats/rtx.md.
 #include "sim/game.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // The game's own computer player. See docs/classic_ai.md for the rules.
 #include "sim/classic_ai.h"
 

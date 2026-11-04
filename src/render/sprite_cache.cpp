@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/sprite_cache.h"
 
 #include "assets/rgba.h"

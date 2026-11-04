@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Geologists. See docs/rules/production.md.
 #include "sim/game.h"
 

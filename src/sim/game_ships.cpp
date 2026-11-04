@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Ships and harbours. See docs/rules/ships.md.
 #include "sim/game.h"
 

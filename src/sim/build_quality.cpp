@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "sim/build_quality.h"
 
 #include "world/map_objects.h"

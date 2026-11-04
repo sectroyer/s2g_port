@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Integration tests against a real installation. Skipped unless S2_GAME_DIR is set.
 
 #include "core/config.h"
