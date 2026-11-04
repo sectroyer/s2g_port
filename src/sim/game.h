@@ -103,6 +103,14 @@ struct SendGeologist {
         io(a, player), io(a, flag);
     }
 };
+struct SendScout {
+    int player;
+    NodePos flag;  // one of the player's flags
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, flag);
+    }
+};
 struct Attack {
     int player;
     NodePos target;      // the enemy building's node
@@ -209,7 +217,7 @@ struct ShipCommand {
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
                              cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
-                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction, cmd::SetStorehouse>;
+                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction, cmd::SetStorehouse, cmd::SendScout>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -238,6 +246,7 @@ struct ScheduledCommand {
                 case 14: command = cmd::ShipCommand{}; break;
                 case 15: command = cmd::SetProduction{}; break;
                 case 16: command = cmd::SetStorehouse{}; break;
+                case 17: command = cmd::SendScout{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -536,6 +545,11 @@ private:
     void geologistReady(u16 id, Figure& f);
     void geologistNextSpot(Figure& f);
     void geologistFinds(Figure& f);
+    // Scouts (game_geologist.cpp): from a flag to unseen land within 15, one
+    // place after the other, until all of it is seen.
+    void sendScout(const cmd::SendScout& c);
+    void scoutReady(Figure& f);
+    void scoutNextSpot(Figure& f);
     void advanceBuildingAnimations();
     void burnSweep();
     int burnRow_ = 0;

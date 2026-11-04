@@ -381,6 +381,33 @@ TEST_CASE("economy: a ware on its way to a building that is pulled down is put d
         if (w.used) CHECK((w.destination == 0xFFFF || g.buildings()[w.destination].used));
 }
 
+TEST_CASE("military: a scout explores the unseen land around a flag and comes back") {
+    Game g(flatMap(60, 60), 7);
+    NodePos hqFlag = g.world().neighbour({30, 30}, Dir::SouthEast);
+    auto seen = [&] {
+        int n = 0;
+        for (int y = 0; y < 60; ++y)
+            for (int x = 0; x < 60; ++x) n += g.world().seen({x, y}, 0);
+        return n;
+    };
+    const int before = seen();
+    g.buildingForTesting(0).stock.people[27] = 1;
+    g.submit(cmd::SendScout{0, hqFlag});
+    bool out = false, back = false;
+    for (int t = 0; t < 30000 && !back; ++t) {
+        g.tick();
+        bool any = false;
+        for (const Figure& f : g.figures().all()) any |= f.used && f.job == static_cast<FigureJob>(27);
+        out |= any;
+        back = out && !any;
+    }
+    MESSAGE("seen nodes " << before << " -> " << seen());
+    CHECK(out);
+    CHECK(back);
+    CHECK(seen() > before + 100);
+    CHECK(g.buildings()[0].stock.people[27] == 1);
+}
+
 namespace {
 // Runs a building of `type` at (16, 22) connected to the headquarters and
 // returns the steps until the headquarters holds `count` more of `ware`.

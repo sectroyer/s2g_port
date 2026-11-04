@@ -1236,6 +1236,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::SendGeologist:
                             if (fl) game.submit(s2::cmd::SendGeologist{0, fl->pos});
                             break;
+                        case s2::InfoWindow::Action::SendScout:
+                            if (fl) game.submit(s2::cmd::SendScout{0, fl->pos});
+                            break;
                         case s2::InfoWindow::Action::RemoveFlag:
                             if (fl) game.submit(s2::cmd::RemoveFlag{0, fl->pos});
                             break;

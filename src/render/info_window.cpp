@@ -16,6 +16,7 @@ constexpr int kIconDemolish = 23;  // burning house
 constexpr int kIconAttack = 25;    // crossed swords
 constexpr int kIconRemove = 40;    // red cross
 constexpr int kIconGeologist = 20; // a settler: send a geologist
+constexpr int kIconScout = 96;     // a scout: send scouts
 constexpr int kIconPeople = 20;    // the same settler: the people page
 constexpr int kJobIcons = 2300;    // map archive: one picture per job
 constexpr int kIconBoats = 92, kIconShips = 218;  // a shipyard's mode
@@ -56,7 +57,7 @@ void InfoWindow::layout(const Game& game, int viewer) {
             close();
             return;
         }
-        buttons = {{Action::BuildRoad, kIconRoad}, {Action::SendGeologist, kIconGeologist}, {Action::RemoveFlag, kIconRemove}};
+        buttons = {{Action::BuildRoad, kIconRoad}, {Action::SendGeologist, kIconGeologist}, {Action::SendScout, kIconScout}, {Action::RemoveFlag, kIconRemove}};
         rows = 1;
     } else {
         if (building_ >= game.buildings().size() || !game.buildings()[building_].used) {

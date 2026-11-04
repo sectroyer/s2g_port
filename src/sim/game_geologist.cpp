@@ -156,4 +156,110 @@ void Game::geologistReady(u16 id, Figure& f) {
     }
 }
 
+// --- scouts ---
+
+namespace {
+constexpr int kJobScout = 27;
+constexpr int kScoutWait = 20;  // steps at each place (the look-around animation is not decoded)
+}  // namespace
+
+// Like a geologist: from the nearest storehouse with a scout (or a helper and
+// the scout's tool) to the flag, along the roads.
+void Game::sendScout(const cmd::SendScout& c) {
+    auto flagId = network_.flagAt(c.flag);
+    if (!flagId || network_.flag(*flagId)->player != c.player) return;
+    const int tool = jobFigure(0, kJobScout).tool;
+    auto canMake = [&](const Inventory& st) {
+        return st.people[kJobHelper] > 0 && (tool == 0xFF || (tool < kWareTypes && st.wares[static_cast<std::size_t>(tool)] > 0));
+    };
+    u16 storeId = nearestStorehouse(c.player, *flagId, [&](const Building& st) { return st.stock.people[kJobScout] > 0 || canMake(st.stock); });
+    if (storeId == kNone) return;
+    Building& store = buildings_[storeId];
+    Inventory& stock = store.stock;
+    auto path = figures_.pathBetweenFlags(network_.flag(store.flag)->pos, network_.flag(*flagId)->pos);
+    if (!path) return;
+    if (stock.people[kJobScout] <= 0) {
+        --stock.people[kJobHelper];
+        if (tool != 0xFF) --stock.wares[static_cast<std::size_t>(tool)];
+        ++stock.people[kJobScout];
+    }
+    --stock.people[kJobScout];
+    u16 id = figures_.spawn(c.player, static_cast<FigureJob>(kJobScout), FigureState::GoingToWork, network_.flag(store.flag)->pos, *path);
+    Figure& f = figures_.at(id);
+    f.target = *flagId;
+    f.building = kNone;
+    f.task = 0;
+}
+
+// The game's search (kind 4): within 15 of the flag, the first 3 nodes the
+// player has not seen, one at random; he walks there off-road, seeing 4 around
+// him. With none left (or none he can reach) he goes home.
+void Game::scoutNextSpot(Figure& f) {
+    const Flag* flag = network_.flag(static_cast<u16>(f.target));
+    std::vector<NodePos> places;
+    if (flag && f.player < 2) {
+        NodePos p = flag->pos;
+        for (int i = 1; i <= 15 && places.size() < 3; ++i) {
+            p = world_.neighbour(p, Dir::NorthWest);
+            for (int d = 0; d < kDirections && places.size() < 3; ++d)
+                for (int k = 0; k < i && places.size() < 3; ++k) {
+                    p = world_.neighbour(p, static_cast<Dir>(d));
+                    if (!world_.seen(p, f.player)) places.push_back(p);
+                }
+        }
+    }
+    std::optional<std::vector<Dir>> path;
+    if (!places.empty()) {
+        f.workPos = places[rng_.below(static_cast<std::uint32_t>(places.size()))];
+        path = offRoadPath(f.pos, f.workPos, 60);
+    }
+    if (!path) {
+        f.state = FigureState::Returning;
+        auto back = flag ? offRoadPath(f.pos, flag->pos, 60) : std::nullopt;
+        figures_.go(f, back ? *back : std::vector<Dir>{});
+        return;
+    }
+    f.state = FigureState::GoingOut;
+    figures_.go(f, *path);
+}
+
+void Game::scoutReady(Figure& f) {
+    switch (f.state) {
+        case FigureState::GoingToWork: scoutNextSpot(f); return;  // at the flag
+        case FigureState::GoingOut:
+            reveal(f.pos, 4, f.player);
+            f.state = FigureState::Working;
+            f.workTimer = kScoutWait;
+            return;
+        case FigureState::Working:
+            if (--f.workTimer > 0) return;
+            scoutNextSpot(f);
+            return;
+        case FigureState::Returning: {
+            const Flag* flag = network_.flag(static_cast<u16>(f.target));
+            u16 storeId = flag ? homeFor(f.player, static_cast<u16>(f.target), kJobScout) : kNone;
+            if (storeId == kNone || !flag) {
+                f = Figure{};
+                return;
+            }
+            auto path = figures_.pathBetweenFlags(flag->pos, network_.flag(buildings_[storeId].flag)->pos);
+            std::vector<Dir> steps = path ? *path : std::vector<Dir>{};
+            steps.push_back(Dir::NorthWest);
+            f.state = FigureState::GoingHome;
+            f.building = kNone;
+            f.workPos = {buildings_[storeId].pos[0], buildings_[storeId].pos[1]};  // the storehouse he goes into
+            figures_.go(f, steps);
+            return;
+        }
+        case FigureState::GoingHome: {
+            const u16 o = world_.object(f.workPos);
+            if ((o & 0xC000) == kObjectBuilding && (o & 0x3FFF) < buildings_.size() && isStorehouse(buildings_[o & 0x3FFF]))
+                ++buildings_[o & 0x3FFF].stock.people[kJobScout];
+            f = Figure{};
+            return;
+        }
+        default: return;
+    }
+}
+
 }  // namespace s2

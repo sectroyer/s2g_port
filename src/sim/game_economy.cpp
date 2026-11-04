@@ -328,6 +328,7 @@ void Game::dispatch() {
 void Game::figureReady(u16 id) {
     Figure& f = figures_.at(id);
     if (f.job == static_cast<FigureJob>(21)) return geologistReady(id, f);
+    if (f.job == static_cast<FigureJob>(27) && f.building == kNone && f.target >= 0) return scoutReady(f);  // a scout, not a lookout tower's
     switch (f.state) {
         case FigureState::GoingToWork:
         case FigureState::GoingOut:

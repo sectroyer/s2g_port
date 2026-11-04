@@ -134,7 +134,10 @@ void Game::tick() {
     // Soldiers on their way look around them (radius 4).
     if (tick_ % 8 == 0)
         for (const Figure& f : figures_.all())
-            if (f.used && f.player < 2 && (f.state == FigureState::Attacking || f.state == FigureState::Fighting)) reveal(f.pos, 4, f.player);
+            if (f.used && f.player < 2 &&
+                (f.state == FigureState::Attacking || f.state == FigureState::Fighting ||
+                 (f.job == static_cast<FigureJob>(27) && f.building == kNone && f.state == FigureState::GoingOut)))
+                reveal(f.pos, 4, f.player);  // soldiers on their way and scouts look around
     if ((tick_ + 4) % 32 == 0) promoteSoldiers();
     if (tick_ % 2 == 0) interceptAttackers();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
@@ -183,6 +186,7 @@ void Game::execute(const Command& c) {
         }
         void operator()(const cmd::Attack& a) { g.attack(a); }
         void operator()(const cmd::SendGeologist& c) { g.sendGeologist(c); }
+        void operator()(const cmd::SendScout& c) { g.sendScout(c); }
         void operator()(const cmd::SetDistribution& c) { g.settings_[static_cast<std::size_t>(c.player & 7)].setDistribution(c.group, c.slot, c.value); }
         void operator()(const cmd::SetTransportRank& c) { g.settings_[static_cast<std::size_t>(c.player & 7)].setTransportRank(c.group, c.rank); }
         void operator()(const cmd::SetMilitary& c) {
