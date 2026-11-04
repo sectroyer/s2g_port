@@ -1,5 +1,6 @@
 #include "doctest/doctest.h"
 #include "sim/game.h"
+#include "sim/road_plan.h"
 
 #include <cstring>
 
@@ -451,6 +452,21 @@ TEST_CASE("animals: a dense forest gets new animals") {
     CHECK(animals == 1);
 }
 
+TEST_CASE("roads: clicking a flag further away builds the road straight to it") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos far{hqFlag.x - 6, hqFlag.y};
+    g.submit(cmd::PlaceFlag{0, far});
+    g.tick();
+    REQUIRE(g.network().flagAt(far).has_value());
+    RoadPlan plan(g.world(), g.network(), 0, hqFlag);
+    CHECK(plan.extendTo(far));  // one click on the far flag
+    CHECK(plan.endsOnFlag());
+    g.submit(cmd::BuildRoad{0, plan.start(), plan.end(), plan.type(), plan.steps()});
+    g.tick();
+    CHECK(g.network().roadCount() == 1);
+}
+
 TEST_CASE("economy: a road without a carrier gets one once a helper is there") {
     Game g(flatMap(40, 40), 7);
     g.buildingForTesting(0).stock.people[0] = 0;  // no helpers at all
@@ -507,7 +523,6 @@ TEST_CASE("economy: products go to the nearest storehouse") {
     MESSAGE("first wood in the storehouse after " << t << " steps");
 }
 
-#include "sim/road_plan.h"
 
 TEST_CASE("road plan: laid out in segments, undone, built along its steps") {
     Game g(flatMap(40, 40), 7);
