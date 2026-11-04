@@ -96,7 +96,12 @@ no free road record (2), or either flag already has a road in the direction
 of the road's first/last node (3, 4). Otherwise link both flags' direction
 slots (neighbour flag + road), request a carrier (a boat carrier for sea
 routes), write the road layer as above, and clear removable decorations on
-every node of the road. While the player is still building, an open road
+every node of the road.
+
+*In the port:* the carrier is a helper from the nearest storehouse; a sea
+route's carrier also takes a boat (ware 30) from that storehouse. A road
+that could not get one (no helper, or no boat) asks again in every 16-step
+dispatch until one comes. Boat carriers are drawn like other carriers. While the player is still building, an open road
 (end 0xFFFE) linked only at the start flag is used for drawing.
 
 ## Removing a road

@@ -451,6 +451,24 @@ TEST_CASE("animals: a dense forest gets new animals") {
     CHECK(animals == 1);
 }
 
+TEST_CASE("economy: a road without a carrier gets one once a helper is there") {
+    Game g(flatMap(40, 40), 7);
+    g.buildingForTesting(0).stock.people[0] = 0;  // no helpers at all
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::BuildRoad{0, hqFlag, {hqFlag.x - 6, hqFlag.y}});
+    for (int t = 0; t < 50; ++t) g.tick();
+    auto carriers = [&] {
+        int n = 0;
+        for (const Figure& f : g.figures().all()) n += f.used && f.job == FigureJob::Carrier;
+        return n;
+    };
+    CHECK(carriers() == 0);
+    g.buildingForTesting(0).stock.people[0] = 1;
+    for (int t = 0; t < 40; ++t) g.tick();
+    CHECK(carriers() == 1);
+    CHECK(g.buildings()[0].stock.people[0] == 0);
+}
+
 TEST_CASE("economy: a busy road gets a donkey from the headquarters") {
     Game g(flatMap(40, 40), 7);
     NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);

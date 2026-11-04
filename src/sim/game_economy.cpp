@@ -98,7 +98,34 @@ std::optional<u16> Game::newWare(int player, int type, u16 flagId, u16 destinati
 // all of the site's materials are requested at once (they then come through
 // the 80-step request queue). Also workers, donkeys, and wares that lost
 // their way look for a new one.
+bool Game::sendRoadCarrier(u16 roadId) {
+    const Road* r = network_.road(roadId);
+    if (!r) return false;
+    const Flag* start = network_.flag(r->startFlag);
+    if (!start) return false;
+    const bool sea = r->type == RoadType::Sea;
+    constexpr std::size_t kBoat = 30;
+    u16 storeId = nearestStorehouse(start->player, r->startFlag, [&](const Building& st) {
+        return st.stock.people[kJobHelper] > 0 && (!sea || st.stock.wares[kBoat] > 0);
+    });
+    if (storeId == kNone) return false;
+    Building& b = buildings_[storeId];
+    const Flag* storeFlag = network_.flag(b.flag);
+    if (!storeFlag || !figures_.sendCarrier(start->player, storeFlag->pos, roadId)) return false;
+    --b.stock.people[kJobHelper];
+    if (sea) --b.stock.wares[kBoat];
+    return true;
+}
+
 void Game::dispatch() {
+    // Roads still without a carrier get one when a helper (and for a sea route a boat) is there.
+    {
+        std::vector<bool> served(network_.roadCount(), false);
+        for (const Figure& f : figures_.all())
+            if (f.used && f.job == FigureJob::Carrier && f.road < served.size()) served[f.road] = true;
+        for (std::size_t i = 0; i < served.size(); ++i)
+            if (!served[i] && network_.road(static_cast<u16>(i))) sendRoadCarrier(static_cast<u16>(i));
+    }
     for (std::size_t si = 0; si < buildings_.size(); ++si) {
         Building& site = buildings_[si];
         if (!site.used || site.finished || site.builder != kNone) continue;

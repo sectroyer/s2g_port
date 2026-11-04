@@ -400,6 +400,9 @@ private:
     void burnSweep();
     int burnRow_ = 0;
     void attack(const cmd::Attack& a);
+    // A helper from the nearest storehouse becomes a road's carrier (with a
+    // boat for a sea route); false if none can come.
+    bool sendRoadCarrier(u16 road);
     void interceptAttackers();
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);
