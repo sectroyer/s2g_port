@@ -187,7 +187,8 @@ private:
 class GameOverWindow : public Movable {
 public:
     enum class Item { Continue, End };
-    void open(int winner) { open_ = true, winner_ = winner; }
+    // `message`: a text instead of the winner (the world campaign's 581/582), or -1.
+    void open(int winner, int message = -1) { open_ = true, winner_ = winner, message_ = message; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
@@ -198,7 +199,7 @@ private:
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 40 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
     bool open_ = false;
-    int winner_ = -1;
+    int winner_ = -1, message_ = -1;
 };
 
 // The inventory: wares or people in all of the player's storehouses

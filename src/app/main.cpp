@@ -125,6 +125,8 @@ struct App {
     std::uint64_t lastSwipe = 0;       // time of the last trackpad scroll event (ms)
     bool paused = false;               // P: the game stands still
     s2::Movable mapMove;               // the map window, moved by its title bar
+    int continent = -1;                // the world campaign's continent being played
+    std::array<bool, s2::StartScreens::kContinents> conquered{};  // kept in world.dat
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -181,6 +183,7 @@ struct Options {
     int openSettings = -1;     // open the settings window at page N (for screenshots)
     int openStats = -1;        // open the statistics window at statistic N (for screenshots)
     bool softSynth = false;       // music through the port's own synthesizer (as on Linux)
+    int world = -1;               // start the world campaign's continent N (0 Europe .. 8 Japan)
     std::string openWindow;    // open a window by name (for screenshots): menu, inventory, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
@@ -191,7 +194,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -282,6 +285,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--open") o.openWindow = *v;
         else if (a == "--start-screen") o.startScreen = std::stoi(*v);
         else if (a == "--free-game") o.freeGame = *v;
+        else if (a == "--world") o.world = std::stoi(*v);
         else if (a == "--show-building") o.showBuilding = std::stoi(*v);
         else if (a == "--center") {
             int x = 0, y = 0;
@@ -345,6 +349,9 @@ bool saveScreenshot(SDL_Renderer* ren, const std::string& path) {
 void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
 void fillCampaign(App& app);
+void saveWorld(const App& app);
+bool startContinent(App& app, int continent);
+void loadWorld(App& app);
 bool loadMission(App& app, int n);
 void endIntro(App& app);
 void startIntro(App& app);
@@ -609,6 +616,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
     if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
     app->progress = s2::CampaignProgress::load(userFile("campaign.dat"));
+    loadWorld(*app);
     if (!app->screenshotPath) loadOptions(*app);
     if (app->music && !app->musicOn) app->music->stop();
     if (app->music) app->music->setVolume(app->musicVolume);
@@ -620,7 +628,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->startScreen > 0) {
         openStartMenu(*app);
-        app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 5)));
+        app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
     if (opts->campaign) {
@@ -683,6 +691,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         all.fill(true);
         if (!setupGame(*app, opts->freeGame, {}, &all)) return fail("could not start %s", opts->freeGame);
     }
+    if (opts->world >= 0 && !startContinent(*app, opts->world % s2::StartScreens::kContinents)) return fail("could not start continent %s", std::to_string(opts->world));
     if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
     *appstate = app.release();
     return SDL_APP_CONTINUE;
@@ -708,6 +717,38 @@ std::string userFile(const char* name) {
 }
 
 // The campaign window: the Roman campaign's missions (0..9), by their maps' titles.
+// The game's world campaign: the continent's map with all its players, the
+// computers allied against the human player; the last with a headquarters wins.
+bool startContinent(App& app, int k) {
+    app.leaders.fill(-1);
+    std::array<bool, 7> all;
+    all.fill(true);
+    if (!setupGame(app, s2::StartScreens::continentMap(k), {}, &all)) return false;
+    app.game->setObjective(s2::Game::Objective::Headquarters);
+    for (int p = 1; p < 7; ++p) app.game->setTeam(p, 1);
+    app.continent = k;
+    return true;
+}
+
+// The world campaign's conquered continents: nine bytes, '0' or '1'.
+void saveWorld(const App& app) {
+    char buf[s2::StartScreens::kContinents];
+    for (std::size_t i = 0; i < app.conquered.size(); ++i) buf[i] = app.conquered[i] ? '1' : '0';
+    if (SDL_IOStream* f = SDL_IOFromFile(userFile("world.dat").c_str(), "wb")) {
+        SDL_WriteIO(f, buf, sizeof buf);
+        SDL_CloseIO(f);
+    }
+}
+
+void loadWorld(App& app) {
+    std::size_t size = 0;
+    if (void* d = SDL_LoadFile(userFile("world.dat").c_str(), &size)) {
+        for (std::size_t i = 0; i < app.conquered.size() && i < size; ++i) app.conquered[i] = static_cast<const char*>(d)[i] == '1';
+        SDL_free(d);
+    }
+    if (app.start) app.start->setWorld(app.conquered);
+}
+
 void fillCampaign(App& app) {
     std::vector<s2::CampaignWindow::Mission> list;
     for (int n = 0; n < 10; ++n) {
@@ -732,6 +773,7 @@ void fillCampaign(App& app) {
 // of the map's players take part; the others are left out. Every player but
 // player 0 is a computer player (in a mission, those it names).
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players) {
+    app.continent = -1;  // the world campaign sets it again
     try {
         app.view.reset();
         app.minimap.reset();
@@ -1105,6 +1147,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case Kind::Continue: started = true; break;
                     case Kind::Load: started = loadGameFrom(*app, quickSavePath()); break;
                     case Kind::Campaign: started = loadMission(*app, a->mission); break;
+                    case Kind::World: started = startContinent(*app, a->mission); break;
                     case Kind::FreeGame:
                         app->leaders = a->leaders;
                         started = setupGame(*app, a->map, {}, &a->players);
@@ -1595,7 +1638,15 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
         if (app->game->over() && !app->overNoted) {
             app->overNoted = true;
-            app->gameOver.open(app->game->winner());
+            int message = -1;
+            if (app->continent >= 0 && app->game->winner() == 0) {
+                // A continent conquered (581); with all of them, the world (582).
+                app->conquered[static_cast<std::size_t>(app->continent)] = true;
+                saveWorld(*app);
+                app->start->setWorld(app->conquered);
+                message = std::all_of(app->conquered.begin(), app->conquered.end(), [](bool c) { return c; }) ? 582 : 581;
+            }
+            app->gameOver.open(app->game->winner(), message);
         }
         app->gameOver.draw(*app->ui, &app->texts, uw, uh);
         app->saveLoad.draw(*app->ui, &app->texts, uw, uh);

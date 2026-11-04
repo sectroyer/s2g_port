@@ -258,7 +258,10 @@ void GameOverWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) 
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 561), this);
-    if (winner_ >= 0) {
+    if (message_ >= 0) {
+        const std::string line = gameText(texts, static_cast<std::size_t>(message_));
+        ui.text(f.x + (f.w - ui.textWidth(line)) / 2, f.y + Ui::kTitleHeight + 12, line);
+    } else if (winner_ >= 0) {
         std::string who = gameText(texts, 349);
         if (auto p = who.find("%ld"); p != std::string::npos) who.replace(p, 3, std::to_string(winner_ + 1));
         const std::string line = gameText(texts, 564) + " " + who;

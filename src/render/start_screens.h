@@ -21,11 +21,11 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World };
     struct Action {
-        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro };
+        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World };
         Kind kind = Kind::Quit;
-        int mission = 0;                 // Campaign
+        int mission = 0;                 // Campaign: the chapter; World: the continent
         std::string map;                 // FreeGame: the map file
         std::array<bool, 7> players{};   // FreeGame: which of the map's players take part
         int objective = 0;               // FreeGame: 0 none, 1 three quarters of the land, 2 total domination
@@ -41,6 +41,11 @@ public:
     Screen screen() const { return screen_; }
     // Which of the ten campaign chapters are open.
     void setChapters(const std::array<bool, 10>& open) { chapters_ = open; }
+    // The world campaign: which of the nine continents are conquered.
+    static constexpr int kContinents = 9;
+    void setWorld(const std::array<bool, kContinents>& conquered) { conquered_ = conquered, worldDirty_ = true; }
+    // The continent's map (DATA/MAPS2/...).
+    static std::string continentMap(int k);
     // Whether a game is running that "continue" goes back to.
     void setCanContinue(bool c) { canContinue_ = c; }
 
@@ -64,6 +69,7 @@ private:
         int id;
         bool enabled = true;
         bool selected = false;
+        int icon = -1;  // an IO.DAT picture instead of a text
     };
     std::vector<Button> layout(float sw, float sh) const;
     void loadMaps();
@@ -83,6 +89,22 @@ private:
     void pickMap(int i);
     int objective_ = 0;
     std::unordered_map<int, SDL_Texture*> pictures_;
+    // The world campaign's map (GFX/PICS/WORLD.LBM), its continents
+    // (WORLDMSK.LBM), the darkening of those not open yet (DATA/REMAP.DAT).
+    void loadWorld();
+    void buildWorld();
+    bool open(int continent) const;
+    int continentAt(float x, float y, float sw) const;
+    SDL_FRect worldRect(float sw) const;
+    std::array<bool, kContinents> conquered_{};
+    int continent_ = -1;
+    bool worldLoaded_ = false, worldDirty_ = true;
+    int worldW_ = 0, worldH_ = 0;
+    std::vector<u8> worldPixels_, worldMask_;
+    Palette worldPalette_{};
+    std::array<u8, 256> remap_{};
+    std::array<int, kContinents> maskValue_{};
+    SDL_Texture* worldTex_ = nullptr;
     // The credits: text pages (DATA/TXT2/CREDITnn.ENG) and photos (DATA/CREDITS.LST).
     void loadCredits();
     std::vector<std::vector<std::string>> creditPages_;

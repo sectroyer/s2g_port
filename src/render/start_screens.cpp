@@ -17,6 +17,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 // Button ids.
 enum : int {
     kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro,
+    kWorld = 30, kWorldStart = 31,
     kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
 };
 
@@ -47,6 +48,7 @@ StartScreens::StartScreens(SDL_Renderer* renderer, const Vfs& vfs) : renderer_(r
 StartScreens::~StartScreens() {
     for (auto& [n, t] : pictures_)
         if (t) SDL_DestroyTexture(t);
+    if (worldTex_) SDL_DestroyTexture(worldTex_);
 }
 
 void StartScreens::show(Screen s) {
@@ -137,6 +139,96 @@ void StartScreens::pickMap(int i) {
     for (std::size_t p = 0; p < 7; ++p) leaders_[p] = 3 * m.nation[p] + static_cast<int>(p % 3);
 }
 
+// The world campaign's continents (the game's table): the three it borders
+// (opened by conquering it), the map and where it is on the world map.
+struct Continent {
+    std::array<int, 3> neighbours;
+    const char* map;
+    int x, y;  // a point inside it on WORLD.LBM
+};
+constexpr std::array<Continent, StartScreens::kContinents> kContinentTable = {{
+    {{1, 4, 6}, "EUROPE.WLD", 242, 96},
+    {{0, 7, -1}, "AFRICA.WLD", 243, 187},
+    {{4, 3, -1}, "NAMERICA.WLD", 63, 80},
+    {{2, -1, -1}, "SAMERICA.WLD", 119, 190},
+    {{2, 0, -1}, "GREEN.WLD", 164, 47},
+    {{7, 8, -1}, "AUSTRA.WLD", 429, 262},
+    {{0, 8, 7}, "NASIA.WLD", 366, 79},
+    {{1, 6, 5}, "SASIA.WLD", 361, 142},
+    {{6, 5, -1}, "JAPAN.WLD", 467, 149},
+}};
+
+std::string StartScreens::continentMap(int k) { return std::string("DATA/MAPS2/") + kContinentTable[static_cast<std::size_t>(k % kContinents)].map; }
+
+// Europe is always open; the others once a continent they border is conquered.
+bool StartScreens::open(int k) const {
+    if (k == 0 || conquered_[static_cast<std::size_t>(k)]) return true;
+    for (int i = 0; i < kContinents; ++i)
+        if (i != k && conquered_[static_cast<std::size_t>(i)])
+            for (int n : kContinentTable[static_cast<std::size_t>(i)].neighbours)
+                if (n == k) return true;
+    return false;
+}
+
+void StartScreens::loadWorld() {
+    worldLoaded_ = true;
+    try {
+        IffImage img = parseIff(vfs_.read("GFX/PICS/WORLD.LBM"));
+        IffImage mask = parseIff(vfs_.read("GFX/PICS/WORLDMSK.LBM"));
+        if (!img.palette || mask.width != img.width || mask.height != img.height) return;
+        worldW_ = img.width, worldH_ = img.height;
+        worldPixels_ = img.pixels, worldMask_ = mask.pixels, worldPalette_ = *img.palette;
+        for (int k = 0; k < kContinents; ++k) {
+            const Continent& c = kContinentTable[static_cast<std::size_t>(k)];
+            maskValue_[static_cast<std::size_t>(k)] = worldMask_[static_cast<std::size_t>(c.y * worldW_ + c.x)];
+        }
+        for (int i = 0; i < 256; ++i) remap_[static_cast<std::size_t>(i)] = static_cast<u8>(i);
+        if (auto r = vfs_.tryRead("DATA/REMAP.DAT"); r && r->size() >= 260)
+            for (int i = 0; i < 256; ++i) remap_[static_cast<std::size_t>(i)] = (*r)[static_cast<std::size_t>(4 + i)];
+    } catch (...) {
+        worldW_ = 0;
+    }
+}
+
+// The picture: continents not open yet darkened (REMAP.DAT), the chosen one
+// lighter, the conquered ones tinted in the player's blue.
+void StartScreens::buildWorld() {
+    worldDirty_ = false;
+    if (worldW_ == 0) return;
+    std::array<int, 256> continentOf{};
+    continentOf.fill(-1);
+    for (int k = 0; k < kContinents; ++k) continentOf[static_cast<std::size_t>(maskValue_[static_cast<std::size_t>(k)] & 0xFF)] = k;
+    Bytes rgba(static_cast<std::size_t>(worldW_ * worldH_) * 4);
+    for (std::size_t i = 0; i < worldPixels_.size(); ++i) {
+        const int k = continentOf[worldMask_[i]];
+        u8 c = worldPixels_[i];
+        if (k >= 0 && !open(k)) c = remap_[c];
+        const bool sea = worldPixels_[i] == worldPixels_[0];  // the picture's key colour, as at its corner
+        // Darkening may land on the key colour: a dark pixel then, not the key's red.
+        Rgb col = !sea && c == worldPixels_[0] ? Rgb{16, 16, 16} : worldPalette_.colors[c];
+        auto mix = [&](Rgb t, int w) { col = {static_cast<u8>((col.r * (100 - w) + t.r * w) / 100), static_cast<u8>((col.g * (100 - w) + t.g * w) / 100), static_cast<u8>((col.b * (100 - w) + t.b * w) / 100)}; };
+        if (k >= 0 && conquered_[static_cast<std::size_t>(k)]) mix({40, 80, 220}, 35);
+        if (k >= 0 && k == continent_) mix({255, 255, 255}, 30);
+        // The sea shows what is behind it.
+        rgba[4 * i] = col.r, rgba[4 * i + 1] = col.g, rgba[4 * i + 2] = col.b, rgba[4 * i + 3] = sea ? 0 : 255;
+    }
+    if (worldTex_) SDL_DestroyTexture(worldTex_);
+    worldTex_ = createRgbaTexture(renderer_, worldW_, worldH_, rgba);
+    if (worldTex_) SDL_SetTextureBlendMode(worldTex_, SDL_BLENDMODE_BLEND);
+}
+
+SDL_FRect StartScreens::worldRect(float sw) const { return {(sw - static_cast<float>(worldW_)) / 2, 44, static_cast<float>(worldW_), static_cast<float>(worldH_)}; }
+
+int StartScreens::continentAt(float x, float y, float sw) const {
+    const SDL_FRect r = worldRect(sw);
+    const int px = static_cast<int>(x - r.x), py = static_cast<int>(y - r.y);
+    if (worldW_ == 0 || px < 0 || py < 0 || px >= worldW_ || py >= worldH_) return -1;
+    const u8 m = worldMask_[static_cast<std::size_t>(py * worldW_ + px)];
+    for (int k = 0; k < kContinents; ++k)
+        if (maskValue_[static_cast<std::size_t>(k)] == m && m != 0) return k;
+    return -1;
+}
+
 SDL_Texture* StartScreens::picture(int number) {
     if (auto it = pictures_.find(number); it != pictures_.end()) return it->second;
     SDL_Texture* tex = nullptr;
@@ -185,6 +277,18 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
                 y += kButtonH + 4;
             }
             b.push_back({{cx, y + 12, kButtonW, kButtonH}, 397, {}, kBack});
+            // The world campaign: the globe (IO.DAT 50).
+            Button world{{cx + kButtonW + 8, y + 4, 44, kButtonH + 16}, -1, {}, kWorld};
+            world.icon = 50;
+            b.push_back(world);
+            break;
+        }
+        case Screen::World: {
+            const float y = 44 + static_cast<float>(worldH_) + 12;
+            Button start{{cx, y, kButtonW, kButtonH}, 574, {}, kWorldStart};
+            start.enabled = continent_ >= 0;
+            b.push_back(start);
+            b.push_back({{cx, y + kButtonH + 6, kButtonW, kButtonH}, 354, {}, kBack});
             break;
         }
         case Screen::FreeGame: {
@@ -251,6 +355,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::Campaign: pic = 896; break;
         case Screen::FreeGame: pic = 15; break;
         case Screen::Credits: pic = 990; break;
+        case Screen::World: pic = 896; break;
         default: break;
     }
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
@@ -279,7 +384,17 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
             }
         return;
     }
-    const int titles[] = {0, 340, 394, 348};
+    if (screen_ == Screen::World) {
+        if (!worldLoaded_) loadWorld();
+        if (worldDirty_) buildWorld();
+        if (worldTex_) {
+            const SDL_FRect r = worldRect(sw);
+            const float s = ui.scale();
+            const SDL_FRect dst{r.x * s, r.y * s, r.w * s, r.h * s};
+            SDL_RenderTexture(renderer_, worldTex_, nullptr, &dst);
+        }
+    }
+    const int titles[] = {0, 340, 394, 348, 0, 394};
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
     ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
@@ -296,6 +411,10 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         if (bt.id >= kLeaderItem && bt.id < kLeaderItem + 7) label = gameText(names, 250 + leaders_[static_cast<std::size_t>(bt.id - kLeaderItem)]);
         if (bt.id == kObjective) label = gameText(texts, 384) + ": " + gameText(texts, 385 + objective_);
         const auto fs = small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
+        if (bt.icon >= 0) {
+            ui.ioIcon(bt.icon, bt.r);
+            continue;
+        }
         ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + (small ? 2 : 5), label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
     }
     if (screen_ == Screen::FreeGame && !maps_.empty()) {
@@ -317,6 +436,13 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
         if (++creditPage_ >= static_cast<int>(creditPages_.size())) screen_ = Screen::Main;
         return std::nullopt;
     }
+    if (screen_ == Screen::World) {
+        // A continent on the map: chosen when it is open.
+        if (const int k = continentAt(x, y, sw); k >= 0) {
+            if (open(k)) continent_ = k, worldDirty_ = true;
+            return std::nullopt;
+        }
+    }
     for (const Button& bt : layout(sw, sh)) {
         if (!hit(bt.r, x, y) || !bt.enabled) continue;
         switch (bt.id) {
@@ -327,8 +453,19 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kCredits: show(Screen::Credits); return std::nullopt;
             case kIntro: return actionOf(Action::Kind::Intro);
             case kQuit: return actionOf(Action::Kind::Quit);
-            case kBack: screen_ = Screen::Main; return std::nullopt;
+            case kBack: screen_ = screen_ == Screen::World ? Screen::Campaign : Screen::Main; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
+            case kWorld:
+                screen_ = Screen::World;
+                continent_ = -1, worldDirty_ = true;
+                return std::nullopt;
+            case kWorldStart: {
+                if (continent_ < 0) return std::nullopt;
+                Action a = actionOf(Action::Kind::World);
+                a.mission = continent_;
+                a.map = continentMap(continent_);
+                return a;
+            }
             case kMapPrev: mapPage_ = std::max(0, mapPage_ - 1); return std::nullopt;
             case kMapNext: ++mapPage_; return std::nullopt;
             case kStart: {

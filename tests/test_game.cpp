@@ -919,6 +919,29 @@ TEST_CASE("military: a catapult throws stones at an enemy guardhouse until it fa
     CHECK(!(g.buildings()[gid].used && g.buildings()[gid].player == 1));
 }
 
+TEST_CASE("objective: the world campaign's, the last headquarters wins; allies do not attack each other") {
+    Game g(twoPlayerMap(), 11);
+    g.setObjective(Game::Objective::Headquarters);
+    g.setTeam(0, 1), g.setTeam(1, 1);
+    CHECK(g.friends(0, 1));
+    g.buildingForTesting(0).soldiers = {};
+    // An attack on an ally's headquarters is refused: nobody leaves.
+    const std::size_t before = g.figures().all().size();
+    g.submit(cmd::Attack{0, g.headquarters()[1].pos, 5});
+    g.tick();
+    int attackers = 0;
+    for (const Figure& f : g.figures().all()) attackers += f.used && f.state == FigureState::Attacking;
+    CHECK(attackers == 0);
+    (void)before;
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK_FALSE(g.over());
+    g.setTeam(1, 0);
+    g.buildingForTesting(1).type = 25;  // player 1 has no headquarters left
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK(g.over());
+    CHECK(g.winner() == 0);
+}
+
 TEST_CASE("objective: total domination wins, no buildings loses") {
     Game g(twoPlayerMap(), 11);
     g.setObjective(Game::Objective::Domination);
