@@ -361,7 +361,7 @@ public:
     // show (or -1), and for a geologist the resource (0..4), for ships the ship.
     struct Notice {
         enum Kind : u8 {
-            MilitaryOccupied = 0, GeologistFound = 1, NotSaved30 = 4, NotSaved60 = 5, NewBuildingType = 7, StorehouseReady = 10, MineExhausted = 11,
+            MilitaryOccupied = 0, GeologistFound = 1, NotSaved30 = 4, NotSaved60 = 5, NewBuildingType = 7, EmergencyOn = 8, EmergencyOff = 9, StorehouseReady = 10, MineExhausted = 11,
             WellDry = 12, NoShipSite = 13, ShipBuilt = 14, BuildingLost = 15, BuildingTaken = 16, NoFish = 17,
             NoStones = 18, ExpeditionReady = 19, ExpeditionLanded = 20, LookoutOccupied = 21, LandLost = 22, UnderAttack = 24
         };
@@ -379,7 +379,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 13;
+    static constexpr u32 kSaveVersion = 14;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -422,7 +422,7 @@ private:
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
         io(a, mission_), io(a, missionComputers_), io(a, missionLeaders_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
-        io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_);
+        io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_), io(a, emergency_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -460,6 +460,23 @@ private:
     void requestInputs();
     void constructionRound(Building& b);
     void serveRequests();
+    // The emergency programme (the game's rule): with no woodcutter or no
+    // sawmill and too few boards (stones) left to build the missing ones,
+    // boards and stones go only to one woodcutter's and one sawmill's site.
+    struct Emergency {
+        bool on = false;
+        u16 woodcutter = kNone, sawmill = kNone;  // the sites chosen
+        template <typename A>
+        void serialize(A& a) {
+            io(a, on), io(a, woodcutter), io(a, sawmill);
+        }
+    };
+    std::array<Emergency, 8> emergency_{};
+    // Whether the programme keeps `ware` from building `bi` (the store holds `stock`).
+    bool emergencyHolds(u16 bi, int ware, int stock);
+public:
+    bool emergency(int player) const { return emergency_[static_cast<std::size_t>(player & 7)].on; }
+private:
     int wareWant(u16 building, int ware) const;
     void assignDestinations();
     struct WareRequest {

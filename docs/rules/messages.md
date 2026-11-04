@@ -13,6 +13,7 @@ bar (IO.DAT 60, blinking; 59 with letters, 62 the bare branch without).
 | 1 | a geologist found something (not if a sign of it stands within 4) | 463 with 464..468 (iron, gold, coal, granite, water) |
 | 4, 5 | no save for 30 / 60 minutes of play | 473, 474 |
 | 7 | a mission allows a new building type | 477 and its name |
+| 8, 9 | the emergency programme starts, ends | 478, 479 |
 | 10 | a storehouse is finished | 480 |
 | 11, 12 | a mine is exhausted, a well is dry | 481, 482 |
 | 13, 14 | no site for a ship, a ship is ready | 483, 484 |
@@ -28,6 +29,6 @@ text ('@' breaks lines), the building; buttons first, previous, next, last
 (IO.DAT 102..105), go to the place (107, text 460) and delete (106, 461);
 469 when there are none.
 
-*In the port*: the letters are kept by the app, not in saved games; kinds 8
-and 9 (the emergency programme), 22 (land lost) and 23 (catapult) are not
-sent yet.
+*In the port*: the letters are kept by the app, not in saved games, and
+are also printed to the terminal; kinds 22 (land lost) and 23 (catapult) are
+not sent yet.

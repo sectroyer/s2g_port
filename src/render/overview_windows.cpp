@@ -487,6 +487,7 @@ std::string PostWindow::text(const Letter& l, const TextArchive* texts, const Te
     const int k = static_cast<int>(l.notice.kind);
     // 10..14: 480.. (storehouse, mine, well, ship site, ship); 17..21: 488.. (fish, stone, expedition ready / landed, lookout tower).
     if (k == 4 || k == 5) return gameText(texts, static_cast<std::size_t>(469 + k));  // not saved for 30 / 60 minutes
+    if (k == 8 || k == 9) return gameText(texts, static_cast<std::size_t>(470 + k));  // the emergency programme on / off
     if (k >= 10 && k <= 14) return gameText(texts, static_cast<std::size_t>(470 + k));
     if (k >= 17 && k <= 21) return gameText(texts, static_cast<std::size_t>(471 + k));
     return {};

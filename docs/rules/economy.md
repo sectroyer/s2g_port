@@ -230,3 +230,15 @@ ware and per job, switched for the items selected in its window:
   other storehouse that takes it. Nothing goes out while its flag is full.
 - A harbour gathering an expedition wants boards and stones with weight 60
   instead of a storehouse's usual 5.
+
+## The emergency programme
+
+Checked whenever a request for boards or stones finds a storehouse that has
+them. With a finished woodcutter and a finished sawmill the programme is off
+(if it was on, it ends: letter 9). Otherwise it starts (letter 8) once that
+storehouse's stock of the ware is no more than what building the missing
+ones takes (the sawmill's boards or stones, and for boards the woodcutter's
+too). While it is on, boards and stones go to no building but one
+woodcutter's site (while there is no woodcutter) and one sawmill's site
+(while there is no sawmill): the first of each that asks. A request held
+back counts as not served.

@@ -6,7 +6,7 @@ class), so every field is written and read in the same order.
 
 ```
 u32 magic   0x53325053
-u32 version 13
+u32 version 14
 the state, little-endian, no padding:
   world:     width, height, landscape, then every layer (u32 length + bytes):
              altitude, terrain up/down, roads, quality, shading, owner,

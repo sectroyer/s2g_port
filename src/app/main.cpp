@@ -1423,6 +1423,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             using N = s2::Game::Notice;
             if (n.kind == N::ExpeditionReady || n.kind == N::ExpeditionLanded) app->expedition.open(n.ship);
             if (!app->post.add(n, app->game->currentTick())) continue;
+            {
+                // Also in the terminal, to follow a game afterwards.
+                std::string t = s2::gameTextToUtf8(s2::PostWindow::text({n, 0}, &app->texts, &app->names));
+                std::replace(t.begin(), t.end(), '@', ' ');
+                const unsigned long long sec = app->game->currentTick() / 8;
+                std::fprintf(stderr, "[%llu:%02llu:%02llu] letter %d at %d,%d: %s\n", sec / 3600, sec / 60 % 60, sec % 60, static_cast<int>(n.kind), n.pos.x,
+                             n.pos.y, t.c_str());
+            }
             if (app->sound && app->effectsOn) app->sound->play(n.kind == N::MilitaryOccupied || n.kind == N::BuildingTaken ? 60 : 64);
             std::string t = s2::PostWindow::text({n, 0}, &app->texts, &app->names);
             std::replace(t.begin(), t.end(), '@', ' ');

@@ -337,6 +337,27 @@ TEST_CASE("production: a stopped sawmill makes nothing until it is started again
     CHECK(g.buildings()[0].stock.wares[kWareBoards] > boards);
 }
 
+TEST_CASE("economy: the emergency programme keeps the last boards for a woodcutter") {
+    Game g(flatMap(40, 40), 7);
+    g.buildingForTesting(0).stock.wares[kWareBoards] = 3;
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos farm{14, 22}, cutter{24, 24};
+    REQUIRE(g.buildingFits(farm, 6));
+    REQUIRE(g.buildingFits(cutter, 0));
+    g.submit(cmd::PlaceBuilding{0, farm, 6});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(farm, Dir::SouthEast)}, 1);
+    g.submit(cmd::PlaceBuilding{0, cutter, 0}, 2);
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(cutter, Dir::SouthEast)}, 3);
+    for (int t = 0; t < 4000; ++t) g.tick();
+    REQUIRE(g.buildings().size() == 3);
+    CHECK(g.emergency(0));
+    const Building& f = g.buildings()[1];
+    const Building& c = g.buildings()[2];
+    CHECK(f.type == 6);
+    CHECK(f.delivered[0] == 0);  // the farm gets no boards
+    CHECK(c.delivered[0] + c.builtIn[0] > 0);
+}
+
 namespace {
 // Runs a building of `type` at (16, 22) connected to the headquarters and
 // returns the steps until the headquarters holds `count` more of `ware`.
@@ -722,6 +743,12 @@ TEST_CASE("military: soldiers occupy a guardhouse and the land grows") {
     for (; t < 20000 && g.world().owner(beyond) != 0; ++t) g.tick();
     CHECK(g.world().owner(beyond) == 0);
     CHECK(g.buildings()[1].occupied);
+    // The new land can be built on.
+    int buildable = 0;
+    for (int y = 25; y <= 35; ++y)
+        for (int x = 42; x <= 46; ++x) buildable += (g.world().quality({x, y}) & 7) >= 2;
+    MESSAGE("buildable nodes in the new land: " << buildable);
+    CHECK(buildable > 10);
     for (int i = 0; i < 2000; ++i) g.tick();
     const int capacity = buildingType(26).soldierCapacity();
     CHECK(g.buildings()[1].soldiers[0] == capacity);

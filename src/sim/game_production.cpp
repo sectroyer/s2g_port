@@ -373,6 +373,7 @@ void Game::serveRequests() {
         }
         u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0 && (!own || &st != &b); });
         Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
+        if (store && (r.ware == kWareBoards || r.ware == kWareStones) && emergencyHolds(r.building, r.ware, store->stock.wares[r.ware])) store = nullptr;
         if (store && newWare(b.player, r.ware, store->flag, r.building)) {
             --store->stock.wares[r.ware];
             served[i] = true;
@@ -393,6 +394,39 @@ void Game::serveRequests() {
     for (std::size_t i = 0; i < requests_.size(); ++i)
         if (!served[i] && buildings_[requests_[i].building].used) waiting.push_back(requests_[i]);
     requests_ = std::move(waiting);
+}
+
+bool Game::emergencyHolds(u16 bi, int ware, int stock) {
+    const Building& b = buildings_[bi];
+    Emergency& e = emergency_[static_cast<std::size_t>(b.player & 7)];
+    bool haveCutter = false, haveSawmill = false;
+    for (const Building& o : buildings_)
+        if (o.used && o.finished && o.player == b.player) haveCutter |= o.type == 0, haveSawmill |= o.type == 5;
+    if (haveCutter && haveSawmill) {
+        if (e.on) {
+            e.on = false;
+            post(b.player, Notice::EmergencyOff, {b.pos[0], b.pos[1]});
+        }
+        return false;
+    }
+    if (!e.on) {
+        // What building the missing ones would take of this ware.
+        int need = 0;
+        if (!haveSawmill) need += buildingType(5).material(ware == kWareStones ? 1 : 0);
+        if (!haveCutter && ware == kWareBoards) need += buildingType(0).material(0);
+        if (need == 0 || need < stock) return false;
+        e = {true, kNone, kNone};
+        post(b.player, Notice::EmergencyOn, {b.pos[0], b.pos[1]});
+        return true;
+    }
+    u16& chosen = b.type == 0 ? e.woodcutter : e.sawmill;
+    if (b.type != 0 && b.type != 5) return true;
+    if (chosen == bi) return false;
+    if (chosen == kNone && !(b.type == 0 ? haveCutter : haveSawmill)) {
+        chosen = bi;
+        return false;
+    }
+    return true;
 }
 
 // The first product in the output slots goes onto the flag; the destination
