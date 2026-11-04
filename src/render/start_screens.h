@@ -23,7 +23,7 @@ class StartScreens {
 public:
     enum class Screen { None, Title, Main, Campaign, FreeGame, Credits };
     struct Action {
-        enum class Kind { Campaign, Continue, Load, FreeGame, Quit };
+        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro };
         Kind kind = Kind::Quit;
         int mission = 0;                 // Campaign
         std::string map;                 // FreeGame: the map file

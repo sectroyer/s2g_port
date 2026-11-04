@@ -13,6 +13,7 @@ add_library(s2formats STATIC
   formats/iff.cpp
   formats/map.cpp
   formats/text.cpp
+  formats/smacker.cpp
   formats/xmidi.cpp
   formats/anim.cpp
   formats/rtx.cpp
@@ -73,6 +74,7 @@ if(S2_BUILD_GAME)
   render/statistics_window.cpp
   render/overview_windows.cpp
   render/start_screens.cpp
+  render/intro_player.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)

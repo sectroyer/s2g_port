@@ -41,6 +41,7 @@
 #include "render/statistics_window.h"
 #include "render/overview_windows.h"
 #include "render/start_screens.h"
+#include "render/intro_player.h"
 #include "formats/rtx.h"
 #include "render/sound.h"
 #include "formats/anim.h"
@@ -120,6 +121,7 @@ struct App {
     bool classicAi = true;  // computer players are the game's own (else the port's)
     std::array<int, 7> leaders = {-1, -1, -1, -1, -1, -1, -1};  // unlimited play: each player's leader
     std::unique_ptr<s2::StartScreens> start;
+    std::unique_ptr<s2::IntroPlayer> intro;  // the introduction while it plays
     float pressX = 0, pressY = 0;
     bool pressed = false;
     std::unique_ptr<s2::MapView> view;
@@ -268,6 +270,7 @@ void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
 void fillCampaign(App& app);
 bool loadMission(App& app, int n);
+void startIntro(App& app);
 void addComputer(App& app, int player);
 void saveOptions(const App& app);
 void loadOptions(App& app);
@@ -512,6 +515,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->menu || argc == 1) {
         openStartMenu(*app);
         app->start->show(s2::StartScreens::Screen::Title);
+        if (!app->screenshotPath) startIntro(*app);  // the introduction first
     }
     if (opts->startScreen > 0) {
         openStartMenu(*app);
@@ -724,6 +728,17 @@ void addComputer(App& app, int player) {
     else app.computers.emplace_back(player);
 }
 
+// The game's introduction video, if the installation has it.
+void startIntro(App& app) {
+    if (auto d = app.vfs->tryRead("VIDEO/INTRO.SMK")) {
+        try {
+            app.intro = std::make_unique<s2::IntroPlayer>(app.renderer, std::move(*d));
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "introduction: %s\n", e.what());
+        }
+    }
+}
+
 // The main menu over a running game: the campaign's chapters as opened so far.
 void openStartMenu(App& app) {
     std::array<bool, 10> open{};
@@ -816,6 +831,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     switch (ev->type) {
         case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
         case SDL_EVENT_KEY_DOWN:
+            if (app->intro) {
+                app->intro.reset();  // any key ends the introduction
+                break;
+            }
             switch (ev->key.key) {
                 case SDLK_ESCAPE:
                     if (app->start->screen() == s2::StartScreens::Screen::Main) {
@@ -878,6 +897,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+            if (app->intro) {
+                app->intro.reset();  // a click ends the introduction
+                break;
+            }
             float sx = ev->button.x * density, sy = ev->button.y * density;
             if (app->start->screen() != s2::StartScreens::Screen::None) {
                 int sw = 0, sh = 0;
@@ -889,6 +912,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 bool started = false;
                 switch (a->kind) {
                     case Kind::Quit: return SDL_APP_SUCCESS;
+                    case Kind::Intro: startIntro(*app); break;
                     case Kind::Continue: started = true; break;
                     case Kind::Load: started = loadGameFrom(*app, quickSavePath()); break;
                     case Kind::Campaign: started = loadMission(*app, a->mission); break;
@@ -1157,6 +1181,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     auto* app = static_cast<App*>(appstate);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
+    if (app->intro) {
+        if (app->intro->draw(w, h)) {
+            app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
+            SDL_RenderPresent(app->renderer);
+            return SDL_APP_CONTINUE;
+        }
+        app->intro.reset();
+    }
     if (app->start->screen() != s2::StartScreens::Screen::None) {
         // The start screens; the game (if any) waits.
         app->start->draw(*app->ui, &app->texts, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

@@ -410,3 +410,31 @@ TEST_CASE("game: the first mission is set up and its first goals are reached") {
     CHECK(forester);
     CHECK(g.buildingAllowed(0, 1));
 }
+
+#include "formats/smacker.h"
+
+#include <cstdlib>
+#include <fstream>
+
+TEST_CASE("game: the introduction video decodes") {
+    REQUIRE_GAME_DIR(vfs);
+    auto data = vfs->tryRead("VIDEO/INTRO.SMK");
+    if (!data) return;
+    SmackerVideo v(std::move(*data));
+    CHECK(v.width() == 320);
+    CHECK(v.height() == 200);
+    std::size_t audio = 0;
+    int n = 0;
+    const char* dump = std::getenv("S2_SMK_DUMP");  // frame number: written to s2g_test/smk.ppm
+    while (v.next()) {
+        audio += v.audio().size();
+        if (dump && v.current() == std::atoi(dump)) {
+            std::ofstream f("../s2g_test/smk.ppm", std::ios::binary);
+            f << "P6 " << v.width() << " " << v.height() << " 255\n";
+            for (u8 i : v.pixels()) f.put(static_cast<char>(v.palette().colors[i].r)), f.put(static_cast<char>(v.palette().colors[i].g)), f.put(static_cast<char>(v.palette().colors[i].b));
+        }
+        ++n;
+    }
+    CHECK(n == v.frames());
+    MESSAGE(n << " frames, " << audio << " audio bytes (" << v.audioRate() << " Hz, " << v.audioChannels() << " ch, " << v.audioBits() << " bit)");
+}

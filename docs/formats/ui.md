@@ -109,8 +109,8 @@ the objective, see [../rules/objectives.md](../rules/objectives.md)). Esc
 in a game opens the main menu. The credits (346): pages of `DATA/TXT2/CREDITnn.ENG` (plain text, one
 line per line) on picture 990, the first pages with the person's photo
 from `DATA/CREDITS.LST` (drawn with `GFX/PALETTE/PAL5.BBM`); a click turns
-the page. The introduction (`VIDEO/INTRO.SMK`, a Smacker video) is not
-played yet.
+the page. The introduction (`VIDEO/INTRO.SMK`, see [smacker.md](smacker.md)) plays
+when the game starts and from the main menu (345).
 
 ## Options
 

@@ -16,7 +16,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 
 // Button ids.
 enum : int {
-    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits,
+    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro,
     kChapter = 100, kMapItem = 200, kPlayerItem = 300, kLeaderItem = 320,
 };
 
@@ -157,7 +157,7 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
         case Screen::Credits: break;
         case Screen::Main: {
             float y = sh / 2 - 70;
-            const std::array<std::pair<int, int>, 6> items = {{{341, kCampaign}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {346, kCredits}, {347, kQuit}}};
+            const std::array<std::pair<int, int>, 7> items = {{{341, kCampaign}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {345, kIntro}, {346, kCredits}, {347, kQuit}}};
             for (auto [text, id] : items) {
                 Button bt{{cx, y, kButtonW, kButtonH}, text, {}, id};
                 if (id == kContinue) bt.enabled = canContinue_;
@@ -296,6 +296,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kLoad: return actionOf(Action::Kind::Load);
             case kFreeGame: show(Screen::FreeGame); return std::nullopt;
             case kCredits: show(Screen::Credits); return std::nullopt;
+            case kIntro: return actionOf(Action::Kind::Intro);
             case kQuit: return actionOf(Action::Kind::Quit);
             case kBack: screen_ = Screen::Main; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
