@@ -16,7 +16,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 
 // Button ids.
 enum : int {
-    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective,
+    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits,
     kChapter = 100, kMapItem = 200, kPlayerItem = 300, kLeaderItem = 320,
 };
 
@@ -52,6 +52,38 @@ StartScreens::~StartScreens() {
 void StartScreens::show(Screen s) {
     screen_ = s;
     if (s == Screen::FreeGame && maps_.empty()) loadMaps();
+    if (s == Screen::Credits) {
+        if (creditPages_.empty()) loadCredits();
+        creditPage_ = 0;
+    }
+}
+
+void StartScreens::loadCredits() {
+    for (int i = 0; i < 100; ++i) {
+        char path[40];
+        std::snprintf(path, sizeof path, "DATA/TXT2/CREDIT%02d.ENG", i);
+        auto d = vfs_.tryRead(path);
+        if (!d) break;
+        std::vector<std::string> lines{std::string()};
+        for (u8 c : *d) {
+            if (c == '\r') continue;
+            if (c == '\n') lines.emplace_back();
+            else lines.back() += static_cast<char>(c);
+        }
+        creditPages_.push_back(std::move(lines));
+    }
+    if (auto d = vfs_.tryRead("GFX/PALETTE/PAL5.BBM")) {
+        try {
+            creditPalette_ = parseIff(*d).palette;
+        } catch (...) {
+        }
+    }
+    if (auto d = vfs_.tryRead("DATA/CREDITS.LST")) {
+        try {
+            creditPictures_ = parseLst(*d);
+        } catch (...) {
+        }
+    }
 }
 
 // The unlimited play maps: the game's own (MAPS3), the world (MAPS2) and the
@@ -121,10 +153,11 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
     const float cx = (sw - kButtonW) / 2;
     switch (screen_) {
         case Screen::None:
-        case Screen::Title: break;
+        case Screen::Title:
+        case Screen::Credits: break;
         case Screen::Main: {
             float y = sh / 2 - 70;
-            const std::array<std::pair<int, int>, 5> items = {{{341, kCampaign}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {347, kQuit}}};
+            const std::array<std::pair<int, int>, 6> items = {{{341, kCampaign}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {346, kCredits}, {347, kQuit}}};
             for (auto [text, id] : items) {
                 Button bt{{cx, y, kButtonW, kButtonH}, text, {}, id};
                 if (id == kContinue) bt.enabled = canContinue_;
@@ -188,6 +221,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::Title: pic = 998; break;
         case Screen::Campaign: pic = 896; break;
         case Screen::FreeGame: pic = 15; break;
+        case Screen::Credits: pic = 990; break;
         default: break;
     }
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
@@ -200,6 +234,22 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         SDL_RenderTexture(renderer_, t, nullptr, &dst);
     }
     if (screen_ == Screen::Title) return;
+    if (screen_ == Screen::Credits) {
+        // One page: the person's photo (the first pages), then the lines.
+        float y = 40;
+        if (creditPage_ >= 1 && creditPage_ - 1 < static_cast<int>(creditPictures_.size())) {
+            const Palette* pal = creditPalette_ ? &*creditPalette_ : nullptr;
+            const SDL_FPoint size = ui.pictureSize(creditPictures_, creditPage_ - 1, pal);
+            ui.picture(creditPictures_, creditPage_ - 1, (sw - size.x) / 2, y, pal);
+            y += size.y + 16;
+        }
+        if (creditPage_ < static_cast<int>(creditPages_.size()))
+            for (const std::string& line : creditPages_[static_cast<std::size_t>(creditPage_)]) {
+                if (!line.empty()) ui.text((sw - ui.textWidth(line, Ui::FontSize::Large)) / 2, y, line, Ui::FontSize::Large);
+                y += 16;
+            }
+        return;
+    }
     const int titles[] = {0, 340, 394, 348};
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
@@ -234,6 +284,10 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
         screen_ = Screen::Main;
         return std::nullopt;
     }
+    if (screen_ == Screen::Credits) {
+        if (++creditPage_ >= static_cast<int>(creditPages_.size())) screen_ = Screen::Main;
+        return std::nullopt;
+    }
     for (const Button& bt : layout(sw, sh)) {
         if (!hit(bt.r, x, y) || !bt.enabled) continue;
         switch (bt.id) {
@@ -241,6 +295,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kContinue: return actionOf(Action::Kind::Continue);
             case kLoad: return actionOf(Action::Kind::Load);
             case kFreeGame: show(Screen::FreeGame); return std::nullopt;
+            case kCredits: show(Screen::Credits); return std::nullopt;
             case kQuit: return actionOf(Action::Kind::Quit);
             case kBack: screen_ = Screen::Main; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;

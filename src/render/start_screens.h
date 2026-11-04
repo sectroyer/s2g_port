@@ -1,5 +1,6 @@
 #pragma once
 
+#include "formats/archive.h"
 #include "formats/text.h"
 #include "render/ui.h"
 
@@ -20,7 +21,7 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits };
     struct Action {
         enum class Kind { Campaign, Continue, Load, FreeGame, Quit };
         Kind kind = Kind::Quit;
@@ -79,6 +80,12 @@ private:
     void pickMap(int i);
     int objective_ = 0;
     std::unordered_map<int, SDL_Texture*> pictures_;
+    // The credits: text pages (DATA/TXT2/CREDITnn.ENG) and photos (DATA/CREDITS.LST).
+    void loadCredits();
+    std::vector<std::vector<std::string>> creditPages_;
+    ItemArchive creditPictures_;
+    std::optional<Palette> creditPalette_;  // GFX/PALETTE/PAL5.BBM
+    int creditPage_ = 0;
 };
 
 }  // namespace s2

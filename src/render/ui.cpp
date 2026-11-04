@@ -201,4 +201,16 @@ void Ui::fill(SDL_FRect r, int paletteIndex) {
     SDL_RenderFillRect(renderer_, &f);
 }
 
+SDL_FPoint Ui::picture(const ItemArchive& a, int index, float x, float y, const Palette* pal) {
+    const Tex* t = tex(a, static_cast<std::size_t>(index), 128, pal);
+    if (!t) return {0, 0};
+    blit(t, x, y);
+    return {static_cast<float>(t->w), static_cast<float>(t->h)};
+}
+
+SDL_FPoint Ui::pictureSize(const ItemArchive& a, int index, const Palette* pal) {
+    const Tex* t = tex(a, static_cast<std::size_t>(index), 128, pal);
+    return t ? SDL_FPoint{static_cast<float>(t->w), static_cast<float>(t->h)} : SDL_FPoint{0, 0};
+}
+
 }  // namespace s2

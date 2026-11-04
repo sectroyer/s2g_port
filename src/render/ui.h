@@ -58,6 +58,9 @@ public:
     // Pictures from the landscape's map archive (ware icons are 2250 + graphic).
     void setMapArchive(const ItemArchive* archive, const Palette* palette) { map_ = archive, mapPalette_ = palette; }
     void mapIcon(int index, SDL_FRect r);
+    // Any picture of an archive (in `pal`, else the UI palette), top-left at (x, y); returns its size.
+    SDL_FPoint picture(const ItemArchive& a, int index, float x, float y, const Palette* pal = nullptr);
+    SDL_FPoint pictureSize(const ItemArchive& a, int index, const Palette* pal = nullptr);
     void wareIcon(int wareType, SDL_FRect r);
 
     // Text in game encoding; `color` is the player-colour ramp used to tint it.

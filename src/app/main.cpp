@@ -515,7 +515,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->startScreen > 0) {
         openStartMenu(*app);
-        app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 4)));
+        app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 5)));
     }
     app->currentMission = opts->mission;
     if (opts->campaign) {
