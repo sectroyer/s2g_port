@@ -213,3 +213,13 @@ campaign (341), world campaign (573), resume the last game (342), load
 (343), unlimited play (344), the introduction (345), the credits (346) and
 quit (347, red); the copyright line (355) at (21, 462).
 
+## The diary
+
+Mission messages open in the diary (title 180): 600×440, the text from
+(20, 30) to 40 pixels less than the window's width minus the picture's,
+the picture (IO.DAT 234, Octavius with his sword) 30 pixels from the
+bottom right, and *Continue* (144), 100×20, centred 50 pixels above the
+bottom; with a gate, *Continue* and *Enter gate* (145) side by side
+(150 pixels left and 50 right of the centre). Without a picture the window
+is 500×300.
+

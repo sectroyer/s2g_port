@@ -50,23 +50,39 @@ std::string textAt(const TextArchive& t, int i) {
 
 }  // namespace
 
-void MessageWindow::draw(Ui& ui, const TextArchive& texts, float sw, float sh) {
+void MessageWindow::draw(Ui& ui, const TextArchive& texts, const TextArchive* ongame, float sw, float sh) {
     if (queue_.empty()) return;
     const MissionMessage& m = queue_.front();
-    constexpr float kW = 420, kLine = 14;
-    const float inner = kW - 2 * Ui::kSideWidth - 16;
-    std::vector<std::string> story = wrap(ui, textAt(texts, m.textA), inner);
-    std::vector<std::string> goal = wrap(ui, textAt(texts, m.textA + 1), inner);
-    float h = Ui::kTitleHeight + Ui::kBottomHeight + 16 + kLine * static_cast<float>(story.size() + goal.size() + 1);
-    SDL_FRect f{(sw - kW) / 2, std::max(10.0f, (sh - h) / 2), kW, h};
-    ui.window(f, "");
-    float y = f.y + Ui::kTitleHeight + 8;
-    for (const auto& l : story) ui.text(f.x + Ui::kSideWidth + 8, y, l), y += kLine;
-    y += kLine;
-    for (const auto& l : goal) ui.text(f.x + Ui::kSideWidth + 8, y, l, Ui::FontSize::Normal, 1), y += kLine;
+    constexpr int kPicture = 234;  // Octavius with his sword
+    constexpr float kLine = 14;
+    const SDL_FRect f = frame(sw, sh);
+    ui.window(f, ongame ? textAt(*ongame, 180) : std::string());
+    // The picture 30 pixels from the bottom right; the text from (20, 30) beside it.
+    const SDL_FPoint pic = ui.ioSize(kPicture);
+    ui.ioIcon(kPicture, {f.x + f.w - pic.x - 30, f.y + f.h - pic.y - 30, pic.x, pic.y});
+    const float inner = f.w - 40 - pic.x;
+    std::vector<std::string> lines = wrap(ui, textAt(texts, m.textA), inner);
+    lines.emplace_back();
+    for (auto& l : wrap(ui, textAt(texts, m.textA + 1), inner)) lines.push_back(std::move(l));
+    float y = f.y + 30;
+    for (const auto& l : lines) {
+        if (y > f.y + f.h - 70) break;
+        ui.text(f.x + 20, y, l), y += kLine;
+    }
+    const SDL_FRect b = continueButton(f);
+    ui.button(b, 0);
+    const std::string label = ongame ? textAt(*ongame, 144) : std::string("OK");
+    ui.text(b.x + (b.w - ui.textWidth(label)) / 2, b.y + 4, label);
 }
 
-bool MessageWindow::click() {
+bool MessageWindow::click(float x, float y, float sw, float sh) {
+    if (queue_.empty()) return false;
+    const SDL_FRect b = continueButton(frame(sw, sh));
+    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) queue_.pop_front();
+    return true;
+}
+
+bool MessageWindow::close() {
     if (queue_.empty()) return false;
     queue_.pop_front();
     return true;

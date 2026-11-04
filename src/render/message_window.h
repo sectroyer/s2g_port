@@ -5,21 +5,31 @@
 #include "render/ui.h"
 #include "sim/mission.h"
 
+#include <algorithm>
 #include <deque>
 
 namespace s2 {
 
-// Mission messages, one after another: the story text and the goal, from the
-// mission's text file ('@' breaks lines). A click closes the message.
+// Mission messages, one after another, in the game's diary window (title
+// 180): the story text and the goal from the mission's text file ('@'
+// breaks lines), Octavius (IO.DAT 234) at the bottom right and *Continue*
+// (144), which closes it.
 class MessageWindow {
 public:
     void push(MissionMessage m) { queue_.push_back(m); }
     bool isOpen() const { return !queue_.empty(); }
-    void draw(Ui& ui, const TextArchive& texts, float screenW, float screenH);
-    // A click anywhere closes the message shown; true if one was shown.
-    bool click();
+    // `texts`: the mission's; `ongame`: ONGAME.ENG (the title and the button).
+    void draw(Ui& ui, const TextArchive& texts, const TextArchive* ongame, float screenW, float screenH);
+    // A click while a message is shown: true (the window takes it); on
+    // *Continue* the message closes.
+    bool click(float x, float y, float screenW, float screenH);
+    // Return or Esc: the message closes.
+    bool close();
 
 private:
+    static constexpr float kW = 600, kH = 440;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    static SDL_FRect continueButton(SDL_FRect f) { return {f.x + f.w / 2 - 50, f.y + f.h - 50, 100, 20}; }
     std::deque<MissionMessage> queue_;
 };
 

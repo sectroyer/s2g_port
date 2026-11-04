@@ -1213,6 +1213,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 if (!app->paused) app->speed = kSpeeds[ev->key.key - SDLK_1];
                 break;
             }
+            // A mission message: Return or Esc is Continue.
+            if (app->messages.isOpen() && (ev->key.key == SDLK_RETURN || ev->key.key == SDLK_KP_ENTER || ev->key.key == SDLK_ESCAPE)) {
+                app->messages.close();
+                break;
+            }
             switch (ev->key.key) {
                 case SDLK_W:  // Alt-W closes the active window, as Esc does
                     if (!(ev->key.mod & SDL_KMOD_ALT)) break;
@@ -1455,7 +1460,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 break;
             }
-            if (app->messages.click()) break;  // a mission message is closed first
+            if (app->messages.isOpen()) {
+                int ow = 0, oh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
+                const float us = app->ui->scale();
+                app->messages.click(sx / us, sy / us, static_cast<float>(ow) / us, static_cast<float>(oh) / us);
+                break;  // a mission message takes the clicks until Continue
+            }
             {
                 int sw = 0, sh = 0;
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
@@ -1939,7 +1950,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
-    app->messages.draw(*app->ui, app->missionTexts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    app->messages.draw(*app->ui, app->missionTexts, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     // A mission won opens up the next ones, and the campaign window comes up.
     if (app->game->mission().won && !app->wonNoted && !app->messages.isOpen()) {
         app->wonNoted = true;
