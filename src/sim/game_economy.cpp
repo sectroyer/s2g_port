@@ -337,6 +337,7 @@ void Game::figureReady(u16 id) {
         case FigureState::GoingOut:
         case FigureState::Working:
         case FigureState::Returning: workerReady(id, f); return;  // building workers (any job, helpers too)
+        case FigureState::CarryingOut: carrierOutReady(f); return;
         case FigureState::Attacking:
         case FigureState::Fighting:
         case FigureState::Defending:

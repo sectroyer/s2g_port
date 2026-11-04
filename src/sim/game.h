@@ -473,6 +473,7 @@ private:
     void carrierAfterDrop(u16 id, Figure& f, const Road& r);
     void deliver(u16 ware);
     std::optional<u16> newWare(int player, int type, u16 flag, u16 destination);
+    void carrierOutReady(Figure& f);
     int freeSlot(const Flag& f) const;
     // Storehouses (headquarters, storehouses, harbours: category 2, finished).
     bool isStorehouse(const Building& b) const;

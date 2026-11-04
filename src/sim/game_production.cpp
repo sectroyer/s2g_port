@@ -472,14 +472,48 @@ bool Game::emergencyHolds(u16 bi, int ware, int stock) {
 
 // The first product in the output slots goes onto the flag; the destination
 // round then finds where it goes.
+// A product made: the worker carries it out to the flag (one step, drawn
+// with the ware), sets it down and walks back in (the game's way). With the
+// flag full he waits inside for the next round.
 bool Game::putOutProduct(Building& b) {
     for (u8& slot : b.outputs) {
         if (slot == 0xFF) continue;
-        if (!newWare(b.player, slot, b.flag, kNone)) return true;  // the flag is full: try again next round
+        const Flag* flag = network_.flag(b.flag);
+        if (!flag || freeSlot(*flag) < 0) return true;  // the flag is full: try again next round
+        const int job = buildingType(b.type).workerJob();
+        const u16 id = figures_.spawn(b.player, static_cast<FigureJob>(job == 0xFF ? 0 : job), FigureState::CarryingOut, {b.pos[0], b.pos[1]}, {Dir::SouthEast});
+        Figure& f = figures_.at(id);
+        f.building = static_cast<u16>(&b - buildings_.data());
+        f.task = slot;
+        f.species = 0;  // 0 on the way out, 1 on the way back
+        f.carryItem = static_cast<u8>(wareGraphic(slot));
+        b.workerHome = false;
         slot = 0xFF;
         return true;
     }
     return false;  // nothing left
+}
+
+void Game::carrierOutReady(Figure& f) {
+    Building* b = f.building < buildings_.size() && buildings_[f.building].used ? &buildings_[f.building] : nullptr;
+    if (f.species == 0) {
+        // At the flag: the ware goes down (or, if the flag filled up meanwhile, back in).
+        if (b && !newWare(f.player, f.task, b->flag, kNone))
+            for (u8& slot : b->outputs)
+                if (slot == 0xFF) {
+                    slot = f.task;
+                    break;
+                }
+        if (!b) {
+            f = Figure{};
+            return;
+        }
+        f.carryItem = 0xFF, f.species = 1;
+        figures_.go(f, {Dir::NorthWest});
+        return;
+    }
+    if (b) b->workerHome = true;  // back inside
+    f = Figure{};
 }
 
 // End of a work cycle (the game's rule): workers who work outside bring their

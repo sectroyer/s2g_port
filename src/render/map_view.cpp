@@ -642,7 +642,7 @@ void MapView::collectFigures() {
     const int h = world_.height();
     for (std::size_t i = 0; i < all.size(); ++i) {
         const Figure& f = all[i];
-        if (f.used && (f.state == FigureState::GoingOut || f.state == FigureState::Working || f.state == FigureState::Returning)) workersOut_.insert(f.building);
+        if (f.used && (f.state == FigureState::GoingOut || f.state == FigureState::Working || f.state == FigureState::Returning || f.state == FigureState::CarryingOut)) workersOut_.insert(f.building);
         if (!f.used || hidden(f.pos.x, f.pos.y)) continue;
         // At its building's node it is inside: not drawn. On the step in from
         // the flag (north-west), its middle, the door stands open (the game's

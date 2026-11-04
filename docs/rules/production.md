@@ -152,9 +152,13 @@ long as their animation runs. The animation also makes the tree fall and
 leave a stump, and plays its sounds. Without the animations (e.g. in tests)
 the fixed times below are used.
 
+A workshop's product is carried out by its worker: in the building round,
+with a product made and the worker in, he walks the step from the door to
+the flag with it (drawn with the ware), sets it down and walks back in;
+production waits meanwhile. With the flag full he waits inside for the
+next round.
+
 *Approximations:*
-- Products are put on the flag directly; the original has the worker carry
-  each one out.
 - Work times (felling 64 steps, falling 4 × 6 steps, planting 48 steps).
 - The planted species per landscape.
 - The same-region check, which is replaced by the path search.
