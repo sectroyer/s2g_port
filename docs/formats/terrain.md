@@ -129,7 +129,10 @@ stored 100 slots after their sprite (150 for trees).
 | 0x0C (0xCC–0xCF) | granite: kind = `type & 3`, size = `index & 7` (1..6) | `515 + 6·kind + size` | sprite + 100 |
 | 0x10 (0xD0–0xD3) | field (crops) | `532 + 5·(type & 3) + (index & 7)` | sprite + 100 |
 | 0x14 (0xD4–0xD7) | short-lived object (stumps; never in map files, see [anim.md](anim.md)) | `500 + (index & 0x7F)` | sprite + 100 |
-| 0x18, 0x1C, 0x20, 0x24 | animated/special objects (sprites 680+, 2500+, 2524+, another archive) | *open* | |
+| 0x18 (0xD8–0xDB) | a geologist's sign: kind (iron, gold, coal, granite, water, nothing), size, time left | `680 + 3·kind + size` | |
+| 0x1C (0xDC–0xDF) | fire of a burning building, index bits 0–4 time left, `type & 3` its size | `2500 + 8·size + frame` | |
+| 0x20 (0xE0–0xE3) | ashes left by a fire | `2524 + size` | |
+| 0x24 (0xE4–0xE7) | a ship being built: low nibble the stage (0..2), bits 4–7 the boards in it | BOOT_Z.LST `24 + 2·stage` | sprite + 1 |
 | 0x80 marker | player HQ position in map files (*open*) | | |
 
 Each tree species has 15 sprites: 8 swaying frames, 3 growth stages, 4 falling
