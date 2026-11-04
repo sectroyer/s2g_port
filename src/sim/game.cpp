@@ -282,7 +282,10 @@ void Game::load(ByteSpan data) {
     u32 magic = 0, version = 0;
     r.raw(magic), r.raw(version);
     if (magic != kSaveMagic) throw std::runtime_error("not a saved game");
-    if (version != kSaveVersion) throw std::runtime_error("saved game of another version");
+    if (version < kOldestSaveVersion || version > kSaveVersion) throw std::runtime_error("saved game of another version");
+    r.version = version;
+    // What older saves do not have starts afresh.
+    harbours_.clear(), ships_.clear(), shipsBuilt_ = {}, personRequests_.clear(), emergency_ = {}, shots_.clear();
     serialize(r);
     soundEvents_.clear();
     notices_.clear();

@@ -21,7 +21,11 @@ the state, little-endian, no padding:
   harbours, ships, the ships built per player, the people harbours sent for
 ```
 
-The version goes up whenever a field is added; other versions are refused.
+The version goes up whenever a field is added, always at the end of its
+record. Saves from version 10 on still load: a field added later (11 ships
+and harbours, 12 stopped production, 13 storehouse settings, 14 the
+emergency programme, 15 catapult stones) is then left at its default.
+Other versions are refused.
 The seas (which water node belongs to which sea) are not saved: they come
 from the terrain and are worked out again after loading.
 

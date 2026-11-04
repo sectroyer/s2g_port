@@ -14,8 +14,11 @@ namespace s2 {
 
 // Symmetric binary (de)serialization: the same `serialize(archive)` code
 // writes with a Writer and reads with a Reader. Little-endian, no padding.
+// `version`: the saved game's format; fields added in a later version are
+// only read from saves that have them (see docs/formats/savegame.md).
 struct Writer {
     static constexpr bool kReading = false;
+    u32 version = 0xFFFFFFFFu;  // writes everything
     Bytes out;
     template <typename T>
     void raw(const T& v) {
@@ -30,6 +33,7 @@ struct Reader {
     static constexpr bool kReading = true;
     ByteSpan in;
     std::size_t pos = 0;
+    u32 version = 0xFFFFFFFFu;
     template <typename T>
     void raw(T& v) {
         static_assert(std::is_trivially_copyable_v<T>);
@@ -65,14 +69,14 @@ u32 ioSize(A& a, std::size_t n) {
 template <typename A, typename T>
 void io(A& a, std::vector<T>& v) {
     u32 n = ioSize(a, v.size());
-    if constexpr (A::kReading) v.resize(n);
+    if constexpr (A::kReading) v.clear(), v.resize(n);  // fresh elements: fields a save lacks keep their defaults
     for (auto& x : v) io(a, x);
 }
 
 template <typename A, typename T>
 void io(A& a, std::deque<T>& v) {
     u32 n = ioSize(a, v.size());
-    if constexpr (A::kReading) v.resize(n);
+    if constexpr (A::kReading) v.clear(), v.resize(n);  // fresh elements: fields a save lacks keep their defaults
     for (auto& x : v) io(a, x);
 }
 

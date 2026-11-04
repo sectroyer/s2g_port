@@ -380,6 +380,7 @@ public:
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
     static constexpr u32 kSaveVersion = 15;
+    static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -422,7 +423,9 @@ private:
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
         io(a, mission_), io(a, missionComputers_), io(a, missionLeaders_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
-        io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_), io(a, emergency_), io(a, shots_);
+        if (a.version >= 11) io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_);
+        if (a.version >= 14) io(a, emergency_);
+        if (a.version >= 15) io(a, shots_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -489,7 +492,8 @@ private:
         u16 origin = kNone;
         template <typename A>
         void serialize(A& a) {
-            io(a, building), io(a, ware), io(a, priority), io(a, harbour), io(a, origin);
+            io(a, building), io(a, ware), io(a, priority);
+            if (a.version >= 11) io(a, harbour), io(a, origin);
         }
     };
     // A person sent for: to a harbour (overseas, or an expedition's builder).

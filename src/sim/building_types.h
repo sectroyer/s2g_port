@@ -120,7 +120,10 @@ struct Building {
         io(a, builtIn), io(a, counter), io(a, builder), io(a, builderPresent), io(a, workerRequested), io(a, workerHome), io(a, waiting);
         io(a, waitCount), io(a, exhausted), io(a, outputs), io(a, inputs), io(a, inputsOrdered), io(a, alternate), io(a, soldiers);
         io(a, soldiersComing), io(a, defendersOut), io(a, promotionCounter), io(a, occupied), io(a, animating), io(a, animIndex), io(a, animBack);
-        io(a, productivity), io(a, workCount), io(a, zone), io(a, harbour), io(a, shipMode), io(a, shipSite), io(a, stopped), io(a, storeWares), io(a, storePeople), io(a, takeOutTurn);
+        io(a, productivity), io(a, workCount), io(a, zone);
+        if (a.version >= 11) io(a, harbour), io(a, shipMode), io(a, shipSite);
+        if (a.version >= 12) io(a, stopped);
+        if (a.version >= 13) io(a, storeWares), io(a, storePeople), io(a, takeOutTurn);
     }
 };
 
