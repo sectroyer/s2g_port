@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 
@@ -71,7 +72,15 @@ public:
     void fill(SDL_FRect r, int paletteIndex);
     static constexpr int kTextYellow = 1;  // palette 1..4: yellow to orange
 
+    // Tooltips (the game's texts for its buttons): a window names the
+    // control at `r` while it draws; the one under the mouse is drawn by
+    // drawTip() at the end of the frame, next to the pointer.
+    void tip(SDL_FRect r, std::string_view gameText);
+    void drawTip();
+
 private:
+    std::string tip_;
+    float tipX_ = 0, tipY_ = 0;
     struct Tex {
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0, nx = 0, ny = 0;

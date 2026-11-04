@@ -99,7 +99,7 @@ void InfoWindow::layout(const Game& game, int viewer) {
     }
 }
 
-void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names) {
+void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts) {
     if (!isOpen()) return;
     layout(game, viewer);
     if (!isOpen()) return;
@@ -185,6 +185,24 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
             pressed = b.harbour < game.harbours().size() && game.harbours()[b.harbour].expedition;
         }
         ui.button(bt.r, kBack, pressed);
+        // Its name (ONGAME.ENG): what the game shows for it.
+        int tipText = -1;
+        switch (bt.action) {
+            case Action::BuildRoad: tipText = 246; break;
+            case Action::RemoveFlag: tipText = 508; break;
+            case Action::Demolish: tipText = 503; break;
+            case Action::Attack: tipText = 509; break;
+            case Action::SendGeologist: tipText = 506; break;
+            case Action::SendScout: tipText = 507; break;
+            case Action::NextPage: tipText = 502; break;
+            case Action::ShipMode: tipText = 519; break;
+            case Action::Expedition: tipText = pressed ? 552 : 535; break;
+            case Action::Production: tipText = 545; break;
+            case Action::StoreOut: tipText = 547; break;
+            case Action::StoreNot: tipText = 548; break;
+            case Action::SelectAll: tipText = 553; break;
+        }
+        if (tipText >= 0) ui.tip(bt.r, gameName(texts, static_cast<std::size_t>(tipText)));
         if (bt.action == Action::NextPage && page_ == 1) ui.wareIcon(kWareBoards, bt.r);
         else ui.ioIcon(bt.icon, bt.r);
     }

@@ -15,6 +15,9 @@ void MenuBar::draw(Ui& ui, float sw, float sh) {
         SDL_FRect s = slot(f, i);
         ui.button(s, kBack);
         ui.ioIcon(kIcons[i], s);
+        // ONGAME.ENG 208 open the map, 505 building sites, 175 main selection, 258 to the headquarters.
+        static constexpr int kTips[4] = {208, 505, 175, 258};
+        if (texts_) ui.tip(s, gameTextOf(kTips[i]));
     }
     ui.resourcePicture("dskbobic", f.x, f.y);
     // The post: a pigeon on a branch (IO.DAT 59), lit while a letter is new
@@ -23,6 +26,7 @@ void MenuBar::draw(Ui& ui, float sw, float sh) {
     ui.button(p, kBack);
     const bool blink = (SDL_GetTicks() / 500) % 2 == 0;
     ui.ioIcon(post_ == 0 ? 62 : post_ == 2 && blink ? 60 : 59, p);
+    if (texts_) ui.tip(p, gameTextOf(179));
 }
 
 bool MenuBar::contains(float x, float y, float sw, float sh) const {

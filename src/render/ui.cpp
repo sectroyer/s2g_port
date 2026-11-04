@@ -227,4 +227,23 @@ SDL_FPoint Ui::pictureSize(const ItemArchive& a, int index, const Palette* pal) 
     return t ? SDL_FPoint{static_cast<float>(t->w), static_cast<float>(t->h)} : SDL_FPoint{0, 0};
 }
 
+void Ui::tip(SDL_FRect r, std::string_view gameText) {
+    if (gameText.empty()) return;
+    float mx = 0, my = 0;
+    SDL_GetMouseState(&mx, &my);
+    SDL_Window* w = SDL_GetRenderWindow(renderer_);
+    const float density = w ? SDL_GetWindowPixelDensity(w) : 1.0f;
+    const float ux = mx * density / scale_, uy = my * density / scale_;
+    if (ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h) tip_ = gameText, tipX_ = ux, tipY_ = uy;
+}
+
+void Ui::drawTip() {
+    if (tip_.empty()) return;
+    const float w = textWidth(tip_, FontSize::Small) + 8, h = 16;
+    SDL_FRect box{tipX_ + 14, tipY_ + 18, w, h};
+    fill(box, 0);
+    text(box.x + 4, box.y + 4, tip_, FontSize::Small);
+    tip_.clear();
+}
+
 }  // namespace s2

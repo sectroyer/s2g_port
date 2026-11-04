@@ -185,3 +185,15 @@ zoom; text 157 "map" for the title). *In the port* the land is tinted with
 each player's middle palette shade (128 + 4 × player + 1), buildings and
 flags are drawn in it, roads light brown, unseen nodes black; zoom shows half
 the map around the view. A click centres the view there.
+
+## Tooltips
+
+Pointing at a button shows its name from ONGAME.ENG next to the pointer:
+building and flag windows (246 build road, 503 demolish, 506 geologist,
+507 scouts, 508 remove flag, 509 attack, 502 next page, 519 ships/boats, 535
+expedition / 552 stop it, 545 production on/off, 547 send out, 548 take no
+more in, 553 select all), the menu bar (208 map, 505 building sites, 175 main
+selection, 258 to the headquarters, 179 post), the post (456..459 first ..
+last letter, 460 go to, 461 delete), the ship list (528..531, 532 go to the
+ship), the expedition window (536..541 the ways, 542 found a colony) and the
+map window (521 buildings, 206 zoom).

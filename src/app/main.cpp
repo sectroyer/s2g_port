@@ -1479,7 +1479,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);
-    app->info.draw(*app->ui, *app->game, 0, nation, &app->names);
+    app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
+    app->menu.setTexts(&app->texts);
     {
         const float uw = static_cast<float>(w) / app->ui->scale(), uh = static_cast<float>(h) / app->ui->scale();
         app->stats.draw(*app->ui, *app->game, 0, uw, uh);
@@ -1568,8 +1569,12 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         for (int i = 0; i < 4; ++i) {
             app->ui->button(mapWindowButton(f, i), 4, on[i]);
             app->ui->ioIcon(85 + i, mapWindowButton(f, i));
+            static constexpr int kTips[4] = {-1, 521, -1, 206};  // buildings, zoom (the game has no text for the others)
+            if (kTips[i] >= 0 && app->texts.strings.size() > static_cast<std::size_t>(kTips[i]) && app->texts.strings[static_cast<std::size_t>(kTips[i])])
+                app->ui->tip(mapWindowButton(f, i), *app->texts.strings[static_cast<std::size_t>(kTips[i])]);
         }
     }
+    app->ui->drawTip();
     if (app->screenshotPath) {
         bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
         if (!ok) std::fprintf(stderr, "screenshot failed: %s\n", SDL_GetError());

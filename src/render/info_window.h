@@ -27,7 +27,7 @@ public:
     int page() const { return page_; }
     const std::array<bool, 31>& selection() const { return selected_; }
 
-    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names);
+    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
     // A click: the action of a button, if one was hit; `inside` tells whether
     // the click belonged to the window.
     std::optional<Action> click(float x, float y, const Game& game, int viewer, bool* inside);

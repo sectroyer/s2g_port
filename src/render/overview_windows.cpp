@@ -345,14 +345,18 @@ void ExpeditionWindow::draw(Ui& ui, const Game& game, const TextArchive* texts, 
         SDL_FRect r = button(f, k);
         ui.button(r, on ? kBackGreen : kBackStone);
         if (on) ui.ioIcon(kArrows[k], r);
+        static constexpr int kWays[6] = {536, 538, 539, 541, 540, 537};  // north, north-east .. north-west
+        if (on) ui.tip(r, gameText(texts, static_cast<std::size_t>(kWays[k])));
     }
     ui.ioIcon(176, button(f, 8));
     if (s.canFound && !s.sailing) {
         ui.button(button(f, 6), kBackGreen);
         ui.ioIcon(94, button(f, 6));
+        ui.tip(button(f, 6), gameText(texts, 542));
     }
     ui.button(button(f, 7), kBackGreen);
     ui.ioIcon(40, button(f, 7));
+    ui.tip(button(f, 7), gameText(texts, 552));
 }
 
 std::optional<cmd::ShipCommand> ExpeditionWindow::click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside) {
@@ -435,10 +439,12 @@ void ShipListWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchiv
     for (int i = 0; i < kJobTypes && k < 20; ++i)
         if (s.people[static_cast<std::size_t>(i)]) item(false, i, s.people[static_cast<std::size_t>(i)]);
     static constexpr int kIcons[6] = {102, 103, 104, 105, 107, 175};
+    static constexpr int kTips[6] = {528, 529, 530, 531, 532, 535};  // first .. last ship, go to, expedition
     for (int i = 0; i < 6; ++i) {
         if (i == 5 && s.mode != Ship::Mode::Expedition) continue;
         ui.button(button(f, i), kBackGreen);
         ui.ioIcon(kIcons[i], button(f, i));
+        ui.tip(button(f, i), gameText(texts, static_cast<std::size_t>(kTips[i])));
     }
 }
 
@@ -544,9 +550,11 @@ void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names
         start = at + 1;
     }
     static constexpr int kIcons[6] = {102, 103, 104, 105, 107, 106};
+    static constexpr int kTips[6] = {456, 457, 458, 459, 460, 461};  // first .. last letter, go to, delete
     for (int i = 0; i < 6; ++i) {
         ui.button(button(f, i), kBackGreen);
         ui.ioIcon(kIcons[i], button(f, i));
+        ui.tip(button(f, i), gameText(texts, static_cast<std::size_t>(kTips[i])));
     }
 }
 
