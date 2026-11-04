@@ -17,6 +17,8 @@ public:
     virtual void stop() = 0;
     // Call now and then (e.g. once per frame): moves on to the next song.
     virtual void update() = 0;
+    // Volume 0..100.
+    virtual void setVolume(int) {}
 };
 
 std::unique_ptr<MusicPlayer> createMusicPlayer();

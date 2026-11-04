@@ -97,6 +97,7 @@ struct App {
     s2::SaveLoadWindow saveLoad;
     bool overNoted = false;
     bool effectsOn = true, musicOn = true;
+    int effectsVolume = 100, musicVolume = 100;
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
     s2::CampaignProgress progress;
@@ -506,6 +507,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->progress = s2::CampaignProgress::load(userFile("campaign.dat"));
     if (!app->screenshotPath) loadOptions(*app);
     if (app->music && !app->musicOn) app->music->stop();
+    if (app->music) app->music->setVolume(app->musicVolume);
+    if (app->sound) app->sound->setVolume(app->effectsVolume);
     if (opts->menu || argc == 1) {
         openStartMenu(*app);
         app->start->show(s2::StartScreens::Screen::Title);
@@ -687,10 +690,12 @@ bool loadMission(App& app, int n) {
     return true;
 }
 
-// The options kept between runs: effects, music, full screen ('0'/'1' each).
+// The options kept between runs: effects, music, full screen ('0'/'1' each),
+// then the effects' and the music's volume (a byte 0..100 each).
 void saveOptions(const App& app) {
-    const char buf[3] = {app.effectsOn ? '1' : '0', app.musicOn ? '1' : '0',
-                         (SDL_GetWindowFlags(app.window) & SDL_WINDOW_FULLSCREEN) ? '1' : '0'};
+    const char buf[5] = {app.effectsOn ? '1' : '0', app.musicOn ? '1' : '0',
+                         (SDL_GetWindowFlags(app.window) & SDL_WINDOW_FULLSCREEN) ? '1' : '0', static_cast<char>(app.effectsVolume),
+                         static_cast<char>(app.musicVolume)};
     if (SDL_IOStream* f = SDL_IOFromFile(userFile("options.dat").c_str(), "wb")) {
         SDL_WriteIO(f, buf, sizeof buf);
         SDL_CloseIO(f);
@@ -707,6 +712,7 @@ void loadOptions(App& app) {
         app.musicOn = c[1] == '1';
         if (c[2] == '1') SDL_SetWindowFullscreen(app.window, true);
     }
+    if (size >= 5) app.effectsVolume = std::clamp<int>(static_cast<unsigned char>(c[3]), 0, 100), app.musicVolume = std::clamp<int>(static_cast<unsigned char>(c[4]), 0, 100);
     SDL_free(d);
 }
 
@@ -981,7 +987,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             case Item::Inventory: app->inventory.open(); break;
                             case Item::Ships: break;
                             case Item::Options:
-                                app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0);
+                                app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume);
                                 app->options.open();
                                 break;
                         }
@@ -1007,9 +1013,17 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 break;
                             case O::MainMenu: app->options.close(); openStartMenu(*app); break;
                             case O::Quit: return SDL_APP_SUCCESS;
+                            case O::EffectsVolume:
+                                app->effectsVolume = app->options.clickedVolume();
+                                if (app->sound) app->sound->setVolume(app->effectsVolume);
+                                break;
+                            case O::MusicVolume:
+                                app->musicVolume = app->options.clickedVolume();
+                                if (app->music) app->music->setVolume(app->musicVolume);
+                                break;
                         }
                         saveOptions(*app);
-                        app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0);
+                        app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume);
                     }
                     if (inside) break;
                 }

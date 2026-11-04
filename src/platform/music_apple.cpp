@@ -2,6 +2,8 @@
 
 #include <AudioToolbox/AudioToolbox.h>
 
+#include <algorithm>
+
 namespace s2 {
 
 namespace {
@@ -24,6 +26,10 @@ public:
         if (player_) MusicPlayerStop(player_);
         playing_ = false;
     }
+    void setVolume(int v) override {
+        volume_ = std::clamp(v, 0, 100);
+        applyVolume();
+    }
     void update() override {
         if (!playing_ || !player_) return;
         MusicTimeStamp now = 0;
@@ -35,6 +41,21 @@ public:
     }
 
 private:
+    // The sequence's graph ends in the output unit; its volume is the music's.
+    void applyVolume() {
+        AUGraph graph = nullptr;
+        if (!sequence_ || MusicSequenceGetAUGraph(sequence_, &graph) != noErr || !graph) return;
+        UInt32 n = 0;
+        AUGraphGetNodeCount(graph, &n);
+        for (UInt32 i = 0; i < n; ++i) {
+            AUNode node = 0;
+            AudioComponentDescription desc{};
+            AudioUnit unit = nullptr;
+            if (AUGraphGetIndNode(graph, i, &node) != noErr || AUGraphNodeInfo(graph, node, &desc, &unit) != noErr || !unit) continue;
+            if (desc.componentType == kAudioUnitType_Output)
+                AudioUnitSetParameter(unit, kHALOutputParam_Volume, kAudioUnitScope_Global, 0, static_cast<float>(volume_) / 100.0f, 0);
+        }
+    }
     void play(std::size_t i) {
         MusicPlayerStop(player_);
         if (sequence_) DisposeMusicSequence(sequence_);
@@ -61,6 +82,7 @@ private:
         MusicPlayerSetTime(player_, 0);
         MusicPlayerPreroll(player_);
         MusicPlayerStart(player_);
+        applyVolume();
     }
 
     ::MusicPlayer player_ = nullptr;
@@ -68,6 +90,7 @@ private:
     MusicTimeStamp length_ = 0;
     std::vector<Bytes> songs_;
     std::size_t current_ = 0;
+    int volume_ = 100;
     bool playing_ = false;
 };
 

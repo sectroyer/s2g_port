@@ -140,6 +140,16 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 389));
     constexpr std::array<int, 7> kText = {128, 129, 220, 222, 252, 211, 125};
+    // The volumes (221 effects, 223 music) under the switches.
+    for (int k = 0; k < 2; ++k) {
+        SDL_FRect r = button(f, 7 + k);
+        const int v = k == 0 ? effectsVolume_ : musicVolume_;
+        ui.button(r, kBackStone, true);
+        const float w = (r.w - 4) * static_cast<float>(v) / 100.0f;
+        if (w >= 1) ui.button({r.x + 2, r.y + 2, w, r.h - 4}, kBackGreen);
+        const std::string label = gameText(texts, k == 0 ? 221 : 223);
+        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
+    }
     for (int i = 0; i < 7; ++i) {
         SDL_FRect r = button(f, i);
         // The switches show their state: green on, stone off.
@@ -160,8 +170,14 @@ std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float 
         close();
         return std::nullopt;
     }
-    for (int i = 0; i < 7; ++i)
-        if (hit(button(f, i), x, y)) return static_cast<Item>(i);
+    for (int i = 0; i < 9; ++i)
+        if (hit(button(f, i), x, y)) {
+            if (i >= 7) {
+                const SDL_FRect r = button(f, i);
+                clickedVolume_ = std::clamp(static_cast<int>((x - r.x - 2) * 100.0f / (r.w - 4) + 0.5f), 0, 100);
+            }
+            return static_cast<Item>(i);
+        }
     return std::nullopt;
 }
 

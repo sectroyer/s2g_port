@@ -25,6 +25,8 @@ public:
     // often the more of it is visible.
     void ambient(int trees, int ducks, int sheep, int water);
     void play(int effect);
+    // Volume 0..100.
+    void setVolume(int v);
 
     static constexpr int kSampleRate = 11025;
     static constexpr int kVoices = 8;

@@ -117,8 +117,9 @@ volume.
 
 *In the port* the options window (the main selection's last button) saves
 and loads the quick save, switches effects, music and full screen (green
-is on), goes back to the main menu or quits. The three switches are kept
-in `options.dat` in the user's data folder. Volumes are not there yet.
+is on), sets the effects' and the music's volume (sliders), goes back to
+the main menu or quits. The switches and volumes are kept in `options.dat`
+in the user's data folder.
 
 ## Building icons
 

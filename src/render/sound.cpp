@@ -30,6 +30,12 @@ void SoundPlayer::play(int effect) {
         }
 }
 
+void SoundPlayer::setVolume(int v) {
+    const float gain = static_cast<float>(v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f;
+    for (auto& s : voices_)
+        if (s) SDL_SetAudioStreamGain(s, gain);
+}
+
 unsigned SoundPlayer::random(unsigned n) {
     rng_ ^= rng_ << 13, rng_ ^= rng_ >> 17, rng_ ^= rng_ << 5;
     return rng_ % (n + 1);
