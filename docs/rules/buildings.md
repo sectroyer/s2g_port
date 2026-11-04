@@ -53,6 +53,15 @@ and 3, the hammer from the right (3402) at 4 and 5. Then the next spot:
 from 0 to 1, from 5 to 4, otherwise one either way (the game's random
 numbers).
 
+## The way in
+
+Every building has one step of normal road (type 1) between its node and
+its flag in the road layer: the game writes it for each building when it
+is placed and when a game is set up (a single road step from the flag's
+node), and clears it (type 0) when the building goes. It is drawn like any
+road, so a path leads from the door to the flag. (Return to the Roots does
+the same from the building's side.)
+
 ## Doors
 
 A building's status bit 1 is its open door, drawn as picture 254 + 5·gfx

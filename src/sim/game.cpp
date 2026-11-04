@@ -84,6 +84,9 @@ std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool fin
     auto id = static_cast<u16>(buildings_.size());
     buildings_.push_back(b);
     world_.setObject(pos, static_cast<u16>(kObjectBuilding | id));
+    // The way from the flag in: one step of normal road between the building
+    // and its flag in the road layer, as the game writes it for every building.
+    if (roadSegment(world_, pos, Dir::SouthEast) == RoadType::None) placeRoad(world_, pos, {Dir::SouthEast}, RoadType::Normal);
     updateBuildQualityNeighbourhood(world_, pos);
     updateBuildQualityNeighbourhood(world_, pos);
     return id;

@@ -476,6 +476,9 @@ void Game::destroyBuilding(u16 id) {
     int size = buildingType(b.type).size();
     u16 fire = static_cast<u16>(0xDC05 | ((size == 2 || size == 4) ? 1 : 0) << 8);
     if ((world_.object(p) & 0xC000) == kObjectBuilding) world_.setObject(p, fire);
+    // Its step of road to the flag goes with it (the flag keeps its own roads).
+    const int shift = road_bits::shiftFor(Dir::SouthEast);
+    world_.setRoads(p, static_cast<u8>(world_.roads(p) & ~(3 << shift) & ~(3 << road_bits::kNodeShift)));
     b.used = false;
     updateBuildQualityNeighbourhood(world_, p);
 }
