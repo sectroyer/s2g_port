@@ -9,7 +9,10 @@ namespace s2 {
 
 namespace {
 
-constexpr int kBackGreen = 4, kBackStone = 0;
+// Button textures (IO.DAT, in pairs: see Ui::button): the game's windows
+// use grey stone, the options green (kBackOptions), the volume bars a
+// green fill.
+constexpr int kBackGreen = 0, kBackStone = 0, kBackOptions = 6, kBackFill = 4;
 constexpr int kJobIcons = 2300;  // map archive: one picture per job
 
 std::string gameText(const TextArchive* t, std::size_t i) {
@@ -144,16 +147,16 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     for (int k = 0; k < 2; ++k) {
         SDL_FRect r = button(f, 7 + k);
         const int v = k == 0 ? effectsVolume_ : musicVolume_;
-        ui.button(r, kBackStone, true);
+        ui.button(r, kBackOptions, true);
         const float w = (r.w - 4) * static_cast<float>(v) / 100.0f;
-        if (w >= 1) ui.button({r.x + 2, r.y + 2, w, r.h - 4}, kBackGreen);
+        if (w >= 1) ui.button({r.x + 2, r.y + 2, w, r.h - 4}, kBackFill);
         const std::string label = gameText(texts, k == 0 ? 221 : 223);
         ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
     }
     // The autosave (555; 556 off, 557..560 the minutes): a click takes the next choice.
     {
         SDL_FRect r = button(f, 9);
-        ui.button(r, autosave_ ? kBackGreen : kBackStone, autosave_ != 0);
+        ui.button(r, kBackOptions, autosave_ != 0);
         int k = 0;
         for (std::size_t i = 0; i < kAutosave.size(); ++i)
             if (kAutosave[i] == autosave_) k = static_cast<int>(i);
@@ -163,7 +166,7 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     // The CD player and the MIDI player (also F10, F11), side by side.
     for (int k = 0; k < 2; ++k) {
         const SDL_FRect r = playerButton(f, k);
-        ui.button(r, kBackGreen);
+        ui.button(r, kBackOptions);
         const std::string label = gameText(texts, k == 0 ? 181 : 188);
         ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
     }
@@ -171,7 +174,7 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
         SDL_FRect r = button(f, i);
         // The switches show their state: green on, stone off.
         const bool* toggle = i == 2 ? &effects_ : i == 3 ? &music_ : i == 4 ? &fullscreen_ : nullptr;
-        ui.button(r, !toggle || *toggle ? kBackGreen : kBackStone, toggle && *toggle);
+        ui.button(r, kBackOptions, toggle && *toggle);
         std::string label = gameText(texts, static_cast<std::size_t>(kText[static_cast<std::size_t>(i)]));
         ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
     }

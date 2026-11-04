@@ -8,7 +8,7 @@ namespace s2 {
 
 namespace {
 
-constexpr int kBackGreen = 4, kBackStone = 0;
+constexpr int kBackGreen = 0, kBackStone = 0, kBackFill = 4;  // the game's windows: grey stone; bars filled green
 constexpr int kHammer = 20;  // ware icon for construction sites
 // One ware shown for each transport group.
 constexpr std::array<int, kTransportGroups> kGroupWare = {0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 20, 28, 30};
@@ -29,7 +29,7 @@ bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y 
 void drawSlider(Ui& ui, SDL_FRect r, int value) {
     ui.button(r, kBackStone, true);
     float w = (r.w - 4) * static_cast<float>(std::clamp(value, 0, 100)) / 100.0f;
-    if (w >= 1) ui.button({r.x + 2, r.y + 2, w, r.h - 4}, kBackGreen);
+    if (w >= 1) ui.button({r.x + 2, r.y + 2, w, r.h - 4}, kBackFill);
 }
 
 int sliderValue(SDL_FRect r, float x) {
@@ -97,7 +97,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
             for (int rank = 0; rank < kTransportGroups; ++rank) {
                 int g = s.transportGroupAt(rank);
                 const float y = top + static_cast<float>(rank) * kRow;
-                if (rank == selected_) ui.button({x0, y, f.w - 2 * Ui::kSideWidth - 12, kRow}, kBackGreen);
+                if (rank == selected_) ui.button({x0, y, f.w - 2 * Ui::kSideWidth - 12, kRow}, kBackGreen, true);
                 ui.text(x0 + 2, y + 3, std::to_string(rank + 1), Ui::FontSize::Small);
                 if (g >= 0) ui.wareIcon(kGroupWare[static_cast<std::size_t>(g)], {x0 + 20, y - 2, 20, kRow + 4});
                 if (g >= 0) ui.text(x0 + 46, y + 3, gameName(names, static_cast<std::size_t>(kGroupWare[static_cast<std::size_t>(g)])), Ui::FontSize::Small);

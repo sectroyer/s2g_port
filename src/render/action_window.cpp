@@ -7,7 +7,7 @@ namespace s2 {
 
 namespace {
 constexpr int kFlagIcon = 71;   // IO.DAT: a blue flag (the "build flag" button)
-constexpr int kButtonBack = 4;  // IO.DAT back_04: green
+constexpr int kButtonBack = 0;  // IO.DAT back_00/01: grey stone
 }  // namespace
 
 void ActionWindow::open(const Game& game, int player, NodePos node, float x, float y) {

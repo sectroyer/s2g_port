@@ -12,7 +12,7 @@ namespace s2 {
 
 namespace {
 
-constexpr int kBackGreen = 4, kBackStone = 0;
+constexpr int kBackGreen = 6, kBackStone = 0, kBackRed = 2;  // the game's menu buttons (IO.DAT pairs)
 constexpr float kButtonW = 300, kButtonH = 22;
 
 // Button ids.
@@ -251,6 +251,13 @@ SDL_Texture* StartScreens::picture(int number) {
     return tex;
 }
 
+// A rectangle of the 640×480 picture, on the screen (the picture fills the
+// window keeping its 4:3).
+SDL_FRect StartScreens::onPicture(SDL_FRect r, float sw, float sh) {
+    const float k = std::min(sw / 640.0f, sh / 480.0f), ox = (sw - 640 * k) / 2, oy = (sh - 480 * k) / 2;
+    return {ox + r.x * k, oy + r.y * k, r.w * k, r.h * k};
+}
+
 std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const {
     std::vector<Button> b;
     const float cx = (sw - kButtonW) / 2;
@@ -259,13 +266,17 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
         case Screen::Title:
         case Screen::Credits: break;
         case Screen::Main: {
-            float y = sh / 2 - 70;
-            const std::array<std::pair<int, int>, 7> items = {{{341, kCampaign}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {345, kIntro}, {346, kCredits}, {347, kQuit}}};
+            // The game's main menu, in its order: the two campaigns, resume, load,
+            // unlimited play, the introduction, the credits, quit.
+            // On the picture, where the game has them: 200×19 from (57, 141), 30 apart.
+            const std::array<std::pair<int, int>, 8> items = {
+                {{341, kCampaign}, {573, kWorld}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {345, kIntro}, {346, kCredits}, {347, kQuit}}};
+            float y = 141;
             for (auto [text, id] : items) {
-                Button bt{{cx, y, kButtonW, kButtonH}, text, {}, id};
+                Button bt{onPicture({57, y, 200, 19}, sw, sh), text, {}, id};
                 if (id == kContinue) bt.enabled = canContinue_;
                 b.push_back(bt);
-                y += kButtonH + 8;
+                y += 30;
             }
             break;
         }
@@ -278,10 +289,6 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
                 y += kButtonH + 4;
             }
             b.push_back({{cx, y + 12, kButtonW, kButtonH}, 397, {}, kBack});
-            // The world campaign: the globe (IO.DAT 50).
-            Button world{{cx + kButtonW + 8, y + 4, 44, kButtonH + 16}, -1, {}, kWorld};
-            world.icon = 50;
-            b.push_back(world);
             break;
         }
         case Screen::World: {
@@ -398,12 +405,20 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
     const int titles[] = {0, 340, 394, 348, 0, 394};
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
-    ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
+    if (screen_ == Screen::Main) {
+        // Over the buttons, and the copyright line (355) at the foot, as the game has them.
+        const SDL_FRect t = onPicture({57, 56, 200, 16}, sw, sh), c = onPicture({21, 462, 300, 14}, sw, sh);
+        ui.text(t.x + (t.w - ui.textWidth(title, Ui::FontSize::Large)) / 2, t.y, title, Ui::FontSize::Large);
+        ui.text(c.x, c.y, gameText(texts, 355), Ui::FontSize::Large);
+    } else {
+        ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
+    }
     for (const Button& bt : layout(sw, sh)) {
         const bool small = bt.r.h < kButtonH;
         const bool isMap = bt.id >= kMapItem || (bt.id >= kMapGroup && bt.id < kMapGroup + 3);
         const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
-        ui.button(bt.r, green ? kBackGreen : kBackStone, bt.selected);
+        // Quitting is red, as in the game.
+        ui.button(bt.r, bt.id == kQuit ? kBackRed : green ? kBackGreen : kBackStone, bt.selected);
         std::string label = bt.text >= 0 ? gameText(texts, bt.text) : bt.label;
         if (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) {
             const int p = bt.id - kPlayerItem;
@@ -411,12 +426,13 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         }
         if (bt.id >= kLeaderItem && bt.id < kLeaderItem + 7) label = gameText(names, 250 + leaders_[static_cast<std::size_t>(bt.id - kLeaderItem)]);
         if (bt.id == kObjective) label = gameText(texts, 384) + ": " + gameText(texts, 385 + objective_);
-        const auto fs = small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
+        const auto fs = screen_ == Screen::Main ? Ui::FontSize::Large : small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
         if (bt.icon >= 0) {
             ui.ioIcon(bt.icon, bt.r);
             continue;
         }
-        ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + (small ? 2 : 5), label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
+        const float ty = screen_ == Screen::Main ? (bt.r.h - 14) / 2 : small ? 2 : 5;
+        ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + ty, label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
     }
     if (screen_ == Screen::FreeGame && !maps_.empty()) {
         const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
@@ -454,7 +470,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kCredits: show(Screen::Credits); return std::nullopt;
             case kIntro: return actionOf(Action::Kind::Intro);
             case kQuit: return actionOf(Action::Kind::Quit);
-            case kBack: screen_ = screen_ == Screen::World ? Screen::Campaign : Screen::Main; return std::nullopt;
+            case kBack: screen_ = Screen::Main; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
             case kWorld:
                 screen_ = Screen::World;

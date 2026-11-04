@@ -73,6 +73,7 @@ private:
         int icon = -1;  // an IO.DAT picture instead of a text
     };
     std::vector<Button> layout(float sw, float sh) const;
+    static SDL_FRect onPicture(SDL_FRect r, float sw, float sh);
     void loadMaps();
     SDL_Texture* picture(int number);
 

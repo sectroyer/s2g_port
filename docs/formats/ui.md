@@ -21,7 +21,7 @@ of the game screen:
 
 | names | content |
 |---|---|
-| `back_00`…`back_11` (64×64) | textures for buttons and panels, in pairs per colour (stone, red, green, green, red, brick): the even one lit (a button under the pointer), the odd one as usual |
+| `back_00`…`back_11` (64×64) | textures for buttons and panels, in pairs per colour (stone, red, green, green, red, brick): the even one lit (a button under the pointer), the odd one as usual. The game's windows use the grey pair (0/1), the menus and the options the second green (6/7), quitting the red (2/3), the menu bar the first green (4/5) |
 | `rahm_00`…`rahm_05` (32×32) | frame textures |
 | `iocon_000`… | menu icons (tools, wares, soldiers, arrows, flags, settings...) |
 | `iobob_*`, `cast_*` | pictures (portraits of the opponents, mission banners...) |
@@ -204,3 +204,12 @@ Like the game's, a window can be dragged by its title bar (not the close
 button); it keeps its place until the program ends. Building and flag
 windows open where they are asked for each time; the building menu is a
 pop-up and stays where it opened.
+
+## The main menu
+
+On its picture (640×480, scaled with it): the title (340) centred above the
+buttons at y 56; eight buttons of 200×19 from (57, 141), 30 apart: Roman
+campaign (341), world campaign (573), resume the last game (342), load
+(343), unlimited play (344), the introduction (345), the credits (346) and
+quit (347, red); the copyright line (355) at (21, 462).
+

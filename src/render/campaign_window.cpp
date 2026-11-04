@@ -15,7 +15,7 @@ void CampaignWindow::draw(Ui& ui, float sw, float sh) {
     float y = f.y + Ui::kTitleHeight + 6;
     for (const Mission& m : missions_) {
         SDL_FRect r{f.x + Ui::kSideWidth + 6, y, kW - 2 * Ui::kSideWidth - 12, kRow - 3};
-        ui.button(r, m.open ? 4 : 0);  // green when open, grey stone when not yet
+        ui.button(r, m.open ? 6 : 0);  // green when open, grey stone when not yet
         ui.text(r.x + 8, r.y + 4, m.title, Ui::FontSize::Normal, m.open ? Ui::kTextYellow : 0x4C);
         y += kRow;
     }

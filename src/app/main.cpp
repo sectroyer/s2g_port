@@ -708,6 +708,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 app->roadPlan->extendTo(app->game->world().wrap(flag.x - 3, flag.y + 2));
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
+    if (opts->openWindow == "start") app->start->show(s2::StartScreens::Screen::Main);
     if (opts->openWindow == "options") app->options.open();
     if (opts->openWindow == "keys")
         if (auto d = app->vfs->tryRead("DATA/TXT2/KEYS.ENG")) app->textFile.open(ongameText(*app, 182), *d);

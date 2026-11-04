@@ -10,7 +10,7 @@ namespace {
 
 constexpr float kWidth = 240;
 constexpr float kLine = 22;
-constexpr int kBack = 4;  // green button texture
+constexpr int kBack = 0;  // grey stone buttons, as the game's windows have
 // IO.DAT icons.
 constexpr int kIconRoad = 44;      // a road: build a road
 constexpr int kIconDemolish = 23;  // burning house

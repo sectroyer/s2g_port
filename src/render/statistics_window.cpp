@@ -8,7 +8,7 @@ namespace s2 {
 
 namespace {
 
-constexpr int kBackGreen = 4, kBackStone = 0;
+constexpr int kBackGreen = 0, kBackStone = 0;  // the game's windows: grey stone
 // IO.DAT icons of the statistics, in Stat order.
 constexpr std::array<int, kStats> kStatIcon = {167, 168, 169, 170, 171, 172, 173, 217};
 // The time spans, as the samples cover them (40 samples, 180 steps each at
