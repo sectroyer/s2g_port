@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-03. Overall: about 64% of the full port.
+Last updated: 2026-11-03. Overall: about 65% of the full port.
 
 Milestone definitions are in [PLAN.md](PLAN.md).
 
