@@ -1864,7 +1864,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         if (app->cheat) app->ui->ioIcon(kMarkCheat, {x, uh - 44, 36, 36}), x -= 36;
         if (app->speed > 1) app->ui->ioIcon(kMarkFast, {x, uh - 44, 36, 36});
     }
-    app->action.draw(*app->ui, nation, &app->names);
+    app->action.draw(*app->ui, nation, &app->names, &app->texts);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
     app->menu.setTexts(&app->texts);
     {

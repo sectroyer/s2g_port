@@ -223,3 +223,20 @@ bottom; with a gate, *Continue* and *Enter gate* (145) side by side
 (150 pixels left and 50 right of the centre). Without a picture the window
 is 500×300.
 
+## The activity window
+
+A click on a node of the player's land opens the activity window (156) in
+tabs, 36×45 each from (10, 20): *build* (IO.DAT 18) when a building fits,
+*erect a flag* (45, its button 70) when a flag does, *dig up the road* (19,
+its button 32) on a road. Build has a second row of tabs (from (10, 65)) for
+the sizes the node takes — huts (67), houses (68), castles (69), or mines
+(76) — with the buildings of that size, 36×36, five to a row from
+(10, 110), in the game's order: woodcutter, forester, quarry, fishery,
+hunter, barracks, guardhouse, lookout tower, well; sawmill, slaughterhouse,
+mill, bakery, smelter, metalworks, armory, mint, shipyard, brewery,
+storehouse, watchtower, catapult; farm, pig farm, donkey breeder, fortress,
+harbour; the gold, iron, coal and granite mines. A row of tabs is drawn
+red, the rest of the row filled with IO.DAT 3, a green strip over its
+lower 13 pixels and the chosen tab green on top. (The layout follows
+Return to the Roots, which draws the game's window with its pictures.)
+

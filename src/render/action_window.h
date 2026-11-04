@@ -10,9 +10,9 @@
 
 namespace s2 {
 
-// The window that opens on a free node of the player's land: a flag, and every
-// building that fits there, as the game's icons. Clicking one gives the
-// command to place it.
+// The game's activity window (156) on a node of the player's land, in tabs:
+// build (with a tab per size the node takes: huts, houses, castles, or
+// mines), erect a flag, dig up the road. Clicking a choice gives the command.
 class ActionWindow {
 public:
     void open(const Game& game, int player, NodePos node, float x, float y);
@@ -25,22 +25,30 @@ public:
     // `inside` tells whether the click belonged to the window.
     std::optional<Command> click(float x, float y, bool* inside);
 
-    void draw(Ui& ui, int nation, const TextArchive* names);
+    // `names`: NAMES.ENG (the buildings), `texts`: ONGAME.ENG.
+    void draw(Ui& ui, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
 
 private:
-    struct Entry {
-        int type;  // building type, or -1 for a flag
+    enum class Tab { Build, Flag, CutRoad };
+    enum class Size { Hut, House, Castle, Mine };
+    struct Choice {
+        int type;  // building type; -1 erect the flag, -2 dig up the road
         SDL_FRect r;
     };
+    void layout();
+    SDL_FRect tabRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 20, 36, 45}; }
+    SDL_FRect sizeRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 65, 36, 45}; }
+
     SDL_FRect frame_{};
-    std::vector<Entry> entries_;
+    std::vector<Tab> tabs_;
+    std::vector<Size> sizes_;
+    std::vector<std::vector<int>> buildings_;  // per size tab
+    std::size_t tab_ = 0, size_ = 0;
+    std::vector<Choice> choices_;  // of the tab shown
     NodePos node_{};
     int player_ = 0;
     int hovered_ = -1;
     bool open_ = false;
-
-    static constexpr int kColumns = 5;
-    static constexpr float kCellW = 44, kCellH = 38, kPad = 4;
 };
 
 }  // namespace s2
