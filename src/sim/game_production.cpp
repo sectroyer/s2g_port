@@ -956,7 +956,7 @@ bool Game::catapultWork(u16 id) {
     if (found.empty()) return false;
     const NodePos target = found[rng_.below(static_cast<std::uint32_t>(found.size()))];
     const Building& t = buildings_[world_.object(target) & 0x3FFF];
-    if (t.player == b.player) return false;
+    if (friends(t.player, b.player)) return false;
     NodePos at = target;
     if (rng_.below(100) > 70) at = world_.neighbour(at, static_cast<Dir>(rng_.below(5)));
     --b.inputs[0];
@@ -993,7 +993,7 @@ void Game::shotLands(const Shot& s) {
     if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return;
     const u16 id = o & 0x3FFF;
     Building& t = buildings_[id];
-    if (!t.used || !t.finished || !t.occupied || !buildingType(t.type).military() || t.player == s.player) return;
+    if (!t.used || !t.finished || !t.occupied || !buildingType(t.type).military() || friends(t.player, s.player)) return;
     post(t, Notice::Bombarded);
     for (int& n : t.soldiers)
         if (n > 0) {

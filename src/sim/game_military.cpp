@@ -17,7 +17,7 @@ constexpr int kSoldierRanks = 5;
 void Game::updateZone(Building& b) {
     int nearest = 1 << 30;
     for (const Building& o : buildings_) {
-        if (!o.used || !o.finished || o.player == b.player) continue;
+        if (!o.used || !o.finished || friends(o.player, b.player)) continue;
         if (!buildingType(o.type).military() && o.type != kBuildingHeadquarters) continue;
         nearest = std::min(nearest, world_.distance({b.pos[0], b.pos[1]}, {o.pos[0], o.pos[1]}));
     }

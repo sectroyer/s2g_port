@@ -346,7 +346,14 @@ public:
 
     // Unlimited play's objective, checked every 100 steps: a player who
     // reaches it wins; player 0 loses when it has no building left.
-    enum class Objective : u8 { None, ThreeQuarters, Domination };
+    // Headquarters: the world campaign's, the last player with a headquarters wins.
+    enum class Objective : u8 { None, ThreeQuarters, Domination, Headquarters };
+    // Alliances: players with the same team number (not 0) do not fight each
+    // other (the world campaign allies the computer players).
+    void setTeam(int player, int team) { team_[static_cast<std::size_t>(player & 7)] = static_cast<u8>(team); }
+    bool friends(int a, int b) const {
+        return a == b || (team_[static_cast<std::size_t>(a & 7)] != 0 && team_[static_cast<std::size_t>(a & 7)] == team_[static_cast<std::size_t>(b & 7)]);
+    }
     void setObjective(Objective o) { objective_ = o; }
     Objective objective() const { return objective_; }
     // The winner (or -1), and whether the game is over.
@@ -388,7 +395,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 15;
+    static constexpr u32 kSaveVersion = 16;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -435,6 +442,7 @@ private:
         if (a.version >= 11) io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_);
         if (a.version >= 14) io(a, emergency_);
         if (a.version >= 15) io(a, shots_);
+        if (a.version >= 16) io(a, team_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -682,6 +690,7 @@ private:
     const Animations* animations_ = nullptr;
     std::vector<SoundEvent> soundEvents_;
     std::vector<Notice> notices_;
+    std::array<u8, 8> team_{};
     // A letter for one of the human players (0 and 1).
     void post(int player, Notice::Kind kind, NodePos pos, int buildingType = -1, int extra = -1) {
         if (player >= 0 && player < 2) notices_.push_back({player, kind, extra, pos, buildingType});

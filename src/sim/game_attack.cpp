@@ -25,7 +25,7 @@ void Game::attack(const cmd::Attack& a) {
     u16 targetId = word & 0x3FFF;
     if (targetId >= buildings_.size()) return;
     const Building& target = buildings_[targetId];
-    if (!target.used || !target.finished || target.player == a.player) return;
+    if (!target.used || !target.finished || friends(target.player, a.player)) return;
     if (!buildingType(target.type).military() && target.type != kBuildingHeadquarters) return;
     const Flag* targetFlag = network_.flag(target.flag);
     if (!targetFlag) return;
@@ -129,7 +129,7 @@ void Game::interceptAttackers() {
             const NodePos q = r < 0 ? at : world_.neighbour(at, static_cast<Dir>(r));
             for (std::size_t j = 0; j < figures_.all().size() && !other; ++j) {
                 const Figure& o = figures_.all()[j];
-                if (j != i && o.player != player && o.pos == q && freeInField(o)) other = j;
+                if (j != i && !friends(o.player, player) && o.pos == q && freeInField(o)) other = j;
             }
         }
         if (!other) continue;

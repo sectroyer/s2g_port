@@ -123,6 +123,23 @@ void Game::checkObjective() {
             if (count == 1) winner_ = alive, over_ = true;
             return;
         }
+        case Objective::Headquarters: {
+            // The game's world campaign: a player whom no other has a headquarters against wins.
+            std::array<int, 8> hqs{};
+            for (const Building& b : buildings_)
+                if (b.used && b.type == kBuildingHeadquarters) ++hqs[static_cast<std::size_t>(b.player & 7)];
+            for (int p = 0; p < 7; ++p) {
+                if (!buildings[static_cast<std::size_t>(p)]) continue;
+                int others = 0;
+                for (int q = 0; q < 7; ++q)
+                    if (q != p) others += hqs[static_cast<std::size_t>(q)];
+                if (others == 0) {
+                    winner_ = p, over_ = true;
+                    return;
+                }
+            }
+            return;
+        }
         case Objective::ThreeQuarters: {
             std::array<int, 8> land{};
             int total = 0;

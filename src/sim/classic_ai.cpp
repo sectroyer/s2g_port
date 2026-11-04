@@ -760,7 +760,7 @@ struct ClassicAccess {
     int enemyStrength(NodePos p, int r) const {
         int n = 0;
         for (const Building& x : g.buildings_) {
-            if (!x.used || x.player == me() || w.distance(nodeOf(x), p) > r) continue;
+            if (!x.used || g.friends(x.player, me()) || w.distance(nodeOf(x), p) > r) continue;
             switch (x.type) {
                 case 24: n += 12; break;
                 case 25: n += 1; break;
@@ -1307,7 +1307,7 @@ struct ClassicAccess {
         int v = 0;
         rings(p, 6, [&](NodePos q, int) {
             u16 id = buildingAt(q);
-            if (id == kNo || owner(q) == me()) return true;
+            if (id == kNo || g.friends(owner(q), me())) return true;
             int wt;
             switch (b(id).type) {
                 case 12: wt = P(290); break;
@@ -1345,7 +1345,7 @@ struct ClassicAccess {
                 for (int s = 1; s <= n; ++s) {
                     int i = ((m.iter == kNo ? -1 : m.iter) + s) % std::max(1, n);
                     const Building& x = g.buildings_[static_cast<std::size_t>(i)];
-                    if (x.used && x.finished && military(x.type) && x.player != me()) {
+                    if (x.used && x.finished && military(x.type) && !g.friends(x.player, me())) {
                         r = static_cast<u16>(i);
                         break;
                     }
