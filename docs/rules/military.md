@@ -167,8 +167,9 @@ The game's rules:
   `src/sim/game_attack.cpp`).
 - The sounds are 53 (blow) and 55 (being hit).
 - Approximations: rings are taken as the map distance; without animations one round every 16
-  steps; attackers waiting their turn stand on the flag instead of next to
-  it.
+  steps; attackers waiting their turn step onto a free node next to the
+  flag (south-west first) and come back when the fight there is over; the
+  game's fighters walk up to each other instead.
 
 ## Burning
 

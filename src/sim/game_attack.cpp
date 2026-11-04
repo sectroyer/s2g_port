@@ -2,6 +2,7 @@
 #include "sim/game.h"
 
 #include "sim/build_quality.h"
+#include "sim/roads.h"
 
 #include <algorithm>
 
@@ -206,17 +207,35 @@ void Game::soldierReady(u16 id, Figure& f) {
         return;
     }
     Building& target = buildings_[f.building];
-    // Back on its way after a fight in the field.
-    if (const Flag* tf = network_.flag(target.flag); tf && !(f.pos == tf->pos)) {
+    const Flag* tf = network_.flag(target.flag);
+    // Someone else is fighting here already: wait, next to the flag rather
+    // than on it.
+    bool busy = false;
+    for (const Figure& o : figures_.all())
+        busy |= o.used && &o != &f && o.state == FigureState::Fighting && o.building == f.building && o.player == f.player;
+    for (const Figure& o : figures_.all())
+        busy |= o.used && o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone;
+    if (busy) {
+        if (tf && f.pos == tf->pos) {
+            for (int d = 0; d < kDirections; ++d) {
+                const Dir dir = static_cast<Dir>((d + 2) % kDirections);  // south-west first, away from the building
+                const NodePos q = world_.neighbour(f.pos, dir);
+                if (!nodePassable(world_, q) || (world_.object(q) & 0xC000) != 0 || !landStepPossible(world_, f.pos, dir)) continue;
+                bool taken = false;
+                for (const Figure& o : figures_.all()) taken |= o.used && &o != &f && o.pos == q;
+                if (taken) continue;
+                figures_.walk(f, dir);
+                break;
+            }
+        }
+        return;
+    }
+    // Back on its way after a fight in the field, or from waiting.
+    if (tf && !(f.pos == tf->pos)) {
         if (auto p = offRoadPath(f.pos, tf->pos, 120)) figures_.go(f, *p);
         else sendSoldierHome(f);
         return;
     }
-    // Someone else is fighting here already: wait.
-    for (const Figure& o : figures_.all())
-        if (o.used && &o != &f && o.state == FigureState::Fighting && o.building == f.building && o.player == f.player) return;
-    for (const Figure& o : figures_.all())
-        if (o.used && o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone) return;
     // A defender comes out: the weakest inside when the defence setting asks
     // for weak soldiers, else the strongest.
     int rank = -1;
