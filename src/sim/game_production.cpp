@@ -504,6 +504,7 @@ int workAnimation(Work work, int dir) {
         case Work::Sow: return 743;
         case Work::Harvest: return 895;
         case Work::Fish: return kFish[dir % 6];
+        case Work::Hunt: return 2906;  // aiming four times, then the shot
         default: return -1;
     }
 }
@@ -712,6 +713,13 @@ void Game::workerReady(u16 id, Figure& f) {
                 }
                 if (!st.ended) return;
                 f.animating = false;
+                // The hunter's shot is over: the animal falls, then it is butchered.
+                if (work == Work::Hunt && f.hunter < figures_.all().size() && figures_.all()[f.hunter].used &&
+                    !(figures_.all()[f.hunter].task & kAnimalDead)) {
+                    figures_.at(f.hunter).task |= kAnimalDead;
+                    f.workTimer = kButcherSteps;
+                    return;
+                }
             } else if (f.workTimer > 0) {
                 --f.workTimer;
                 if (work == Work::Hunt && f.workTimer == kButcherSteps)

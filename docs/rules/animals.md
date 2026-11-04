@@ -75,7 +75,9 @@ tree. Its species is picked from `{1, 1, 2, 2, 3, 4, 8, 8}`.
 
 Search kind 9: radius 21, 1 candidate, a living huntable animal that no
 hunter is after. The hunter walks there off-road and the animal stands
-still. In the port he shoots (32 steps; the animal shows its dead sprite),
-butchers it (32 steps) and brings meat home.
+still. He shoots with the game's work animation (record 2906: aiming, then
+the shot); when it ends the animal falls (its dead sprite). In the port he
+then butchers it (32 steps) and brings meat home; without the animations
+the shot takes 32 steps.
 
-*Approximation:* the shooting and butchering times.
+*Approximation:* the butchering time.

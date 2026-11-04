@@ -323,6 +323,36 @@ TEST_CASE("game: a woodcutter fells with the game's animation") {
     MESSAGE("tree felled after " << t << " steps");
 }
 
+TEST_CASE("game: the hunter shoots with the game's animation") {
+    REQUIRE_GAME_DIR(vfs);
+    Animations anims = parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
+    u16 index = 2906 - 1, back = 0;
+    int frames = 0;
+    for (;; ++frames) {
+        REQUIRE(frames < 1000);
+        if (advanceAnimation(anims, index, back).ended) break;
+    }
+    MESSAGE("the shot takes " << frames << " steps");
+    MapFile m;
+    m.width = 40, m.height = 40;
+    for (auto& l : m.layers) l.assign(40 * 40, 0);
+    for (auto& b : m.layers[MapFile::TerrainRsu]) b = 0x08;
+    for (auto& b : m.layers[MapFile::TerrainUsd]) b = 0x08;
+    for (auto& b : m.layers[MapFile::Altitude]) b = 10;
+    m.layers[MapFile::ObjectType][20 * 40 + 20] = 0x80;
+    m.layers[MapFile::Animals][static_cast<std::size_t>(28 * 40 + 14)] = 3;  // a roe deer
+    Game g(m, 7);
+    g.setAnimations(&anims);
+    const NodePos site{16, 22};
+    g.submit(cmd::PlaceBuilding{0, site, 4});
+    g.submit(cmd::BuildRoad{0, g.world().neighbour({20, 20}, Dir::SouthEast), g.world().neighbour(site, Dir::SouthEast)}, 1);
+    const int meat = g.buildings()[0].stock.wares[7];
+    int t = 0;
+    for (; t < 20000 && g.buildings()[0].stock.wares[7] <= meat; ++t) g.tick();
+    CHECK(g.buildings()[0].stock.wares[7] == meat + 1);
+    MESSAGE("meat after " << t << " steps");
+}
+
 TEST_CASE("game: fights with the game's animations") {
     REQUIRE_GAME_DIR(vfs);
     Animations anims = parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
