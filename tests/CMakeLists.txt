@@ -14,4 +14,8 @@ add_executable(s2tests
 )
 target_include_directories(s2tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_link_libraries(s2tests PRIVATE s2sim)
+if(TARGET s2platform)
+  target_link_libraries(s2tests PRIVATE s2platform)
+  target_compile_definitions(s2tests PRIVATE S2_HAVE_SYNTH=1)
+endif()
 add_test(NAME s2tests COMMAND s2tests)

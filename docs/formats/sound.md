@@ -76,3 +76,16 @@ The first kind that wins plays. A kind wins with chance 1/51, or 1/21,
 1/16, 1/11, 1/8 once its count is above 3, 6, 9, 12 times its threshold.
 
 In the port this is checked once per game step.
+
+## Playing the music without a system synthesizer
+
+On macOS the songs (converted to Standard MIDI) play through the system's
+synthesizer. Elsewhere (and with `--soft-synth`) the port plays them with a
+small synthesizer of its own (`src/platform/music_synth.cpp`) through SDL
+audio, 44100 Hz stereo: 32 voices; each General MIDI program family (groups
+of eight) is a simple wave (sine, triangle, saw or square, softened by a
+low-pass) with an attack/decay/sustain/release envelope; channel 10 is drums
+from noise and pitch sweeps (bass drum, snare, toms, hi-hats, cymbals).
+Channel volume, expression, pan, pitch bend and the sustain pedal are
+followed; a soft limiter keeps the mix in range. It sounds simpler than a
+sampled synthesizer, but it plays the game's songs on every system.

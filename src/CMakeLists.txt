@@ -80,13 +80,14 @@ if(S2_BUILD_GAME)
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)
 
-  # Music: the system synthesizer where there is one.
+  # Music: the system synthesizer where there is one, else the port's own
+  # (which Apple builds have too, for --soft-synth).
   if(APPLE)
-    add_library(s2platform STATIC platform/music_apple.cpp)
-    target_link_libraries(s2platform PUBLIC s2core PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")
+    add_library(s2platform STATIC platform/music_apple.cpp platform/music_synth.cpp)
+    target_link_libraries(s2platform PUBLIC s2core SDL3::SDL3 PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")
   else()
-    add_library(s2platform STATIC platform/music_none.cpp)
-    target_link_libraries(s2platform PUBLIC s2core)
+    add_library(s2platform STATIC platform/music_none.cpp platform/music_synth.cpp)
+    target_link_libraries(s2platform PUBLIC s2core SDL3::SDL3)
   endif()
   target_include_directories(s2platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

@@ -8,7 +8,8 @@
 namespace s2 {
 
 // Plays Standard MIDI songs one after another, round and round. On Apple
-// systems through the system's built-in synthesizer; elsewhere silent for now.
+// systems through the system's built-in synthesizer; elsewhere through a small
+// software synthesizer of the port's own (SDL audio).
 class MusicPlayer {
 public:
     virtual ~MusicPlayer() = default;
@@ -22,5 +23,11 @@ public:
 };
 
 std::unique_ptr<MusicPlayer> createMusicPlayer();
+// The software synthesizer (the default where there is no system one).
+std::unique_ptr<MusicPlayer> createSynthMusicPlayer();
+// The software synthesizer's output for a song, without a device:
+// `frames` stereo frames at 44100 Hz (for tests).
+std::vector<float> renderSynth(const Bytes& smf, int frames);
+constexpr int kSynthRate = 44100;
 
 }  // namespace s2

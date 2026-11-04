@@ -218,6 +218,45 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
 
 #include <fstream>
 
+#ifdef S2_HAVE_SYNTH
+#include "platform/music.h"
+
+#include <cmath>
+
+// The port's software synthesizer plays the game's first song: sound, not
+// silence, nothing out of range. S2_SYNTH_WAV=file writes it to listen to.
+TEST_CASE("game: the software synthesizer plays the game's music") {
+    REQUIRE_GAME_DIR(vfs);
+    std::optional<Bytes> smf;
+    for (const std::string& f : filesWithExt(*vfs, {".dat"}))
+        if (!smf && toLowerAscii(f).find("sng_") != std::string::npos) {
+            auto smfs = xmidiToSmf(vfs->read(f));
+            if (!smfs.empty()) smf = smfs.front();
+        }
+    REQUIRE(smf);
+    const int frames = kSynthRate * 30;
+    std::vector<float> pcm = renderSynth(*smf, frames);
+    double sum = 0;
+    float peak = 0;
+    bool finite = true;
+    for (float v : pcm) sum += static_cast<double>(v) * v, peak = std::max(peak, std::abs(v)), finite &= std::isfinite(v);
+    const double rms = std::sqrt(sum / static_cast<double>(pcm.size()));
+    MESSAGE("30 s of music: rms " << rms << ", peak " << peak);
+    CHECK(finite);
+    CHECK(rms > 0.01);
+    CHECK(peak <= 1.0f);
+    if (const char* out = std::getenv("S2_SYNTH_WAV")) {
+        std::ofstream w(out, std::ios::binary);
+        auto u32le = [&](u32 v) { w.put(static_cast<char>(v)), w.put(static_cast<char>(v >> 8)), w.put(static_cast<char>(v >> 16)), w.put(static_cast<char>(v >> 24)); };
+        auto u16le = [&](u16 v) { w.put(static_cast<char>(v)), w.put(static_cast<char>(v >> 8)); };
+        const u32 bytes = static_cast<u32>(pcm.size() * 2);
+        w.write("RIFF", 4), u32le(36 + bytes), w.write("WAVEfmt ", 8), u32le(16), u16le(1), u16le(2), u32le(kSynthRate), u32le(kSynthRate * 4), u16le(4), u16le(16);
+        w.write("data", 4), u32le(bytes);
+        for (float v : pcm) u16le(static_cast<u16>(static_cast<std::int16_t>(std::clamp(v, -1.0f, 1.0f) * 32767)));
+    }
+}
+#endif
+
 TEST_CASE("game: music converts to standard MIDI") {
     REQUIRE_GAME_DIR(vfs);
     int songs = 0;

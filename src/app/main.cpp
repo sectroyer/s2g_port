@@ -178,6 +178,7 @@ struct Options {
     int campaignStart = -1;    // start mission N the way the campaign window does
     int openSettings = -1;     // open the settings window at page N (for screenshots)
     int openStats = -1;        // open the statistics window at statistic N (for screenshots)
+    bool softSynth = false;       // music through the port's own synthesizer (as on Linux)
     std::string openWindow;    // open a window by name (for screenshots): menu, inventory, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
@@ -228,6 +229,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--no-music") {
             o.music = false;
+            continue;
+        }
+        if (a == "--soft-synth") {
+            o.softSynth = true;
             continue;
         }
         if (a == "--campaign") {
@@ -323,7 +328,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -532,7 +537,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             } catch (const std::exception&) {
             }
         }
-        app->music = s2::createMusicPlayer();
+        app->music = opts->softSynth ? s2::createSynthMusicPlayer() : s2::createMusicPlayer();
         app->music->setSongs(std::move(songs));
         app->music->start();
     }
