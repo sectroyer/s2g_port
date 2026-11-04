@@ -5,6 +5,7 @@
 
 #include "assets/rgba.h"
 #include "sim/build_quality.h"
+#include "sim/roads.h"
 #include "world/map_objects.h"
 #include "world/terrain.h"
 
@@ -127,6 +128,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     updateTerrainTexture(timeMs);
     drawTerrain(x0, y0, x1, y1);
     SDL_SetRenderColorScale(renderer_, kColorScale);
+    collectPlanBits();
     drawRoads(x0, y0, x1, y1);
     SDL_SetRenderColorScale(renderer_, 1.0f);
     drawBorders(x0, y0, x1, y1);
@@ -312,6 +314,9 @@ void MapView::drawRoads(int x0, int y0, int x1, int y1) {
         for (int x = x0; x <= x1; ++x) {
             NodePos w{wrapX(x), wrapY(y)};
             u8 bits = world_.roads(w);
+            if (!planBits_.empty())
+                if (auto it = planBits_.find(static_cast<std::size_t>(w.y) * static_cast<std::size_t>(world_.width()) + static_cast<std::size_t>(w.x)); it != planBits_.end())
+                    bits |= it->second;
             if (!bits) continue;
             bool mountain = (world_.terrainDown(w) & 0x40) != 0;
             auto row = [&](int type) { return static_cast<float>(16 * ((mountain ? 11 : type) - 1)); };
@@ -402,34 +407,79 @@ void MapView::setWorkAnimations(const Animations* anims, const ItemArchive* pict
     workPictures_ = pictures ? std::make_unique<SpriteCache>(renderer_, *pictures, spritePalette_) : nullptr;
 }
 
+// The planned road's segments, each stored at its west/north end like the
+// road layer does.
+void MapView::collectPlanBits() {
+    planBits_.clear();
+    if (!roadPlan_ || roadPlan_->size() < 2) return;
+    for (std::size_t i = 0; i + 1 < roadPlan_->size(); ++i) {
+        const NodePos a = (*roadPlan_)[i], b = (*roadPlan_)[i + 1];
+        for (int d = 0; d < kDirections; ++d) {
+            if (!(world_.neighbour(a, static_cast<Dir>(d)) == b)) continue;
+            const Dir dir = static_cast<Dir>(d);
+            const bool atA = dir == Dir::East || dir == Dir::SouthEast || dir == Dir::SouthWest;
+            const NodePos at = atA ? a : b;
+            const Dir stored = atA ? dir : opposite(dir);
+            planBits_[static_cast<std::size_t>(at.y) * static_cast<std::size_t>(world_.width()) + static_cast<std::size_t>(at.x)] |=
+                static_cast<u8>(1 << road_bits::shiftFor(stored));
+            break;
+        }
+    }
+}
+
+// Around the end of a road being built, the game's markers: on each
+// neighbour the road can go to, the slope (map 60 flat; 61..63 up and 64..66
+// down by 1, 2, 3 or more), the way back (67) on the node it came from, a flag
+// (20) where it can end at a flag of the player; the end itself (21).
 void MapView::drawRoadPlan() {
-    if (!roadPlan_ || roadPlan_->empty()) return;
+    if (!roadPlan_ || roadPlan_->empty() || !sprites_) return;
     // Nodes are wrapped map coordinates; unwrap each next to the previous one.
-    std::vector<SDL_FPoint> pts;
-    NodePos prev = roadPlan_->front();
-    int ux = prev.x, uy = prev.y;
-    for (const NodePos& n : *roadPlan_) {
-        int dx = n.x - prev.x, dy = n.y - prev.y;
+    auto unwrap = [&](NodePos from, int ux, int uy, NodePos to) {
+        int dx = to.x - from.x, dy = to.y - from.y;
         if (dx > world_.width() / 2) dx -= world_.width();
         if (dx < -world_.width() / 2) dx += world_.width();
         if (dy > world_.height() / 2) dy -= world_.height();
         if (dy < -world_.height() / 2) dy += world_.height();
-        ux += dx, uy += dy;
+        return std::pair<int, int>{ux + dx, uy + dy};
+    };
+    NodePos prev = roadPlan_->front();
+    int ux = prev.x, uy = prev.y;
+    for (const NodePos& n : *roadPlan_) {
+        std::tie(ux, uy) = unwrap(prev, ux, uy, n);
         prev = n;
-        SDL_FPoint p = nodePos(ux, uy);
-        pts.push_back({(p.x - camX_) * zoom_, (p.y - camY_) * zoom_});
     }
-    SDL_SetRenderDrawColor(renderer_, 255, 230, 60, 255);
-    for (std::size_t i = 0; i + 1 < pts.size(); ++i)
-        for (float o = -1; o <= 1; ++o) {
-            SDL_RenderLine(renderer_, pts[i].x + o, pts[i].y, pts[i + 1].x + o, pts[i + 1].y);
-            SDL_RenderLine(renderer_, pts[i].x, pts[i].y + o, pts[i + 1].x, pts[i + 1].y + o);
+    const NodePos end = roadPlan_->back();
+    const NodePos back = roadPlan_->size() >= 2 ? (*roadPlan_)[roadPlan_->size() - 2] : NodePos{-1, -1};
+    auto draw = [&](int index, SDL_FPoint p) {
+        const Sprite* s = sprites_->get(index);
+        if (!s || !s->texture) return;
+        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+    };
+    const SDL_FPoint pe = nodePos(ux, uy);
+    const int player = world_.owner(end);
+    for (int d = 0; d < kDirections; ++d) {
+        const NodePos q = world_.neighbour(end, static_cast<Dir>(d));
+        const auto [qx, qy] = unwrap(end, ux, uy, q);
+        const SDL_FPoint pq = nodePos(qx, qy);
+        if (q == back) {
+            draw(67, pq);
+            continue;
         }
-    // The current end.
-    const SDL_FPoint e = pts.back();
-    const float r = 3 * zoom_;
-    SDL_FRect box{e.x - r, e.y - r, 2 * r, 2 * r};
-    SDL_RenderFillRect(renderer_, &box);
+        if (world_.owner(q) != player || !landStepPossible(world_, end, static_cast<Dir>(d))) continue;
+        if (std::find(roadPlan_->begin(), roadPlan_->end(), q) != roadPlan_->end()) continue;  // the road cannot cross itself
+        const int delta = static_cast<int>(world_.altitude(q)) - static_cast<int>(world_.altitude(end));
+        const int slope = delta == 0 ? 60 : delta > 0 ? 60 + std::min(delta, 3) : 63 + std::min(-delta, 3);
+        if (isFlagOrBuildingAt(world_, q) && (world_.object(q) & 0xC000) == 0x8000) {
+            // Ending at a flag: the slope halfway, the flag marker on it.
+            draw(slope, {(pe.x + pq.x) / 2, (pe.y + pq.y) / 2});
+            draw(20, pq);
+        } else if (roadMayPass(world_, q)) {
+            draw(slope, pq);
+        }
+    }
+    draw(21, pe);
 }
 
 void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares) {

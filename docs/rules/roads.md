@@ -101,7 +101,16 @@ every node of the road.
 *In the port:* the carrier is a helper from the nearest storehouse; a sea
 route's carrier also takes a boat (ware 30) from that storehouse. A road
 that could not get one (no helper, or no boat) asks again in every 16-step
-dispatch until one comes. Boat carriers are drawn like other carriers. While the player is still building, an open road
+dispatch until one comes. Boat carriers are drawn like other carriers.
+
+**While building**, the road so far is drawn like a finished road (the game
+writes it as a temporary road). Around its end the game shows, on each
+neighbour the road can step to, a slope marker by the altitude change (map
+sprites 60 flat; 61, 62, 63 up by 1, 2, 3 or more; 64, 65, 66 down), on the
+node it came from the "back" arrow (67), on a flag of the player it can end
+at the slope halfway and a flag marker (20) on the flag, and on the end
+itself sprite 21. The building-site icons (the menu bar's house) may stay
+on meanwhile; they do not change what a click does. While the player is still building, an open road
 (end 0xFFFE) linked only at the start flag is used for drawing.
 
 ## Removing a road

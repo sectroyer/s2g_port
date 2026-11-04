@@ -94,6 +94,9 @@ private:
     const Animations* workAnims_ = nullptr;
     std::unique_ptr<SpriteCache> workPictures_;
     const std::vector<NodePos>* roadPlan_ = nullptr;
+    // The planned road's segments as road-layer bits (drawn like a real road).
+    std::unordered_map<std::size_t, u8> planBits_;
+    void collectPlanBits();
     int wrapX(int x) const;
     int wrapY(int y) const;
 

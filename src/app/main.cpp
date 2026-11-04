@@ -113,6 +113,7 @@ struct App {
     int fogPlayer = -1;
     std::uint64_t frame = 0;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
+    bool showSites = false;                // the menu bar's house: building sites shown (clicks as usual)
     int buildType = 0;
     s2::TextArchive names;                 // NAMES.ENG (building names: 50 + type)
     s2::TextArchive texts;                 // ONGAME.ENG (window texts)
@@ -158,6 +159,7 @@ struct Options {
     bool menu = false;       // start with the title and main menu (also without any options)
     bool classicAi = true;  // the game's own computer player (--simple-ai: the port's)
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
+    bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
     int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
@@ -187,6 +189,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--simple-ai") {
             o.classicAi = false;
+            continue;
+        }
+        if (a == "--plan-road") {
+            o.planRoad = true;
             continue;
         }
         if (a == "--menu") {
@@ -544,6 +550,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                     app->view->centerScreenOn(p.x, p.y, 1280, 800);
                     break;
                 }
+            }
+    if (opts->planRoad)
+        for (const auto& hq : app->game->headquarters())
+            if (hq.player == 0) {
+                const s2::NodePos flag = app->game->world().neighbour(hq.pos, s2::Dir::SouthEast);
+                app->roadPlan.emplace(app->game->world(), app->game->network(), 0, flag);
+                app->roadPlan->extendTo(app->game->world().wrap(flag.x - 3, flag.y + 2));
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
@@ -986,10 +999,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (auto m = app->menu.click(sx / us, sy / us, uw, uh)) {
                         switch (*m) {
                             case s2::MenuBar::Action::Map: app->showMinimap = !app->showMinimap; break;
-                            case s2::MenuBar::Action::Quality:
-                                app->buildMode = !app->buildMode;
-                                updateTitle(*app);
-                                break;
+                            case s2::MenuBar::Action::Quality: app->showSites = !app->showSites; break;
                             case s2::MenuBar::Action::Menu: app->mainMenu.open(); break;
                             case s2::MenuBar::Action::Home:
                                 for (std::size_t i = 0; i < app->game->buildings().size(); ++i) {
@@ -1269,7 +1279,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
     }
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
-    app->view->setQualityOverlay(app->buildMode ? 0 : -1);
+    app->view->setQualityOverlay(app->buildMode || app->showSites ? 0 : -1);
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);
