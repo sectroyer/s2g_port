@@ -17,6 +17,13 @@ cmake --build build -j
 ```
 
 Debug builds enable AddressSanitizer and UBSan (`-DS2_SANITIZE=OFF` to disable).
+To play, use a release build, which is about 15 times faster:
+
+```
+cmake -S . -B build-release -DCMAKE_PREFIX_PATH=/opt/local -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release -j
+build-release/src/s2g          # the introduction, the title and the main menu
+```
 
 ## Pointing the port at your game
 
