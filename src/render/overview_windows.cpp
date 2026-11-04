@@ -794,4 +794,21 @@ std::optional<MusicWindow::Action> MusicWindow::click(float x, float y, float sw
     return std::nullopt;
 }
 
+void HelpLineWindow::draw(Ui& ui, const TextArchive* texts, const std::string& text, float sw, float sh) {
+    if (!open_) return;
+    const SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, 554), this);
+    // The text line from (16, 21), as wide as the window less 32.
+    std::string t = text;
+    for (char& c : t)
+        if (c == '@' || c == '\n') c = ' ';
+    ui.text(f.x + 16, f.y + 23, t, Ui::FontSize::Small);
+}
+
+void HelpLineWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    const SDL_FRect f = frame(sw, sh);
+    *inside = open_ && hit(f, x, y);
+    if (*inside && closeHit(f, x, y)) close();
+}
+
 }  // namespace s2

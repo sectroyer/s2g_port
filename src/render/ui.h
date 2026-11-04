@@ -113,6 +113,8 @@ public:
     void helpButton(SDL_FRect window, int help);
     std::optional<int> helpAt(float x, float y) const;
     void drawTip();
+    // The tooltip of this frame (before drawTip() shows and clears it).
+    const std::string& currentTip() const { return tip_; }
 
 private:
     std::string tip_;

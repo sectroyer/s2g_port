@@ -128,6 +128,7 @@ struct App {
     s2::GameOverWindow gameOver;
     s2::SaveLoadWindow saveLoad;
     s2::TextFileWindow textFile;       // F8 the keyboard layout, F9 the ReadMe
+    s2::HelpLineWindow helpLine;       // I: the tooltip of what the pointer is over, in a window
     bool showNames = false, showStatus = false;  // C, S: the houses' names and status on the map
     std::optional<SDL_FPoint> lastPlace;          // B: where the view was before the last jump
     bool overNoted = false;
@@ -722,6 +723,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openWindow == "observe") app->observe.open({static_cast<float>(cx), static_cast<float>(cy)}, 40, 40);
     if (opts->openWindow == "help")
         if (auto d = app->vfs->tryRead("DATA/ONLINE/HELP0000.ENG")) app->textFile.openHelp(ongameText(*app, 183), *d, 280);
+    if (opts->openWindow == "helpline") app->helpLine.toggle();
     if (opts->openWindow == "fast") app->speed = 2, app->cheat = true;
     if (opts->openWindow == "start") app->start->show(s2::StartScreens::Screen::Main);
     if (opts->openWindow == "options") app->options.open();
@@ -1276,6 +1278,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->roadPlan.reset();
                     } else if (app->textFile.isOpen()) app->textFile.close();
                     else if (app->observe.isOpen()) app->observe.close();
+                    else if (app->helpLine.isOpen()) app->helpLine.close();
                     else if (app->musicWindow.isOpen()) app->musicWindow.close();
                     else if (app->post.isOpen()) app->post.close();
                     else if (app->expedition.isOpen()) app->expedition.close();
@@ -1303,10 +1306,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (app->post.isOpen()) app->post.close();
                     else app->post.open();
                     break;
-                case SDLK_I:  // (the port's own: the inventory)
-                    if (app->inventory.isOpen()) app->inventory.close();
-                    else app->inventory.open();
-                    break;
+                case SDLK_I: app->helpLine.toggle(); break;  // the game's help line
                 case SDLK_H: {
                     int w = 0, h = 0;
                     SDL_GetRenderOutputSize(app->renderer, &w, &h);
@@ -1652,6 +1652,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 if (app->textFile.isOpen()) {
                     app->textFile.click(ux, uy, uw, uh, &inside);
+                    if (inside) break;
+                }
+                if (app->helpLine.isOpen()) {
+                    app->helpLine.click(ux, uy, uw, uh, &inside);
                     if (inside) break;
                 }
                 if (app->musicWindow.isOpen()) {
@@ -2114,6 +2118,10 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             if (kTips[i] >= 0 && app->texts.strings.size() > static_cast<std::size_t>(kTips[i]) && app->texts.strings[static_cast<std::size_t>(kTips[i])])
                 app->ui->tip(mapWindowButton(f, i), *app->texts.strings[static_cast<std::size_t>(kTips[i])]);
         }
+    }
+    {
+        const float us = app->ui->scale();
+        app->helpLine.draw(*app->ui, &app->texts, app->ui->currentTip(), static_cast<float>(w) / us, static_cast<float>(h) / us);
     }
     app->ui->drawTip();
     if (app->screenshotPath) {

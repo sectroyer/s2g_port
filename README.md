@@ -101,6 +101,7 @@ The keys are the original game's (its own list: F8 in the game):
 | F10 / F11 | the CD player / the MIDI player (also in the options; on a Mac F11 may show the desktop: Fn-F11, or the options) |
 | V | acceleration: double speed on or off (the game's cheat, *winter*, then Alt+1 … 6: 1, 2, 5, 10, 25 or 100 times) |
 | Z (or Y) | the game's zoom: the view at twice its size, or back |
+| I | the game's help line: a small window showing the tooltip of what the pointer is over |
 | F12 | the options |
 | arrows, + / - | scroll, zoom |
 
@@ -108,14 +109,12 @@ S2G_Port's own:
 
 | Key | |
 |---|---|
-| I | the inventory |
 | T | the statistics |
 | F5 / F6 | quick save / quick load |
 | F3, [ ], click | build mode: pick a building type, place it |
 | Backspace | take back the last piece of a road being laid out |
 | Page Up / Down | scroll a text window |
 
-Still to come: I (the game's info window).
 
 ## Tools
 

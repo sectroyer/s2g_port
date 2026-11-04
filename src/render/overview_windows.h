@@ -272,6 +272,22 @@ private:
     int top_ = 0;
 };
 
+// The game's help line (I, 554): a small window that shows the tooltip of
+// whatever the pointer is over, where it stays.
+class HelpLineWindow : public Movable {
+public:
+    void toggle() { open_ = !open_; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void draw(Ui& ui, const TextArchive* texts, const std::string& text, float sw, float sh);
+    void click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 280, kH = 50;
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, sh - kH - 100), kW, kH}); }
+    bool open_ = false;
+};
+
 // The inventory: wares or people in all of the player's storehouses
 // together.
 class InventoryWindow : public Movable {
