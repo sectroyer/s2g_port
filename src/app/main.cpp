@@ -92,6 +92,7 @@ struct App {
     s2::StatisticsWindow stats;
     s2::MainMenuWindow mainMenu;
     s2::OptionsWindow options;
+    s2::AttackWindow attackWin;
     bool effectsOn = true, musicOn = true;
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -502,6 +503,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
+    if (opts->openWindow == "attack")
+        for (const s2::Building& b : app->game->buildings())
+            if (b.used && b.player != 0 && !app->attackWin.isOpen()) app->attackWin.open({b.pos[0], b.pos[1]});
     if (opts->openWindow == "inventory") app->inventory.open();
     if (opts->openWindow == "buildings") app->buildingList.open(false);
     if (opts->openWindow == "productivity") app->buildingList.open(true);
@@ -935,6 +939,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     if (inside) break;
                 }
+                if (app->attackWin.isOpen()) {
+                    if (auto a = app->attackWin.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*a);
+                    if (inside) break;
+                }
                 if (app->inventory.isOpen()) {
                     app->inventory.click(ux, uy, uw, uh, &inside);
                     if (inside) break;
@@ -982,7 +990,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b) game.submit(s2::cmd::DestroyBuilding{0, {b->pos[0], b->pos[1]}});
                             break;
                         case s2::InfoWindow::Action::Attack:
-                            if (b) game.submit(s2::cmd::Attack{0, {b->pos[0], b->pos[1]}, 10});
+                            if (b) app->attackWin.open({b->pos[0], b->pos[1]});
                             break;
                         case s2::InfoWindow::Action::NextPage: break;  // handled by the window
                     }
@@ -1100,6 +1108,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
+        app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
     }
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

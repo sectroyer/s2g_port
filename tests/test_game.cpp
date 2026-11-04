@@ -647,6 +647,7 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     for (int t = 0; t < 8000 && !g.buildings()[own].occupied; ++t) g.tick();
     REQUIRE(g.buildings()[own].occupied);
     g.buildingForTesting(own).soldiers = {0, 0, 0, 0, 3};
+    CHECK(g.attackersAvailable(0, guard) == 2);
     g.submit(cmd::Attack{0, guard, 10});
     g.tick();
     // The guardhouse keeps one: two generals go.

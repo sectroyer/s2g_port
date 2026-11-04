@@ -139,7 +139,8 @@ The game's rules:
   Its defenders that are outside still count as its own.
 
 *In the port:*
-- An attack (`Attack` command; Alt+click in the app) takes soldiers from
+- An attack (`Attack` command; the attack window from an enemy building's
+  window, or Alt+click in the app) takes soldiers from
   the player's occupied military buildings in rings 2..47 around the
   target, nearest first (the headquarters sends none). Each building gives
   (its soldiers − 1) × the attackers setting / 100, the strongest or the
@@ -177,5 +178,6 @@ Still to do:
 - destroying objects on land that is lost;
 - fight animations;
 - defenders sent by neighbouring buildings (the defenders setting);
-- the attack window's count of available soldiers (farther buildings
-  count less).
+- the game's own count in the attack window, where farther buildings count
+  less (the port shows what an attack would take: the sum of the
+  buildings' shares within range).

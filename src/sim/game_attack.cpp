@@ -70,6 +70,20 @@ void Game::attack(const cmd::Attack& a) {
     }
 }
 
+int Game::attackersAvailable(int player, NodePos target) const {
+    NodePos tp = world_.wrap(target.x, target.y);
+    int n = 0;
+    for (const Building& b : buildings_) {
+        if (!b.used || !b.finished || !b.occupied || b.player != player || !buildingType(b.type).military()) continue;
+        const int d = world_.distance({b.pos[0], b.pos[1]}, tp);
+        if (d < 2 || d > kAttackRange) continue;
+        int inside = 0;
+        for (int k : b.soldiers) inside += k;
+        if (inside >= 2) n += (inside - 1) * settings(player).military[kAttackers] / 100;
+    }
+    return n;
+}
+
 void Game::sendSoldierHome(Figure& f) {
     f.state = FigureState::SoldierHome;
     f.hunter = kNone;

@@ -261,6 +261,10 @@ public:
     // The values of a sample taken now.
     StatSample currentSample(int player) const;
 
+    // How many soldiers an attack by `player` on the building at `target`
+    // could take now (what the attack window shows).
+    int attackersAvailable(int player, NodePos target) const;
+
     // A player's economy settings (distribution, transport order, tools).
     const PlayerSettings& settings(int player) const { return settings_[static_cast<std::size_t>(player & 7)]; }
 

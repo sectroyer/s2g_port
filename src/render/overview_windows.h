@@ -48,6 +48,26 @@ private:
     bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
 };
 
+// The attack window for an enemy building: how many soldiers to send (up to
+// what is available), strong or weak ones first, and the attack.
+class AttackWindow {
+public:
+    void open(NodePos target) { open_ = true, target_ = target, count_ = 1, strong_ = true; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);
+    // The attack, when its button was clicked.
+    std::optional<cmd::Attack> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 240, kH = 150;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    static SDL_FRect button(SDL_FRect f, int i);  // 0 less, 1 more, 2 strong, 3 weak, 4 attack
+    bool open_ = false, strong_ = true;
+    NodePos target_{};
+    int count_ = 1;
+};
+
 // The inventory: wares or people in all of the player's storehouses
 // together.
 class InventoryWindow {

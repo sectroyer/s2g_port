@@ -165,4 +165,66 @@ std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float 
     return std::nullopt;
 }
 
+SDL_FRect AttackWindow::button(SDL_FRect f, int i) {
+    const float x0 = f.x + Ui::kSideWidth + 6, y0 = f.y + Ui::kTitleHeight + 30, w = kW - 2 * Ui::kSideWidth - 12;
+    switch (i) {
+        case 0: return {x0, y0, 36, 26};
+        case 1: return {x0 + w - 36, y0, 36, 26};
+        case 2: return {x0, y0 + 32, w / 2 - 2, 24};
+        case 3: return {x0 + w / 2 + 2, y0 + 32, w / 2 - 2, 24};
+        default: return {x0, y0 + 62, w, 26};
+    }
+}
+
+// Texts (ONGAME.ENG): 236 attack, 265 no attack possible, 266 number of
+// attackers, 267/268 strong/weak attackers, 271 to the attack.
+void AttackWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, 236));
+    const int available = game.attackersAvailable(viewer, target_);
+    count_ = std::clamp(count_, available > 0 ? 1 : 0, available);
+    const float x0 = f.x + Ui::kSideWidth + 6, y0 = f.y + Ui::kTitleHeight + 6;
+    if (available == 0) {
+        ui.text(x0, y0 + 40, gameText(texts, 265));
+        return;
+    }
+    ui.text(x0, y0 + 4, gameText(texts, 266));
+    for (int i = 0; i < 5; ++i) {
+        SDL_FRect r = button(f, i);
+        const bool on = (i == 2 && strong_) || (i == 3 && !strong_);
+        ui.button(r, i < 2 || i == 4 || on ? kBackGreen : kBackStone, on);
+        std::string label = i == 0 ? "-" : i == 1 ? "+" : gameText(texts, static_cast<std::size_t>(i == 2 ? 267 : i == 3 ? 268 : 271));
+        const auto fs = i < 2 ? Ui::FontSize::Large : Ui::FontSize::Small;
+        ui.text(r.x + (r.w - ui.textWidth(label, fs)) / 2, r.y + (i < 2 ? 5 : 8), label, fs);
+    }
+    const std::string n = std::to_string(count_) + " / " + std::to_string(available);
+    SDL_FRect l = button(f, 0);
+    ui.text(f.x + (f.w - ui.textWidth(n)) / 2, l.y + 6, n);
+}
+
+std::optional<cmd::Attack> AttackWindow::click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (!*inside) return std::nullopt;
+    if (closeHit(f, x, y)) {
+        close();
+        return std::nullopt;
+    }
+    const int available = game.attackersAvailable(viewer, target_);
+    if (hit(button(f, 0), x, y)) count_ = std::max(1, count_ - 1);
+    else if (hit(button(f, 1), x, y)) count_ = std::min(available, count_ + 1);
+    else if (hit(button(f, 2), x, y)) strong_ = true;
+    else if (hit(button(f, 3), x, y)) strong_ = false;
+    else if (hit(button(f, 4), x, y) && available > 0) {
+        close();
+        cmd::Attack a{viewer, target_, std::min(count_, available)};
+        a.strong = strong_;
+        return a;
+    }
+    return std::nullopt;
+}
+
 }  // namespace s2
