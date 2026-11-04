@@ -101,10 +101,12 @@ The unlimited play maps are in `DATA/MAPS3` (the game's own),
 *In the port:* the title (click to go on), the main menu (campaign,
 continue, load the quick save, unlimited play, quit), the campaign's
 chapters (the open ones can be played) and unlimited play (a map and its
-players; player 1 is the human player, the others computer players; and
+players and each player's leader (NAMES.ENG 250..261: three per nation,
+Romans, Vikings, Japanese, Africans; the leader sets the nation and the
+computer player's difficulty); player 1 is the human player, the others
+computer players; and
 the objective, see [../rules/objectives.md](../rules/objectives.md)). Esc
-in a game opens the main menu. The players' nations and the introduction and
-credits are not there yet.
+in a game opens the main menu. The introduction and credits are not there yet.
 
 ## Options
 

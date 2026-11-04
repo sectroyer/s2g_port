@@ -28,6 +28,7 @@ public:
         std::string map;                 // FreeGame: the map file
         std::array<bool, 7> players{};   // FreeGame: which of the map's players take part
         int objective = 0;               // FreeGame: 0 none, 1 three quarters of the land, 2 total domination
+        std::array<int, 7> leaders{};    // FreeGame: each player's leader (0..11: three per nation)
     };
 
     StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
@@ -43,7 +44,8 @@ public:
     void setCanContinue(bool c) { canContinue_ = c; }
 
     // Screen size in UI pixels.
-    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    // `texts`: ONGAME.ENG; `names`: NAMES.ENG (the leaders, 250..261).
+    void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh);
     std::optional<Action> click(float x, float y, float sw, float sh);
 
 private:
@@ -51,6 +53,7 @@ private:
         std::string path, title;
         int width = 0, height = 0, players = 0;
         std::array<bool, 7> hasPlayer{};
+        std::array<int, 7> nation{};
     };
     struct Button {
         SDL_FRect r;
@@ -72,6 +75,8 @@ private:
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;
     std::array<bool, 7> inGame_{};
+    std::array<int, 7> leaders_{};
+    void pickMap(int i);
     int objective_ = 0;
     std::unordered_map<int, SDL_Texture*> pictures_;
 };

@@ -27,7 +27,7 @@ byte offset n. The table comes from the player's leader (one of 12
 characters, each with a portrait and a nation): leaders 0..11 play with
 tables 0, 2, 1, 0, 3, 1, 1, 0, 2, 3, 2, 0. Missions name the leader of each
 computer player (`GLOBAL_ADD_COMPUTER_PLAYER player, leader`); in unlimited
-play the port uses table 0, as there is no leader choice yet.
+play each player's leader is chosen on the setup screen.
 
 ## Jobs
 

@@ -17,7 +17,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 // Button ids.
 enum : int {
     kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective,
-    kChapter = 100, kMapItem = 200, kPlayerItem = 300,
+    kChapter = 100, kMapItem = 200, kPlayerItem = 300, kLeaderItem = 320,
 };
 
 std::string gameText(const TextArchive* t, int i) {
@@ -78,13 +78,21 @@ void StartScreens::loadMaps() {
             for (std::size_t p = 0; p < 7; ++p) {
                 int hx = d[56 + 2 * p] | d[57 + 2 * p] << 8;
                 m.hasPlayer[p] = hx != 0xFFFF;
+                m.nation[p] = d[85 + p] & 3;
                 m.players += m.hasPlayer[p];
             }
             maps_.push_back(std::move(m));
         }
     }
-    selectedMap_ = 0;
-    if (!maps_.empty()) inGame_ = maps_[0].hasPlayer;
+    if (!maps_.empty()) pickMap(0);
+}
+
+// A map's players, each with a leader of the map's nation for it.
+void StartScreens::pickMap(int i) {
+    selectedMap_ = i;
+    const MapEntry& m = maps_[static_cast<std::size_t>(i)];
+    inGame_ = m.hasPlayer;
+    for (std::size_t p = 0; p < 7; ++p) leaders_[p] = 3 * m.nation[p] + static_cast<int>(p % 3);
 }
 
 SDL_Texture* StartScreens::picture(int number) {
@@ -153,10 +161,13 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
                 const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
                 for (int p = 0; p < 7; ++p) {
                     if (!m.hasPlayer[static_cast<std::size_t>(p)]) continue;
-                    Button bt{{px, y, 200, kButtonH}, -1, {}, kPlayerItem + p};
+                    Button bt{{px, y, 96, kButtonH}, -1, {}, kPlayerItem + p};
                     bt.selected = inGame_[static_cast<std::size_t>(p)];
                     bt.enabled = p != 0;  // player 0 is the human player
                     b.push_back(bt);
+                    Button lead{{px + 100, y, 100, kButtonH}, -1, {}, kLeaderItem + p};
+                    lead.selected = inGame_[static_cast<std::size_t>(p)];
+                    b.push_back(lead);
                     y += kButtonH + 4;
                 }
             }
@@ -169,7 +180,7 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
     return b;
 }
 
-void StartScreens::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
+void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
     if (screen_ == Screen::None) return;
     // The picture: the title, the menu, the campaign's gate, the map choice.
     int pic = 10;
@@ -196,13 +207,14 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     for (const Button& bt : layout(sw, sh)) {
         const bool small = bt.r.h < kButtonH;
         const bool isMap = bt.id >= kMapItem && bt.id < kPlayerItem;
-        const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) ? bt.selected : bt.enabled;
+        const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
         ui.button(bt.r, green ? kBackGreen : kBackStone, bt.selected);
         std::string label = bt.text >= 0 ? gameText(texts, bt.text) : bt.label;
         if (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) {
             const int p = bt.id - kPlayerItem;
-            label = withNumber(gameText(texts, 349), p + 1) + ": " + gameText(texts, p == 0 ? 351 : bt.selected ? 418 : 419);
+            label = withNumber(gameText(texts, 349), p + 1);
         }
+        if (bt.id >= kLeaderItem && bt.id < kLeaderItem + 7) label = gameText(names, 250 + leaders_[static_cast<std::size_t>(bt.id - kLeaderItem)]);
         if (bt.id == kObjective) label = gameText(texts, 384) + ": " + gameText(texts, 385 + objective_);
         const auto fs = small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
         ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + (small ? 2 : 5), label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
@@ -238,6 +250,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
                 a.map = maps_[static_cast<std::size_t>(selectedMap_)].path;
                 a.players = inGame_;
                 a.objective = objective_;
+                a.leaders = leaders_;
                 return a;
             }
             default: break;
@@ -252,9 +265,13 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             v = !v;
             return std::nullopt;
         }
+        if (bt.id >= kLeaderItem && bt.id < kLeaderItem + 7) {
+            auto& l = leaders_[static_cast<std::size_t>(bt.id - kLeaderItem)];
+            l = (l + 1) % 12;
+            return std::nullopt;
+        }
         if (bt.id >= kMapItem && bt.id < kMapItem + static_cast<int>(maps_.size())) {
-            selectedMap_ = bt.id - kMapItem;
-            inGame_ = maps_[static_cast<std::size_t>(selectedMap_)].hasPlayer;
+            pickMap(bt.id - kMapItem);
             return std::nullopt;
         }
     }

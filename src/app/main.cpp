@@ -116,6 +116,7 @@ struct App {
     std::string baseTitle;
     std::string mapPath;  // the map the game was started on
     bool classicAi = true;  // computer players are the game's own (else the port's)
+    std::array<int, 7> leaders = {-1, -1, -1, -1, -1, -1, -1};  // unlimited play: each player's leader
     std::unique_ptr<s2::StartScreens> start;
     float pressX = 0, pressY = 0;
     bool pressed = false;
@@ -596,6 +597,10 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
         app.view.reset();
         app.minimap.reset();
         app.map = s2::parseMap(app.vfs->read(mapPath));
+        // Unlimited play: the leaders' nations (three leaders per nation).
+        if (players)
+            for (std::size_t p = 0; p < 7; ++p)
+                if (app.leaders[p] >= 0) app.map.nation[p] = app.leaders[p] / 3;
         if (players) {
             auto& type = app.map.layers[s2::MapFile::ObjectType];
             auto& idx = app.map.layers[s2::MapFile::ObjectIndex];
@@ -653,6 +658,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
 }
 
 bool loadMission(App& app, int n) {
+    app.leaders.fill(-1);
     std::vector<s2::RtxCommand> script;
     std::string mapPath;
     try {
@@ -702,7 +708,9 @@ void loadOptions(App& app) {
 
 // A computer player: the game's own, or the port's simpler one.
 void addComputer(App& app, int player) {
-    if (app.classicAi) app.game->startClassicAi(player, s2::leaderDifficulty(app.game->missionLeader(player)));
+    int leader = app.game->missionLeader(player);
+    if (leader < 0 && player < 7) leader = app.leaders[static_cast<std::size_t>(player)];
+    if (app.classicAi) app.game->startClassicAi(player, s2::leaderDifficulty(leader));
     else app.computers.emplace_back(player);
 }
 
@@ -843,6 +851,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case Kind::Load: started = loadGameFrom(*app, quickSavePath()); break;
                     case Kind::Campaign: started = loadMission(*app, a->mission); break;
                     case Kind::FreeGame:
+                        app->leaders = a->leaders;
                         started = setupGame(*app, a->map, {}, &a->players);
                         if (started) app->game->setObjective(static_cast<s2::Game::Objective>(a->objective));
                         break;
@@ -1089,7 +1098,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
     if (app->start->screen() != s2::StartScreens::Screen::None) {
         // The start screens; the game (if any) waits.
-        app->start->draw(*app->ui, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+        app->start->draw(*app->ui, &app->texts, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
         app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);  // no catching up afterwards
         if (app->screenshotPath) {
             bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
