@@ -19,6 +19,7 @@ constexpr int kIconRemove = 40;    // red cross
 constexpr int kIconGeologist = 20; // a settler: send a geologist
 constexpr int kIconScout = 96;     // a scout: send scouts
 constexpr int kIconPeople = 20;    // the same settler: the people page
+constexpr int kIconHelp = 225;    // IO.DAT: a question mark
 constexpr int kJobIcons = 2300;    // map archive: one picture per job
 // The reserve page: the ranks' pictures on their background (map archive),
 // less and more (IO.DAT) on red and green buttons.
@@ -75,7 +76,9 @@ void InfoWindow::layout(const Game& game, int viewer) {
             if (info.military() || b.type == kBuildingHeadquarters) buttons = {{Action::Attack, kIconAttack}};
             rows = 1;
         } else {
-            if (b.type != kBuildingHeadquarters) buttons = {{Action::Demolish, kIconDemolish}};
+            // The game's help on the building (a question mark), then demolish.
+            buttons = {{Action::Help, kIconHelp}};
+            if (b.type != kBuildingHeadquarters) buttons.push_back({Action::Demolish, kIconDemolish});
             if (info.category() == 2 && b.finished) {
                 rows = 8;  // the stock: 31 wares or 30 jobs in rows of 4
                 buttons.insert(buttons.begin(), {Action::NextPage, kIconPeople});
@@ -228,6 +231,7 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
             case Action::SelectAll: tipText = 553; break;
             case Action::ReserveLess:
             case Action::ReserveMore: break;  // (not bottom buttons)
+            case Action::Help: tipText = 183; break;
         }
         if (tipText >= 0) ui.tip(bt.r, gameName(texts, static_cast<std::size_t>(tipText)));
         // The next page's picture: people, then (the headquarters) the reserve, then wares.

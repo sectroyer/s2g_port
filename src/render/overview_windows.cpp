@@ -648,6 +648,7 @@ std::optional<NodePos> PostWindow::press(int b) {
 
 void TextFileWindow::open(std::string title, const Bytes& file) {
     open_ = true, title_ = std::move(title), top_ = 0;
+    w_ = kW, h_ = kH, wrap_ = false;
     lines_.assign(1, std::string());
     for (u8 c : file) {
         if (c == '\r' || c == 0x1A) continue;  // carriage returns, the DOS end-of-file mark
@@ -656,6 +657,11 @@ void TextFileWindow::open(std::string title, const Bytes& file) {
         else lines_.back() += static_cast<char>(c);
     }
     while (!lines_.empty() && lines_.back().empty()) lines_.pop_back();
+}
+
+void TextFileWindow::openHelp(std::string title, const Bytes& file, float width) {
+    open(std::move(title), file);
+    w_ = width, h_ = kH, wrap_ = true;
 }
 
 void TextFileWindow::scrollBy(int lines) {
@@ -670,6 +676,30 @@ bool TextFileWindow::scroll(int lines, float x, float y, float sw, float sh) {
 
 void TextFileWindow::draw(Ui& ui, float sw, float sh) {
     if (!open_) return;
+    if (wrap_) {
+        // Words wrapped to the width, the window as high as the text.
+        const float width = w_ - 2 * Ui::kSideWidth - 12;
+        std::vector<std::string> out;
+        for (const std::string& l : lines_) {
+            std::string line, word;
+            auto flush = [&] {
+                if (word.empty()) return;
+                const std::string c = line.empty() ? word : line + " " + word;
+                if (!line.empty() && ui.textWidth(c) > width) out.push_back(line), line = word;
+                else line = c;
+                word.clear();
+            };
+            for (char ch : l) {
+                if (ch == ' ') flush();
+                else word += ch;
+            }
+            flush();
+            out.push_back(line);
+        }
+        lines_ = std::move(out);
+        h_ = std::min(kH, Ui::kTitleHeight + Ui::kBottomHeight + 12 + kLine * static_cast<float>(lines_.size()));
+        wrap_ = false;
+    }
     const SDL_FRect f = frame(sw, sh);
     ui.window(f, title_, this);
     const float x = f.x + Ui::kSideWidth + 6, y0 = f.y + Ui::kTitleHeight + 4;

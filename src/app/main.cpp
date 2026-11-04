@@ -720,6 +720,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "observe") app->observe.open({static_cast<float>(cx), static_cast<float>(cy)}, 40, 40);
+    if (opts->openWindow == "help")
+        if (auto d = app->vfs->tryRead("DATA/ONLINE/HELP0000.ENG")) app->textFile.openHelp(ongameText(*app, 183), *d, 280);
     if (opts->openWindow == "fast") app->speed = 2, app->cheat = true;
     if (opts->openWindow == "start") app->start->show(s2::StartScreens::Screen::Main);
     if (opts->openWindow == "options") app->options.open();
@@ -1726,6 +1728,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b) app->action.openAttack(game, 0, {b->pos[0], b->pos[1]}, sx / us, sy / us);
                             break;
                         case s2::InfoWindow::Action::NextPage: break;  // handled by the window
+                        case s2::InfoWindow::Action::Help:
+                            // The game's help text on the building type (DATA/ONLINE/HELPnnnn).
+                            if (b) {
+                                char path[40];
+                                std::snprintf(path, sizeof path, "DATA/ONLINE/HELP%04d.ENG", b->type);
+                                if (auto d = app->vfs->tryRead(path)) app->textFile.openHelp(ongameText(*app, 183), *d, 280);
+                            }
+                            break;
                         case s2::InfoWindow::Action::ReserveLess:
                         case s2::InfoWindow::Action::ReserveMore: {
                             const s2::Building& hq = app->game->buildings()[app->info.building()];

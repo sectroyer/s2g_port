@@ -263,3 +263,15 @@ quarter, a half, three quarters and all of those available, or 1–4) side
 by side in 112 pixels from (3, 83); and the attack (25, red) at (117, 83),
 59×32. With none available it says *No attack possible!* (265).
 
+## Help
+
+The question mark (IO.DAT 225) in a building's window opens the game's
+help on it: `DATA/ONLINE/HELPnnnn.ENG`, nnnn the building type, in a text
+window titled *What is this?* (183), 280 pixels wide. The windows' help
+texts are HELP1000–1010, each with its window's size in a table of the
+game's (12 bytes each: the file, width, height, the title 183): the
+military options 240×120, the merchandise statistics 260×164, the military
+settings 330×270, the comparison 260×160, the ship register 260×145, the
+tools 290×100, the distribution 290×100, the post 290×100, the building
+statistics, the transport and the inventory 320×100.
+

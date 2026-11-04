@@ -248,6 +248,9 @@ private:
 class TextFileWindow : public Movable {
 public:
     void open(std::string title, const Bytes& file);
+    // The game's help texts: words wrapped to a window `width` wide, as
+    // high as the text needs.
+    void openHelp(std::string title, const Bytes& file, float width);
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     void draw(Ui& ui, float sw, float sh);
@@ -258,9 +261,11 @@ public:
 
 private:
     static constexpr float kW = 440, kH = 340, kLine = 14;
-    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    int rows() const { return static_cast<int>((kH - Ui::kTitleHeight - Ui::kBottomHeight - 8) / kLine); }
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - w_) / 2), std::max(4.0f, (sh - h_) / 2), w_, h_}); }
+    int rows() const { return static_cast<int>((h_ - Ui::kTitleHeight - Ui::kBottomHeight - 8) / kLine); }
     void scrollBy(int lines);
+    float w_ = kW, h_ = kH;
+    bool wrap_ = false;  // the lines still to be wrapped (on the first draw)
     bool open_ = false;
     std::string title_;
     std::vector<std::string> lines_;
