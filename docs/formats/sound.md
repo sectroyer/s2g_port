@@ -57,12 +57,12 @@ Effect n is `SOUND.LST` item n + 50 (slots 51–114 hold effects 1–64).
 
 **Ambient sounds** depend on what is on screen. While drawing, the game
 counts visible trees, ducks (animal species 6), sheep (species 8), water
-triangles (terrain groups 7 and 8) and one more kind of object. Then:
+triangles (terrain groups 7 and 8) and the pigs it draws at pig farms. Then:
 
 | count | threshold | effect |
 |---|---|---|
 | ducks | 1 | 0x2D |
-| (a building part, not identified yet) | 1 | 0x24, 0x2A or 0x2B |
+| pigs | 1 | 0x24, 0x2A, 0x2B, or none |
 | trees | 2 | 0x25–0x29 (0x29 twice as likely) |
 | water | 3 | 0x30, 0x31, 0x32, or none |
 | sheep | 3 | 0x2C |

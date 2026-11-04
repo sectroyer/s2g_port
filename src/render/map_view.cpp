@@ -645,6 +645,22 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         if (sprites_ && e[0] && b.workerHome && b.waiting)
             at(sprites_->get(700 + 8 * (id & 3) + ((animFrame_ + id) & 7)), p.x + e[1], p.y + e[2]);
         if (sprites_ && e[3]) at(sprites_->get(740 + ((animFrame_ + id) & 7), kPlayerColorBase + 4 * (b.player % 7)), p.x + e[4], p.y + e[5]);
+        // A pig farm's pigs: one more for every 15 points of productivity (at
+        // most 5), each with its shadow, at the nation's places (map 2100+).
+        if (sprites_ && b.type == 7) {
+            static constexpr std::int8_t kPigAt[4][5][2] = {{{-17, 0}, {-25, 11}, {-8, 8}, {-18, 21}, {2, 20}},
+                                                            {{8, -5}, {25, -13}, {-11, 7}, {-31, 12}, {-13, 16}},
+                                                            {{-16, -1}, {-36, -2}, {-34, 7}, {-16, 11}, {-22, 21}},
+                                                            {{2, -9}, {-17, 3}, {16, 2}, {-26, 14}, {-6, 13}}};
+            const int n = b.productivity / 15;
+            const int frame = static_cast<int>(animFrame_);
+            for (int i = 0; i < 5 && i <= n; ++i) {
+                const float x = p.x + kPigAt[nation][i][0], y = p.y + kPigAt[nation][i][1];
+                at(sprites_->get(i ? 2161 : 2160), x, y);
+                at(sprites_->get(i ? 2112 + (12 * i + frame) % 48 : 2100 + frame % 12), x, y);
+                ++visible_.pigs;
+            }
+        }
     }
     // A workshop at work: its animation frame (ROM_BOBS picture) over the building.
     if (b.animating && workAnims_ && workPictures_ && b.animIndex < workAnims_->records.size()) {

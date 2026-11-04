@@ -158,6 +158,7 @@ struct Options {
     bool menu = false;       // start with the title and main menu (also without any options)
     bool classicAi = true;  // the game's own computer player (--simple-ai: the port's)
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
+    int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
     int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
@@ -241,6 +242,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--open") o.openWindow = *v;
         else if (a == "--start-screen") o.startScreen = std::stoi(*v);
         else if (a == "--free-game") o.freeGame = *v;
+        else if (a == "--show-building") o.showBuilding = std::stoi(*v);
         else if (a == "--center") {
             int x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%d,%d", &x, &y) != 2) return std::nullopt;
@@ -526,6 +528,22 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         fillCampaign(*app);
         app->campaign.open();
     }
+    if (opts->showBuilding >= 0)
+        for (const auto& hq : app->game->headquarters())
+            if (hq.player == 0) {
+                bool placed = false;
+                for (int k = 0; k < 15 * 15 && !placed; ++k) {
+                    const s2::NodePos p = app->game->world().wrap(hq.pos.x - 7 + k % 15, hq.pos.y - 7 + k / 15);
+                    if (app->game->world().owner(p) != 0 || !app->game->buildingFits(p, opts->showBuilding)) continue;
+                    placed = true;
+                    app->game->submit(s2::cmd::PlaceBuilding{0, p, opts->showBuilding});
+                    app->game->tick();
+                    s2::Building& b = app->game->buildingForTesting(static_cast<s2::u16>(app->game->buildings().size() - 1));
+                    b.finished = true, b.productivity = 100;
+                    app->view->centerScreenOn(p.x, p.y, 1280, 800);
+                    break;
+                }
+            }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
     if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app));
@@ -1209,7 +1227,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->game->tick();
         if (app->sound && app->effectsOn) {
             const auto& v = app->view->visible();
-            app->sound->ambient(v.trees, v.ducks, v.sheep, v.water);
+            app->sound->ambient(v.trees, v.ducks, v.sheep, v.water, v.pigs);
         }
     }
     if (app->music) app->music->update();

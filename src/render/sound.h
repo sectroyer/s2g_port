@@ -21,9 +21,9 @@ public:
     bool ok() const { return device_ != 0; }
 
     // The game's ambient sounds, once per game step, from what is on screen:
-    // ducks, forest birds, waves, sheep. Each kind plays now and then, more
+    // ducks, pigs, forest birds, waves, sheep. Each kind plays now and then, more
     // often the more of it is visible.
-    void ambient(int trees, int ducks, int sheep, int water);
+    void ambient(int trees, int ducks, int sheep, int water, int pigs);
     void play(int effect);
     // Volume 0..100.
     void setVolume(int v);

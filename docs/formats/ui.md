@@ -125,6 +125,23 @@ is on), sets the effects' and the music's volume (sliders), goes back to
 the main menu or quits. The switches and volumes are kept in `options.dat`
 in the user's data folder.
 
+## Pigs at pig farms
+
+A finished pig farm is drawn with its pigs: one more for every 15 points of
+productivity, at most 5. Pig 0 is map sprite `2100 + (step / 2) % 12` with
+shadow 2160; pigs 1..4 are `2112 + (12 i + step / 2) % 48` with shadow 2161.
+Where they stand, relative to the building, per nation (Romans, Vikings,
+Japanese, Africans):
+
+| pig | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Romans | −17,0 | −25,11 | −8,8 | −18,21 | 2,20 |
+| Vikings | 8,−5 | 25,−13 | −11,7 | −31,12 | −13,16 |
+| Japanese | −16,−1 | −36,−2 | −34,7 | −16,11 | −22,21 |
+| Africans | 2,−9 | −17,3 | 16,2 | −26,14 | −6,13 |
+
+The pigs drawn count for the ambient sounds (see [sound.md](sound.md)).
+
 ## Building icons
 
 `MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in

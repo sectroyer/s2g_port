@@ -49,7 +49,7 @@ public:
 
     // What was on screen in the last frame, for the ambient sounds.
     struct Visible {
-        int trees = 0, ducks = 0, sheep = 0, water = 0;  // water: triangles
+        int trees = 0, ducks = 0, sheep = 0, water = 0, pigs = 0;  // water: triangles
     };
     const Visible& visible() const { return visible_; }
     // Node closest to a screen point (accounts for altitude), or nullopt.

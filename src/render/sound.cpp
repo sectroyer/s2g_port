@@ -41,7 +41,7 @@ unsigned SoundPlayer::random(unsigned n) {
     return rng_ % (n + 1);
 }
 
-void SoundPlayer::ambient(int trees, int ducks, int sheep, int water) {
+void SoundPlayer::ambient(int trees, int ducks, int sheep, int water, int pigs) {
     // The game's chance: 1 in 51, rising to 1 in 8 as the count passes 3, 6,
     // 9 and 12 times the kind's threshold.
     auto chance = [&](int count, int threshold) {
@@ -54,6 +54,12 @@ void SoundPlayer::ambient(int trees, int ducks, int sheep, int water) {
         return random(n) == 0;
     };
     if (chance(ducks, 1)) return play(0x2D);
+    if (chance(pigs, 1)) {
+        static constexpr int kPigs[3] = {0x24, 0x2A, 0x2B};
+        unsigned r = random(3);
+        if (r < 3) play(kPigs[r]);
+        return;
+    }
     if (chance(trees, 2)) {
         static constexpr int kBirds[6] = {0x25, 0x26, 0x27, 0x28, 0x29, 0x29};
         return play(kBirds[random(5)]);
