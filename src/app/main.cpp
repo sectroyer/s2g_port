@@ -1321,6 +1321,17 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->lastPlace = here;
                     }
                     break;
+                case SDLK_Z:
+                case SDLK_Y: {
+                    // The game's zoom: the view at twice its size, or back (kept centred).
+                    int ow = 0, oh = 0;
+                    SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
+                    const SDL_FRect v = app->view->viewInNodes(ow, oh);
+                    const float base = SDL_GetWindowPixelDensity(app->window);
+                    app->view->setZoom(app->view->zoom() >= 1.5f * base ? base : 2 * base);
+                    app->view->centerScreenOn(v.x + v.w / 2, v.y + v.h / 2, ow, oh);
+                    break;
+                }
                 case SDLK_V:  // acceleration: double speed on or off
                     if (!app->paused) app->speed = app->speed == 1 ? 2 : 1;
                     break;
@@ -1985,7 +1996,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         const float us = app->ui->scale(), uw = static_cast<float>(w) / us, uh = static_cast<float>(h) / us;
         float x = uw - 44;
         if (app->cheat) app->ui->ioIcon(kMarkCheat, {x, uh - 44, 36, 36}), x -= 36;
-        if (app->speed > 1) app->ui->ioIcon(kMarkFast, {x, uh - 44, 36, 36});
+        if (app->speed > 1) app->ui->ioIcon(kMarkFast, {x, uh - 44, 36, 36}), x -= 36;
+        // And the zoom (a magnifier, iocon_018) while the view is doubled.
+        if (app->view->zoom() >= 1.5f * SDL_GetWindowPixelDensity(app->window)) app->ui->ioIcon(36, {x, uh - 44, 36, 36});
     }
     app->action.draw(*app->ui, nation, &app->names, &app->texts);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
