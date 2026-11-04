@@ -53,17 +53,35 @@ Minimap::Minimap(SDL_Renderer* renderer, const MapFile& map, const LandscapeAsse
     tex_ = createRgbaTexture(renderer, map.width, map.height, rgba);
     SDL_SetTextureBlendMode(tex_, SDL_BLENDMODE_NONE);
     base_ = std::move(rgba);
+    // The players' colours: the middle shade of each player's palette range.
+    for (int p = 0; p < 7; ++p) playerColor_[static_cast<std::size_t>(p)] = assets.palette.colors[static_cast<std::size_t>(128 + 4 * p + 1)];
 }
 
-void Minimap::applyFog(const World& world, int player) {
+void Minimap::update(const World& world, int player, const Layers& layers) {
+    layers_ = layers;
     if (!tex_ || world.width() != mapW_ || world.height() != mapH_) return;
     Bytes rgba = base_;
     for (int y = 0; y < mapH_; ++y)
-        for (int x = 0; x < mapW_; ++x)
-            if (!world.seen({x, y}, player)) {
-                u8* o = &rgba[static_cast<std::size_t>((y * mapW_ + x) * 4)];
+        for (int x = 0; x < mapW_; ++x) {
+            const NodePos p{x, y};
+            u8* o = &rgba[static_cast<std::size_t>((y * mapW_ + x) * 4)];
+            if (player >= 0 && !world.seen(p, player)) {
                 o[0] = o[1] = o[2] = 0;
+                continue;
             }
+            const u8 owner = world.owner(p);
+            const u16 obj = world.object(p);
+            const bool built = (obj & 0xC000) == 0x4000 || (obj & 0xC000) == 0x8000;
+            if (owner < 7 && layers.buildings && built) {
+                const Rgb& c = playerColor_[owner];
+                o[0] = c.r, o[1] = c.g, o[2] = c.b;
+            } else if (layers.roads && world.roads(p) != 0) {
+                o[0] = 200, o[1] = 184, o[2] = 150;
+            } else if (owner < 7 && layers.territory) {
+                const Rgb& c = playerColor_[owner];
+                o[0] = static_cast<u8>((o[0] + c.r) / 2), o[1] = static_cast<u8>((o[1] + c.g) / 2), o[2] = static_cast<u8>((o[2] + c.b) / 2);
+            }
+        }
     SDL_UpdateTexture(tex_, nullptr, rgba.data(), mapW_ * 4);
 }
 
@@ -72,18 +90,25 @@ Minimap::~Minimap() {
 }
 
 void Minimap::draw(const SDL_FRect& area, const SDL_FRect& view) {
+    // The part shown: all of it, or zoomed half of it around the view.
+    const float z = layers_.zoom ? 2.0f : 1.0f;
+    src_ = {0, 0, static_cast<float>(mapW_), static_cast<float>(mapH_)};
+    if (layers_.zoom) {
+        src_.w /= z, src_.h /= z;
+        src_.x = std::clamp(view.x + view.w / 2 - src_.w / 2, 0.0f, static_cast<float>(mapW_) - src_.w);
+        src_.y = std::clamp(view.y + view.h / 2 - src_.h / 2, 0.0f, static_cast<float>(mapH_) - src_.h);
+    }
     // A node row is half as tall as a node column is wide.
-    float aspect = static_cast<float>(mapW_ * 2) / static_cast<float>(mapH_);
+    float aspect = src_.w * 2 / src_.h;
     float w = area.w, h = area.w / aspect;
     if (h > area.h) h = area.h, w = h * aspect;
-    lastDst_ = {area.x + area.w - w, area.y, w, h};
+    lastDst_ = {area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h};
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
-    SDL_FRect frame{lastDst_.x - 2, lastDst_.y - 2, lastDst_.w + 4, lastDst_.h + 4};
-    SDL_RenderFillRect(renderer_, &frame);
-    SDL_RenderTexture(renderer_, tex_, nullptr, &lastDst_);
+    SDL_RenderFillRect(renderer_, &area);
+    SDL_RenderTexture(renderer_, tex_, &src_, &lastDst_);
 
     // View outline, drawn in up to 4 pieces so it wraps around the edges.
-    float sx = lastDst_.w / static_cast<float>(mapW_), sy = lastDst_.h / static_cast<float>(mapH_);
+    float sx = lastDst_.w / src_.w, sy = lastDst_.h / src_.h;
     SDL_SetRenderDrawColor(renderer_, 255, 255, 255, 255);
     auto wrap = [](float v, int m) {
         float fm = static_cast<float>(m);
@@ -92,13 +117,12 @@ void Minimap::draw(const SDL_FRect& area, const SDL_FRect& view) {
         return v;
     };
     float vx = wrap(view.x, mapW_), vy = wrap(view.y, mapH_);
+    SDL_Rect clip{static_cast<int>(lastDst_.x), static_cast<int>(lastDst_.y), static_cast<int>(lastDst_.w), static_cast<int>(lastDst_.h)};
+    SDL_SetRenderClipRect(renderer_, &clip);
     for (int ox = 0; ox <= 1; ++ox)
         for (int oy = 0; oy <= 1; ++oy) {
-            SDL_FRect r{lastDst_.x + (vx - static_cast<float>(ox * mapW_)) * sx,
-                        lastDst_.y + (vy - static_cast<float>(oy * mapH_)) * sy, view.w * sx, view.h * sy};
-            SDL_Rect clip{static_cast<int>(lastDst_.x), static_cast<int>(lastDst_.y), static_cast<int>(lastDst_.w),
-                          static_cast<int>(lastDst_.h)};
-            SDL_SetRenderClipRect(renderer_, &clip);
+            SDL_FRect r{lastDst_.x + (vx - static_cast<float>(ox * mapW_) - src_.x) * sx,
+                        lastDst_.y + (vy - static_cast<float>(oy * mapH_) - src_.y) * sy, view.w * sx, view.h * sy};
             SDL_RenderRect(renderer_, &r);
         }
     SDL_SetRenderClipRect(renderer_, nullptr);
@@ -107,8 +131,7 @@ void Minimap::draw(const SDL_FRect& area, const SDL_FRect& view) {
 std::optional<SDL_FPoint> Minimap::nodeAt(float sx, float sy) const {
     if (sx < lastDst_.x || sy < lastDst_.y || sx >= lastDst_.x + lastDst_.w || sy >= lastDst_.y + lastDst_.h)
         return std::nullopt;
-    return SDL_FPoint{(sx - lastDst_.x) / lastDst_.w * static_cast<float>(mapW_),
-                      (sy - lastDst_.y) / lastDst_.h * static_cast<float>(mapH_)};
+    return SDL_FPoint{src_.x + (sx - lastDst_.x) / lastDst_.w * src_.w, src_.y + (sy - lastDst_.y) / lastDst_.h * src_.h};
 }
 
 }  // namespace s2

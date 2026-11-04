@@ -68,8 +68,21 @@ constexpr int kDefaultWindowW = 1280;
 constexpr int kDefaultWindowH = 800;
 constexpr float kKeyScrollPx = 24.0f;
 constexpr float kZoomStep = 1.25f;
-constexpr float kMinimapFraction = 0.25f;  // of the window width
-constexpr float kMinimapMargin = 8.0f;     // points
+// The map window (M, the menu bar's map), in UI units: a game window with
+// the map and the four buttons of the game's (land, buildings, roads, zoom:
+// IO.DAT 85..88).
+SDL_FRect mapWindowFrame(float uw, float uh, float aspect) {
+    const float w = std::min(360.0f, uw * 0.4f);
+    const float mapH = (w - 2 * s2::Ui::kSideWidth - 8) / std::max(0.5f, aspect);
+    return {uw - w - 8, 8, w, std::min(uh - 60, mapH + s2::Ui::kTitleHeight + s2::Ui::kBottomHeight + 58)};
+}
+SDL_FRect mapWindowInner(SDL_FRect f) {
+    return {f.x + s2::Ui::kSideWidth + 4, f.y + s2::Ui::kTitleHeight + 4, f.w - 2 * s2::Ui::kSideWidth - 8,
+            f.h - s2::Ui::kTitleHeight - s2::Ui::kBottomHeight - 50};
+}
+SDL_FRect mapWindowButton(SDL_FRect f, int i) {
+    return {f.x + s2::Ui::kSideWidth + 6 + static_cast<float>(i) * 40, f.y + f.h - s2::Ui::kBottomHeight - 40, 36, 34};
+}
 
 struct App {
     std::unique_ptr<s2::Vfs> vfs;
@@ -1003,10 +1016,24 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 break;
             }
             if (app->showMinimap) {
-                if (auto node = app->minimap->nodeAt(sx, sy)) {
-                    int w = 0, h = 0;
-                    SDL_GetRenderOutputSize(app->renderer, &w, &h);
-                    app->view->centerScreenOn(node->x, node->y, w, h);
+                int w = 0, h = 0;
+                SDL_GetRenderOutputSize(app->renderer, &w, &h);
+                const float us = app->ui->scale(), ux = sx / us, uy = sy / us;
+                const SDL_FRect f = mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect());
+                auto in = [&](SDL_FRect r) { return ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h; };
+                if (in(f)) {
+                    if (in(s2::Ui::closeButton(f))) {
+                        app->showMinimap = false;
+                        break;
+                    }
+                    s2::Minimap::Layers l = app->minimap->layers();
+                    bool* toggles[4] = {&l.territory, &l.buildings, &l.roads, &l.zoom};
+                    for (int i = 0; i < 4; ++i)
+                        if (in(mapWindowButton(f, i))) {
+                            *toggles[i] = !*toggles[i];
+                            app->minimap->update(app->game->world(), app->fogPlayer, l);
+                        }
+                    if (auto node = app->minimap->nodeAt(sx, sy)) app->view->centerScreenOn(node->x, node->y, w, h);
                     break;
                 }
             }
@@ -1377,7 +1404,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
     }
     // The minimap follows the fog of war, about twice a second.
-    if (app->fogPlayer >= 0 && app->frame++ % 30 == 0) app->minimap->applyFog(app->game->world(), app->fogPlayer);
+    if (app->frame++ % 30 == 0) app->minimap->applyFog(app->game->world(), app->fogPlayer);  // land, buildings, roads and fog
     {
         // Sound effects of what is on screen.
         auto events = app->game->takeSoundEvents();
@@ -1466,9 +1493,18 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
     app->campaign.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
-        float m = kMinimapMargin * SDL_GetWindowPixelDensity(app->window);
-        float mw = static_cast<float>(w) * kMinimapFraction;
-        app->minimap->draw({static_cast<float>(w) - mw - m, m, mw, static_cast<float>(h) / 2}, app->view->viewInNodes(w, h));
+        const float us = app->ui->scale();
+        const SDL_FRect f = mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect());
+        const std::string title = app->texts.strings.size() > 157 && app->texts.strings[157] ? *app->texts.strings[157] : "";
+        app->ui->window(f, title);
+        const SDL_FRect in = mapWindowInner(f);
+        app->minimap->draw({in.x * us, in.y * us, in.w * us, in.h * us}, app->view->viewInNodes(w, h));
+        const s2::Minimap::Layers& l = app->minimap->layers();
+        const bool on[4] = {l.territory, l.buildings, l.roads, l.zoom};
+        for (int i = 0; i < 4; ++i) {
+            app->ui->button(mapWindowButton(f, i), 4, on[i]);
+            app->ui->ioIcon(85 + i, mapWindowButton(f, i));
+        }
     }
     if (app->screenshotPath) {
         bool ok = saveScreenshot(app->renderer, *app->screenshotPath);

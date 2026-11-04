@@ -176,3 +176,12 @@ headquarters. The mouse pointer is `handa`.
 The action window opens on a free node of the player's land and offers a
 flag and every building that fits there, with the building's name in the
 title bar while hovering.
+
+## The map window
+
+The game's map window shows the map one pixel per node (rows half as tall)
+with four buttons (IO.DAT 85 the players' land, 86 buildings, 87 roads, 88
+zoom; text 157 "map" for the title). *In the port* the land is tinted with
+each player's middle palette shade (128 + 4 × player + 1), buildings and
+flags are drawn in it, roads light brown, unseen nodes black; zoom shows half
+the map around the view. A click centres the view there.
