@@ -237,6 +237,18 @@ mill, bakery, smelter, metalworks, armory, mint, shipyard, brewery,
 storehouse, watchtower, catapult; farm, pig farm, donkey breeder, fortress,
 harbour; the gold, iron, coal and granite mines. A row of tabs is drawn
 red, the rest of the row filled with IO.DAT 3, a green strip over its
-lower 13 pixels and the chosen tab green on top. (The layout follows
+lower 13 pixels and the chosen tab green on top. *Display options* (36) is always there:
+the observation window (108), the houses' names and status (179), to the
+headquarters (180). (The layout follows
 Return to the Roots, which draws the game's window with its pictures.)
+
+## The observation window
+
+158: a second view of the map, 260×190 (then 300×250, 340×310), which
+stays where it was opened. Four buttons of 36×36 along its bottom, over
+the view, from the middle less 72: the zoom (IO.DAT 36; 1, 1.3, 1.6, 1.9,
+2.3 times), follow the figure nearest the middle (43), the main view goes
+there (107), a bigger window (109; 108 when it is the biggest). A drag in
+the view moves what it shows. (Sizes and buttons as Return to the Roots
+has them.)
 

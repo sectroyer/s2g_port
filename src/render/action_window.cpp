@@ -12,13 +12,14 @@ namespace {
 
 // IO.DAT pictures: the tabs (build, erect a flag, dig up a road), the size
 // tabs (hut, house, castle, mine) and the big buttons.
-constexpr int kTabBuild = 18, kTabFlag = 45, kTabRoad = 19;
+constexpr int kTabBuild = 18, kTabFlag = 45, kTabRoad = 19, kTabDisplay = 36;
+constexpr int kObserveButton = 108, kNamesButton = 179, kHomeButton = 180;
 constexpr std::array<int, 4> kSizeIcon = {67, 68, 69, 76};
 constexpr int kFlagButton = 70, kCutRoadButton = 32;
 // Button textures: the tabs red, the chosen one green; choices grey stone.
 constexpr int kBackTab = 2, kBackTabOn = 4, kBackStone = 0;
 // ONGAME.ENG: the window, the tabs' names, the buttons'.
-constexpr int kTitle = 156, kTipBuild = 230, kTipFlag = 231, kTipRoad = 235, kTipErect = 243;
+constexpr int kTitle = 156, kTipBuild = 230, kTipFlag = 231, kTipRoad = 235, kTipErect = 243, kTipDisplay = 252, kTipObserve = 158, kTipNames = 257, kTipHome = 258;
 constexpr std::array<int, 4> kSizeTip = {239, 240, 241, 242};
 
 // The buildings of each size, in the game's order.
@@ -61,7 +62,7 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     const u16 here = w.object(node);
     if (!game.network().flagAt(node) && flagAllowed(w, node) && (here == 0 || (here & 0xFC00) == 0xD800)) tabs_.push_back(Tab::Flag);
     if (!game.network().flagAt(node) && (here & 0xC000) != kObjectBuilding && nodeHasRoad(w, node)) tabs_.push_back(Tab::CutRoad);
-    if (tabs_.empty()) return;
+    tabs_.push_back(Tab::Display);  // always: the display options
     frame_ = {x, y, 200, 0};  // a pop-up where it was asked for: not moved
     open_ = true;
     layout();
@@ -81,6 +82,10 @@ void ActionWindow::layout() {
         }
         case Tab::Flag: choices_.push_back({-1, {frame_.x + 10, frame_.y + 65, 180, 36}}), bottom += 36; break;
         case Tab::CutRoad: choices_.push_back({-2, {frame_.x + 10, frame_.y + 65, 180, 36}}), bottom += 36; break;
+        case Tab::Display:
+            for (int k = 0; k < 3; ++k) choices_.push_back({-3 - k, {frame_.x + 10 + 45 * static_cast<float>(k), frame_.y + 65, 45, 36}});
+            bottom += 36;
+            break;
     }
     frame_.h = bottom - frame_.y + 4 + Ui::kBottomHeight;
 }
@@ -118,6 +123,10 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
     close();
     if (type == -1) return Command{cmd::PlaceFlag{player_, node_}};
     if (type == -2) return Command{cmd::RemoveRoad{player_, node_}};
+    if (type <= -3) {
+        display_ = type == -3 ? Display::Observe : type == -4 ? Display::Names : Display::Home;
+        return std::nullopt;
+    }
     return Command{cmd::PlaceBuilding{player_, node_, type}};
 }
 
@@ -135,8 +144,8 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(rect(chosen), kBackTabOn, true), ui.ioIcon(icon(chosen), rect(chosen));
     };
     row(frame_.y + 20, tabs_.size(), tab_,
-        [&](std::size_t i) { return tabs_[i] == Tab::Build ? kTabBuild : tabs_[i] == Tab::Flag ? kTabFlag : kTabRoad; },
-        [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(tabs_[i] == Tab::Build ? kTipBuild : tabs_[i] == Tab::Flag ? kTipFlag : kTipRoad)); });
+        [&](std::size_t i) { return tabs_[i] == Tab::Build ? kTabBuild : tabs_[i] == Tab::Flag ? kTabFlag : tabs_[i] == Tab::CutRoad ? kTabRoad : kTabDisplay; },
+        [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(tabs_[i] == Tab::Build ? kTipBuild : tabs_[i] == Tab::Flag ? kTipFlag : tabs_[i] == Tab::CutRoad ? kTipRoad : kTipDisplay)); });
     if (tabs_[tab_] == Tab::Build)
         row(frame_.y + 65, sizes_.size(), size_, [&](std::size_t i) { return kSizeIcon[static_cast<std::size_t>(sizes_[i])]; },
             [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(kSizeTip[static_cast<std::size_t>(sizes_[i])])); });
@@ -144,6 +153,10 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(c.r, kBackStone);
         if (c.type == -1) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
         else if (c.type == -2) ui.ioIcon(kCutRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipRoad));
+        else if (c.type <= -3) {
+            static constexpr int kIcon[3] = {kObserveButton, kNamesButton, kHomeButton}, kTip[3] = {kTipObserve, kTipNames, kTipHome};
+            ui.ioIcon(kIcon[-3 - c.type], c.r), ui.tip(c.r, textOf(texts, static_cast<std::size_t>(kTip[-3 - c.type])));
+        }
         else {
             ui.buildingIcon(nation, buildingType(c.type).gfx(), c.r);
             ui.tip(c.r, textOf(names, static_cast<std::size_t>(50 + c.type)));

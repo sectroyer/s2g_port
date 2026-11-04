@@ -41,6 +41,8 @@
 #include "render/campaign_window.h"
 #include "render/settings_window.h"
 #include "render/statistics_window.h"
+#include "render/observation_window.h"
+#include "world/terrain.h"
 #include "render/overview_windows.h"
 #include "render/start_screens.h"
 #include "render/intro_player.h"
@@ -186,6 +188,9 @@ struct App {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     bool dragging = false;
+    s2::ObservationWindow observe;     // the observation window (display options)
+    SDL_Texture* observeTex = nullptr; // its view, drawn each frame
+    bool observeDragging = false;      // the observation window's view being dragged
     std::optional<std::string> screenshotPath;
 };
 
@@ -714,6 +719,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 app->roadPlan->extendTo(app->game->world().wrap(flag.x - 3, flag.y + 2));
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
+    if (opts->openWindow == "observe") app->observe.open({static_cast<float>(cx), static_cast<float>(cy)}, 40, 40);
     if (opts->openWindow == "fast") app->speed = 2, app->cheat = true;
     if (opts->openWindow == "start") app->start->show(s2::StartScreens::Screen::Main);
     if (opts->openWindow == "options") app->options.open();
@@ -1152,6 +1158,42 @@ void drawHouseLabels(App& app, int w, int h) {
     }
 }
 
+// The observation window's view: the map drawn into a texture of its own, with
+// the window's middle and zoom (following a figure if it is asked to), the
+// main view's camera kept as it was.
+void drawObservation(App& app) {
+    if (!app.observe.isOpen() || !app.view) return;
+    const float s = app.ui->scale();
+    const SDL_FRect v = app.observe.view();
+    const int pw = static_cast<int>(v.w * s), ph = static_cast<int>(v.h * s);
+    float tw = 0, th = 0;
+    if (app.observeTex) SDL_GetTextureSize(app.observeTex, &tw, &th);
+    if (!app.observeTex || static_cast<int>(tw) != pw || static_cast<int>(th) != ph) {
+        if (app.observeTex) SDL_DestroyTexture(app.observeTex);
+        app.observeTex = SDL_CreateTexture(app.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, pw, ph);
+        if (!app.observeTex) return;
+    }
+    const s2::u16 f = app.observe.following();
+    if (f < app.game->figures().all().size() && app.game->figures().all()[f].used) {
+        const s2::NodePos p = app.game->figures().all()[f].pos;
+        app.observe.setCenter({static_cast<float>(p.x), static_cast<float>(p.y)});
+    } else if (f != 0xFFFF) {
+        app.observe.follow(0xFFFF);
+    }
+    const SDL_FPoint cam = app.view->camera();
+    const float zoom = app.view->zoom();
+    app.view->setZoom(SDL_GetWindowPixelDensity(app.window) * app.observe.zoom());
+    const SDL_FPoint c = app.observe.center();
+    app.view->centerScreenOn(c.x, c.y, pw, ph);
+    SDL_SetRenderTarget(app.renderer, app.observeTex);
+    SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 255);
+    SDL_RenderClear(app.renderer);
+    app.view->draw(pw, ph, SDL_GetTicks());
+    SDL_SetRenderTarget(app.renderer, nullptr);
+    app.view->setZoom(zoom);
+    app.view->setCamera(cam);
+}
+
 // Moves the view to a place; B comes back to where it was.
 void jumpTo(App& app, float nodeX, float nodeY, int w, int h) {
     app.lastPlace = app.view->camera();
@@ -1230,6 +1272,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     } else if (app->roadPlan) {
                         app->roadPlan.reset();
                     } else if (app->textFile.isOpen()) app->textFile.close();
+                    else if (app->observe.isOpen()) app->observe.close();
                     else if (app->musicWindow.isOpen()) app->musicWindow.close();
                     else if (app->post.isOpen()) app->post.close();
                     else if (app->expedition.isOpen()) app->expedition.close();
@@ -1398,13 +1441,22 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     break;
                 }
             }
-            app->dragging = true;
+            {
+                // In the observation window's view (not on its buttons, which are along its
+                // bottom): a drag moves what it shows.
+                const float us = app->ui->scale();
+                const SDL_FRect v = app->observe.view();
+                if (app->observe.isOpen() && sx / us >= v.x && sx / us < v.x + v.w && sy / us >= v.y && sy / us < v.y + v.h - 40)
+                    app->observeDragging = true;
+                else app->dragging = true;
+            }
             app->pressed = true;
             app->pressX = sx, app->pressY = sy;
             break;
         }
         case SDL_EVENT_MOUSE_BUTTON_UP: {
             app->dragging = false;
+            app->observeDragging = false;
             if (app->ui->dragging()) {
                 app->ui->release();
                 app->pressed = false;
@@ -1553,6 +1605,27 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     if (inside) break;
                 }
+                if (app->observe.isOpen()) {
+                    if (auto a = app->observe.click(ux, uy, &inside)) {
+                        if (*a == s2::ObservationWindow::Action::GoTo) {
+                            const SDL_FPoint c = app->observe.center();
+                            jumpTo(*app, c.x, c.y, sw, sh);
+                        } else {
+                            // Follow the figure nearest the middle of what it shows.
+                            const SDL_FPoint c = app->observe.center();
+                            float best = 1e9f;
+                            s2::u16 pick = 0xFFFF;
+                            const auto& all = app->game->figures().all();
+                            for (std::size_t i = 0; i < all.size(); ++i) {
+                                if (!all[i].used || all[i].job == s2::FigureJob::Animal) continue;
+                                const float dx = static_cast<float>(all[i].pos.x) - c.x, dy = static_cast<float>(all[i].pos.y) - c.y;
+                                if (dx * dx + dy * dy < best) best = dx * dx + dy * dy, pick = static_cast<s2::u16>(i);
+                            }
+                            if (best < 64) app->observe.follow(pick);
+                        }
+                    }
+                    if (inside) break;
+                }
                 if (app->textFile.isOpen()) {
                     app->textFile.click(ux, uy, uw, uh, &inside);
                     if (inside) break;
@@ -1692,6 +1765,22 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 bool inside = false;
                 float us = app->ui->scale();
                 if (auto c = app->action.click(sx / us, sy / us, &inside)) app->game->submit(*c);
+                switch (app->action.takeDisplay()) {
+                    case s2::ActionWindow::Display::Observe: {
+                        const s2::NodePos n = app->action.node();
+                        app->observe.open({static_cast<float>(n.x), static_cast<float>(n.y)}, sx / us - 40, sy / us - 40);
+                        break;
+                    }
+                    case s2::ActionWindow::Display::Names: app->showNames = app->showStatus = !app->showNames; break;
+                    case s2::ActionWindow::Display::Home: {
+                        int ow = 0, oh = 0;
+                        SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
+                        for (const s2::Building& b : app->game->buildings())
+                            if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, b.pos[0], b.pos[1], ow, oh);
+                        break;
+                    }
+                    case s2::ActionWindow::Display::None: break;
+                }
                 if (!inside) app->action.close();
                 break;
             }
@@ -1741,7 +1830,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_MOUSE_MOTION:
             if (app->action.isOpen()) app->action.hover(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
             if (app->ui->dragging()) app->ui->dragTo(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
-            else if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
+            else if (app->observeDragging) {
+                const float z = app->observe.zoom() * density;
+                SDL_FPoint c = app->observe.center();
+                c.x -= ev->motion.xrel * density / (z * s2::geom::kTriangleWidth);
+                c.y -= ev->motion.yrel * density / (z * s2::geom::kTriangleHeight);
+                app->observe.setCenter(c), app->observe.follow(0xFFFF);
+            } else if (app->dragging) app->view->scrollBy(-ev->motion.xrel * density, -ev->motion.yrel * density);
             break;
         case SDL_EVENT_MOUSE_WHEEL: {
             // A trackpad's two-finger swipe (fractional or sideways amounts)
@@ -1852,6 +1947,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->setQualityOverlay(app->buildMode || app->showSites ? 0 : -1);
     app->view->setStep(app->game->currentTick());
+    drawObservation(*app);
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     if (app->showNames || app->showStatus) drawHouseLabels(*app, w, h);
@@ -1875,6 +1971,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->textFile.draw(*app->ui, uw, uh);
+        app->observe.draw(*app->ui, &app->texts, app->observeTex);
         if (app->musicWindow.isOpen()) {
             s2::MusicPlayer* player = app->musicWindow.cd() ? app->cd.get() : app->midi.get();
             const auto order = app->cd ? app->cd->order() : s2::MusicPlayer::Order::Next;

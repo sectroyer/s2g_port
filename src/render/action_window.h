@@ -25,14 +25,20 @@ public:
     // `inside` tells whether the click belonged to the window.
     std::optional<Command> click(float x, float y, bool* inside);
 
+    // The display options' choices, which the window cannot do itself: the
+    // last one clicked (once).
+    enum class Display { None, Observe, Names, Home };
+    Display takeDisplay() { Display d = display_; display_ = Display::None; return d; }
+    NodePos node() const { return node_; }
+
     // `names`: NAMES.ENG (the buildings), `texts`: ONGAME.ENG.
     void draw(Ui& ui, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
 
 private:
-    enum class Tab { Build, Flag, CutRoad };
+    enum class Tab { Build, Flag, CutRoad, Display };
     enum class Size { Hut, House, Castle, Mine };
     struct Choice {
-        int type;  // building type; -1 erect the flag, -2 dig up the road
+        int type;  // building type; -1 erect the flag, -2 dig up the road, -3 observe, -4 names, -5 home
         SDL_FRect r;
     };
     void layout();
@@ -49,6 +55,7 @@ private:
     int player_ = 0;
     int hovered_ = -1;
     bool open_ = false;
+    Display display_ = Display::None;
 };
 
 }  // namespace s2

@@ -89,6 +89,8 @@ public:
     // Any picture of an archive (in `pal`, else the UI palette), top-left at (x, y); returns its size.
     SDL_FPoint picture(const ItemArchive& a, int index, float x, float y, const Palette* pal = nullptr);
     SDL_FPoint pictureSize(const ItemArchive& a, int index, const Palette* pal = nullptr);
+    // A texture filling `r` (UI pixels).
+    void texture(SDL_Texture* t, SDL_FRect r);
     // The size of an IO.DAT picture (0, 0 if there is none).
     SDL_FPoint ioSize(int index);
     void wareIcon(int wareType, SDL_FRect r);

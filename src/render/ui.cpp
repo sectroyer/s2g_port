@@ -125,6 +125,11 @@ void Ui::button(SDL_FRect r, int back, bool pressed) {
     line(r.x + r.w - 1, r.y, r.x + r.w, r.y + r.h, pressed);
 }
 
+void Ui::texture(SDL_Texture* t, SDL_FRect r) {
+    const SDL_FRect dst{r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_};
+    SDL_RenderTexture(renderer_, t, nullptr, &dst);
+}
+
 SDL_FPoint Ui::ioSize(int index) {
     const Tex* t = tex(assets_.io, static_cast<std::size_t>(index));
     return t ? SDL_FPoint{static_cast<float>(t->w), static_cast<float>(t->h)} : SDL_FPoint{0, 0};
