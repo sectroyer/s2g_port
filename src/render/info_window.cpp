@@ -1,5 +1,6 @@
 #include "render/info_window.h"
 
+#include <algorithm>
 #include <string>
 
 namespace s2 {
@@ -19,6 +20,9 @@ constexpr int kIconPeople = 20;    // the same settler: the people page
 constexpr int kJobIcons = 2300;    // map archive: one picture per job
 constexpr int kIconBoats = 92, kIconShips = 218;  // a shipyard's mode
 constexpr int kIconExpedition = 175;              // a ship with an anchor
+// Storehouse settings: send out (a sack), take no more in (a barred door),
+// select all; the small marks on items set so.
+constexpr int kIconStoreOut = 211, kIconStoreNot = 212, kIconSelectAll = 223, kMarkOut = 221, kMarkNot = 222;
 // Production on / stopped (gears), a military building's coins on / stopped.
 constexpr int kIconWorking = 196, kIconStopped = 197, kIconCoins = 227, kIconNoCoins = 226;
 
@@ -37,6 +41,7 @@ int countSoldiers(const Building& b) {
 
 void InfoWindow::openBuilding(u16 building, float x, float y) {
     kind_ = Kind::Building, building_ = building, x_ = x, y_ = y, page_ = 0;
+    selected_.fill(false);
 }
 
 void InfoWindow::openFlag(u16 flag, float x, float y) { kind_ = Kind::Flag, flag_ = flag, x_ = x, y_ = y; }
@@ -68,7 +73,8 @@ void InfoWindow::layout(const Game& game, int viewer) {
             if (info.category() == 2 && b.finished) {
                 rows = 8;  // the stock: 31 wares or 30 jobs in rows of 4
                 buttons.insert(buttons.begin(), {Action::NextPage, kIconPeople});
-                if (b.type == 23) buttons.insert(buttons.begin() + 1, {Action::Expedition, kIconExpedition});
+                buttons.insert(buttons.begin() + 1, {{Action::StoreOut, kIconStoreOut}, {Action::StoreNot, kIconStoreNot}, {Action::SelectAll, kIconSelectAll}});
+                if (b.type == 23) buttons.insert(buttons.begin() + 4, {Action::Expedition, kIconExpedition});
             }
             else if (b.type == 16 && b.finished) {
                 rows = 3;
@@ -83,7 +89,8 @@ void InfoWindow::layout(const Game& game, int viewer) {
         }
     }
     float h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + rows * kLine + (buttons.empty() ? 0 : 40);
-    frame_ = {x_, y_, kWidth, h};
+    const float w = std::max(kWidth, static_cast<float>(buttons.size()) * 40 + 2 * Ui::kSideWidth + 12);
+    frame_ = {x_, y_, w, h};
     float bx = frame_.x + Ui::kSideWidth + 6;
     for (auto [a, icon] : buttons) {
         buttons_.push_back({a, icon, {bx, frame_.y + h - Ui::kBottomHeight - 38, 36, 34}});
@@ -127,6 +134,10 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
             for (int i = 0; i < n; ++i) {
                 float cx = x0 + static_cast<float>(i % 4) * 52, cy = y + static_cast<float>(i / 4) * kLine;
                 const auto k = static_cast<std::size_t>(i);
+                if (selected_[k]) ui.button(itemRect(i), kBack, true);
+                const u8 set = page_ == 0 ? b.storeWares[k] : b.storePeople[k];
+                if (set & Building::kStoreOut) ui.ioIcon(kMarkOut, {cx + 38, cy, 12, 12});
+                if (set & Building::kStoreNot) ui.ioIcon(kMarkNot, {cx + 38, cy + 10, 12, 12});
                 if (page_ == 0) ui.wareIcon(i, {cx, cy, 20, kLine});
                 else ui.mapIcon(kJobIcons + i, {cx, cy, 20, kLine});
                 ui.text(cx + 22, cy + 4, std::to_string(page_ == 0 ? b.stock.wares[k] : b.stock.people[k]), Ui::FontSize::Small);
@@ -193,12 +204,34 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
         if (x >= b.r.x && x < b.r.x + b.r.w && y >= b.r.y && y < b.r.y + b.r.h) {
             if (b.action == Action::NextPage) {
                 page_ ^= 1;
+                selected_.fill(false);
                 return std::nullopt;
             }
+            if (b.action == Action::SelectAll) {
+                const int n = page_ == 0 ? kWareTypes : kJobTypes;
+                const bool all = std::all_of(selected_.begin(), selected_.begin() + n, [](bool v) { return v; });
+                for (int i = 0; i < n; ++i) selected_[static_cast<std::size_t>(i)] = !all;
+                return std::nullopt;
+            }
+            if (b.action == Action::StoreOut || b.action == Action::StoreNot) return b.action;  // the window stays
             close();
             return b.action;
         }
+    // A storehouse's items: a click selects or deselects one.
+    if (kind_ == Kind::Building && building_ < game.buildings().size() && game.buildings()[building_].player == viewer &&
+        buildingType(game.buildings()[building_].type).category() == 2 && game.buildings()[building_].finished) {
+        const int n = page_ == 0 ? kWareTypes : kJobTypes;
+        for (int i = 0; i < n; ++i) {
+            SDL_FRect r = itemRect(i);
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) selected_[static_cast<std::size_t>(i)] = !selected_[static_cast<std::size_t>(i)];
+        }
+    }
     return std::nullopt;
+}
+
+SDL_FRect InfoWindow::itemRect(int i) const {
+    const float x0 = frame_.x + Ui::kSideWidth + 6, y0 = frame_.y + Ui::kTitleHeight + 6;
+    return {x0 + static_cast<float>(i % 4) * 52 - 2, y0 + static_cast<float>(i / 4) * kLine, 50, kLine};
 }
 
 }  // namespace s2

@@ -54,6 +54,50 @@ u16 Game::nearestStorehouse(int player, u16 nearFlag, const std::function<bool(c
     return best;
 }
 
+u16 Game::homeFor(int player, u16 nearFlag, int job) const {
+    const auto j = static_cast<std::size_t>(job) % kJobTypes;
+    u16 st = nearestStorehouse(player, nearFlag, [&](const Building& b) { return !(b.storePeople[j] & Building::kStoreNot); });
+    return st != kNone ? st : nearestStorehouse(player, nearFlag);
+}
+
+// The game's take-out (every other 48-step round of a storehouse with its
+// flag not full): a ware set to go out, the first in transport order the
+// storehouse has, is put at its flag without a destination (the destination
+// round finds another storehouse for it); in the rounds between, a settler
+// set to go out walks to the cheapest other storehouse that takes it.
+void Game::takeOut(u16 id) {
+    Building& b = buildings_[id];
+    b.takeOutTurn = !b.takeOutTurn;
+    const Flag* f = network_.flag(b.flag);
+    if (!f || freeSlot(*f) < 0) return;
+    if (b.takeOutTurn) {
+        const PlayerSettings& st = settings(b.player);
+        for (int rank = 0; rank < kTransportGroups; ++rank)
+            for (int w = 0; w < kWareTypes; ++w) {
+                const auto k = static_cast<std::size_t>(w);
+                if (wareGroup(w) != st.transportGroupAt(rank)) continue;
+                if (!(b.storeWares[k] & Building::kStoreOut) || b.stock.wares[k] <= 0) continue;
+                if (newWare(b.player, w, b.flag, kNone)) --b.stock.wares[k];
+                return;
+            }
+        return;
+    }
+    for (int j = 0; j < kJobTypes; ++j) {
+        const auto k = static_cast<std::size_t>(j);
+        if (!(b.storePeople[k] & Building::kStoreOut) || b.stock.people[k] <= 0) continue;
+        u16 to = nearestStorehouse(b.player, b.flag, [&](const Building& o) { return &o != &b && !(o.storePeople[k] & (Building::kStoreNot | Building::kStoreOut)); });
+        if (to == kNone) return;
+        auto path = figures_.pathBetweenFlags(f->pos, network_.flag(buildings_[to].flag)->pos);
+        if (!path) return;
+        path->insert(path->begin(), Dir::SouthEast);
+        path->push_back(Dir::NorthWest);
+        --b.stock.people[k];
+        u16 fig = figures_.spawn(b.player, static_cast<FigureJob>(j), FigureState::GoingToWork, {b.pos[0], b.pos[1]}, *path);
+        figures_.at(fig).building = to;
+        return;
+    }
+}
+
 // Any storehouse of the player (for figures that are not at a flag).
 u16 Game::storehouseIndexOf(int player) const {
     for (std::size_t i = 0; i < buildings_.size(); ++i)

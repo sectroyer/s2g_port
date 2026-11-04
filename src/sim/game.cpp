@@ -208,6 +208,15 @@ void Game::execute(const Command& c) {
             b->shipMode = c.ships;
         }
         void operator()(const cmd::PrepareExpedition& c) { g.prepareExpedition(c); }
+        void operator()(const cmd::SetStorehouse& c) {
+            u16 word = g.world_.object(g.world_.wrap(c.pos.x, c.pos.y));
+            if ((word & 0xC000) != kObjectBuilding || (word & 0x3FFF) >= g.buildings_.size()) return;
+            Building& b = g.buildings_[word & 0x3FFF];
+            if (!b.used || b.player != c.player || !g.isStorehouse(b)) return;
+            const u8 f = c.flags & (Building::kStoreNot | Building::kStoreOut);
+            if (c.people && c.index >= 0 && c.index < kJobTypes) b.storePeople[static_cast<std::size_t>(c.index)] = f;
+            if (!c.people && c.index >= 0 && c.index < kWareTypes) b.storeWares[static_cast<std::size_t>(c.index)] = f;
+        }
         void operator()(const cmd::SetProduction& c) {
             u16 word = g.world_.object(g.world_.wrap(c.pos.x, c.pos.y));
             if ((word & 0xC000) != kObjectBuilding || (word & 0x3FFF) >= g.buildings_.size()) return;

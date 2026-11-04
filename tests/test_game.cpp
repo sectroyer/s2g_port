@@ -600,6 +600,31 @@ TEST_CASE("economy: products go to the nearest storehouse") {
 }
 
 
+TEST_CASE("economy: a storehouse sends out what it is set to, and takes no more in") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos store{13, 20};
+    g.submit(cmd::PlaceBuilding{0, store, 22});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(store, Dir::SouthEast)}, 1);
+    g.tick();
+    REQUIRE(g.buildings().size() == 2);
+    int t = 0;
+    for (; t < 20000 && !g.buildings()[1].finished; ++t) g.tick();
+    REQUIRE(g.buildings()[1].finished);
+    // The headquarters sends its stones and its foresters out.
+    const int stones = g.buildings()[0].stock.wares[kWareStones];
+    const int foresters = g.buildings()[0].stock.people[3];
+    REQUIRE(stones > 0);
+    REQUIRE(foresters > 0);
+    g.submit(cmd::SetStorehouse{0, {20, 20}, false, kWareStones, Building::kStoreOut});
+    g.submit(cmd::SetStorehouse{0, {20, 20}, true, 3, Building::kStoreOut});
+    for (t = 0; t < 6000; ++t) g.tick();
+    CHECK(g.buildings()[0].stock.wares[kWareStones] < stones);
+    CHECK(g.buildings()[1].stock.wares[kWareStones] > 0);
+    CHECK(g.buildings()[1].stock.people[3] > 0);
+    CHECK(g.buildings()[0].stock.people[3] < foresters);
+}
+
 TEST_CASE("road plan: laid out in segments, undone, built along its steps") {
     Game g(flatMap(40, 40), 7);
     NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);

@@ -214,3 +214,19 @@ type table has byte 16 for boards (ware 1) and byte 17 for stones (ware 2).
 *Approximation:* how the skeleton and building are cut, and the
 storehouse's search range (the game looks within 250 for a storehouse
 with a builder).
+
+## Storehouse settings
+
+Each storehouse (headquarters, storehouse, harbour) has two settings per
+ware and per job, switched for the items selected in its window:
+
+- **Take no more in** (IO.DAT 212, mark 222): products do not go there, and
+  settlers going home pick another storehouse (any one if all refuse).
+- **Send out** (IO.DAT 211, mark 221): products do not go there either, and
+  the storehouse sends its stock out. Every 48-step production round it
+  alternates: one ware (the first set to go out that it has, in the
+  player's transport order) is put at its flag without a destination, which
+  the destination round then finds; or one settler walks to the cheapest
+  other storehouse that takes it. Nothing goes out while its flag is full.
+- A harbour gathering an expedition wants boards and stones with weight 60
+  instead of a storehouse's usual 5.

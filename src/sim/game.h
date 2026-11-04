@@ -175,6 +175,18 @@ struct SetProduction {
         io(a, player), io(a, pos), io(a, stopped);
     }
 };
+// A storehouse's setting for a ware or a job (Building::kStoreNot / kStoreOut bits).
+struct SetStorehouse {
+    int player;
+    NodePos pos;  // the storehouse's node
+    bool people;
+    int index;
+    u8 flags;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos), io(a, people), io(a, index), io(a, flags);
+    }
+};
 struct PrepareExpedition {
     int player;
     NodePos pos;  // the harbour's node
@@ -197,7 +209,7 @@ struct ShipCommand {
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
                              cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
-                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction>;
+                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction, cmd::SetStorehouse>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -225,6 +237,7 @@ struct ScheduledCommand {
                 case 13: command = cmd::PrepareExpedition{}; break;
                 case 14: command = cmd::ShipCommand{}; break;
                 case 15: command = cmd::SetProduction{}; break;
+                case 16: command = cmd::SetStorehouse{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -359,7 +372,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 12;
+    static constexpr u32 kSaveVersion = 13;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -424,6 +437,11 @@ private:
     // `nearFlag` and passes `accept`; kNone if there is none.
     u16 nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept = {}) const;
     Building* storehouseOf(int player);
+    // Where a settler of `job` goes home: the cheapest storehouse that takes it in.
+    u16 homeFor(int player, u16 nearFlag, int job) const;
+    // Every other production round a storehouse sends out one ware set to go
+    // out, in transport order; in the rounds between, one such settler.
+    void takeOut(u16 storehouse);
     u16 storehouseIndexOf(int player) const;
 
     // Production (game_production.cpp).

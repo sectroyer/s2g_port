@@ -194,7 +194,7 @@ void Game::constructionRound(Building& b) {
     if (b.builder < figures_.all().size()) {
         Figure& f = figures_.at(b.builder);
         f.state = FigureState::GoingHome;
-        u16 storeId = nearestStorehouse(f.player, b.flag);
+        u16 storeId = homeFor(f.player, b.flag, kJobBuilder);
         f.building = storeId;
         Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
         const Flag* siteFlag = network_.flag(b.flag);
@@ -250,7 +250,13 @@ int Game::wareWant(u16 bi, int ware) const {
             if (r.building == bi && r.ware == ware) return st.construction[w];
         return 0;
     }
-    if (isStorehouse(b)) return 5;
+    if (isStorehouse(b)) {
+        // Not one set to take no more of it in, or to send it out.
+        if (b.storeWares[w]) return 0;
+        // A harbour gathering an expedition wants its boards and stones more.
+        if ((ware == kWareBoards || ware == kWareStones) && b.harbour < harbours_.size() && harbours_[b.harbour].expedition) return 60;
+        return 5;
+    }
     const BuildingTypeInfo& info = buildingType(b.type);
     for (int k = 0; k < 4; ++k) {
         if (info.input(k) != ware) continue;
@@ -456,6 +462,7 @@ void Game::productionRound() {
         }
         if (b.used && b.finished && b.occupied && buildingType(b.type).military() && b.promotionCounter < 100)
             b.promotionCounter += buildingType(b.type).size();
+        if (isStorehouse(b)) takeOut(static_cast<u16>(i));
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
         // Every 960 steps the work counted makes the new productivity.
         if ((tick_ + 2) % 960 == 0) {

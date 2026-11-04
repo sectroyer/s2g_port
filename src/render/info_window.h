@@ -14,7 +14,7 @@ namespace s2 {
 // what can be done with it.
 class InfoWindow {
 public:
-    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production };
+    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll };
 
     void openBuilding(u16 building, float x, float y);
     void openFlag(u16 flag, float x, float y);
@@ -23,6 +23,9 @@ public:
     bool isOpen() const { return kind_ != Kind::None; }
     u16 building() const { return building_; }
     u16 flag() const { return flag_; }
+    // A storehouse: the page shown (0 wares, 1 people) and the items selected on it.
+    int page() const { return page_; }
+    const std::array<bool, 31>& selection() const { return selected_; }
 
     void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names);
     // A click: the action of a button, if one was hit; `inside` tells whether
@@ -41,6 +44,9 @@ private:
 
     Kind kind_ = Kind::None;
     int page_ = 0;  // a storehouse: 0 wares, 1 people
+    std::array<bool, 31> selected_{};
+    // A storehouse's item i on the page (its icon and count).
+    SDL_FRect itemRect(int i) const;
     u16 building_ = 0xFFFF, flag_ = 0xFFFF;
     float x_ = 0, y_ = 0;
     SDL_FRect frame_{};

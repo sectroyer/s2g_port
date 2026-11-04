@@ -240,6 +240,10 @@ void Game::sendSoldierHome(Figure& f) {
     f.hunter = kNone;
     u16 home = kNone;
     for (std::size_t i = 0; i < buildings_.size() && home == kNone; ++i)
+        if (isStorehouse(buildings_[i]) && buildings_[i].player == f.player &&
+            !(buildings_[i].storePeople[static_cast<std::size_t>(f.job) % kJobTypes] & Building::kStoreNot))
+            home = static_cast<u16>(i);
+    for (std::size_t i = 0; i < buildings_.size() && home == kNone; ++i)  // all take no more in: any
         if (isStorehouse(buildings_[i]) && buildings_[i].player == f.player) home = static_cast<u16>(i);
     f.building = home;
     std::vector<Dir> steps;

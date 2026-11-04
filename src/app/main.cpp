@@ -1182,6 +1182,21 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::ShipMode:
                             if (b) game.submit(s2::cmd::SetShipyardMode{0, {b->pos[0], b->pos[1]}, !b->shipMode});
                             break;
+                        case s2::InfoWindow::Action::StoreOut:
+                        case s2::InfoWindow::Action::StoreNot:
+                            // Each selected item's setting is switched (like the game: on, or off again).
+                            if (b) {
+                                const bool people = app->info.page() == 1;
+                                const s2::u8 bit = *a == s2::InfoWindow::Action::StoreOut ? s2::Building::kStoreOut : s2::Building::kStoreNot;
+                                const int n = people ? s2::kJobTypes : s2::kWareTypes;
+                                for (int i = 0; i < n; ++i) {
+                                    if (!app->info.selection()[static_cast<std::size_t>(i)]) continue;
+                                    const s2::u8 now = people ? b->storePeople[static_cast<std::size_t>(i)] : b->storeWares[static_cast<std::size_t>(i)];
+                                    game.submit(s2::cmd::SetStorehouse{0, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(now ^ bit)});
+                                }
+                            }
+                            break;
+                        case s2::InfoWindow::Action::SelectAll: break;  // handled by the window
                         case s2::InfoWindow::Action::Production:
                             if (b) game.submit(s2::cmd::SetProduction{0, {b->pos[0], b->pos[1]}, !b->stopped});
                             break;

@@ -124,7 +124,7 @@ void Game::geologistReady(u16 id, Figure& f) {
         case FigureState::Returning: {
             // At the flag again: along the roads to the nearest storehouse.
             const Flag* flag = network_.flag(static_cast<u16>(f.target));
-            u16 storeId = flag ? nearestStorehouse(f.player, static_cast<u16>(f.target)) : kNone;
+            u16 storeId = flag ? homeFor(f.player, static_cast<u16>(f.target), static_cast<int>(f.job)) : kNone;
             if (storeId == kNone || !flag) {
                 f = Figure{};
                 return;
