@@ -105,13 +105,15 @@ struct Building {
     // being built (-1 none).
     bool shipMode = false;
     int shipSite[2] = {-1, -1};
+    // Production stopped by the player (a military building: no more coins).
+    bool stopped = false;
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, type), io(a, player), io(a, pos), io(a, flag), io(a, finished), io(a, stock), io(a, ordered), io(a, delivered);
         io(a, builtIn), io(a, counter), io(a, builder), io(a, builderPresent), io(a, workerRequested), io(a, workerHome), io(a, waiting);
         io(a, waitCount), io(a, exhausted), io(a, outputs), io(a, inputs), io(a, inputsOrdered), io(a, alternate), io(a, soldiers);
         io(a, soldiersComing), io(a, defendersOut), io(a, promotionCounter), io(a, occupied), io(a, animating), io(a, animIndex), io(a, animBack);
-        io(a, productivity), io(a, workCount), io(a, zone), io(a, harbour), io(a, shipMode), io(a, shipSite);
+        io(a, productivity), io(a, workCount), io(a, zone), io(a, harbour), io(a, shipMode), io(a, shipSite), io(a, stopped);
     }
 };
 

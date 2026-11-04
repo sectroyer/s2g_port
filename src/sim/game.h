@@ -165,6 +165,16 @@ struct SetShipyardMode {
         io(a, player), io(a, pos), io(a, ships);
     }
 };
+// Production on or off (a military building: coins on or off).
+struct SetProduction {
+    int player;
+    NodePos pos;  // the building's node
+    bool stopped;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos), io(a, stopped);
+    }
+};
 struct PrepareExpedition {
     int player;
     NodePos pos;  // the harbour's node
@@ -187,7 +197,7 @@ struct ShipCommand {
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
                              cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
-                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand>;
+                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -214,6 +224,7 @@ struct ScheduledCommand {
                 case 12: command = cmd::SetShipyardMode{}; break;
                 case 13: command = cmd::PrepareExpedition{}; break;
                 case 14: command = cmd::ShipCommand{}; break;
+                case 15: command = cmd::SetProduction{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -348,7 +359,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 11;
+    static constexpr u32 kSaveVersion = 12;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;

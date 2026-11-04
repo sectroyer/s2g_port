@@ -19,6 +19,8 @@ constexpr int kIconPeople = 20;    // the same settler: the people page
 constexpr int kJobIcons = 2300;    // map archive: one picture per job
 constexpr int kIconBoats = 92, kIconShips = 218;  // a shipyard's mode
 constexpr int kIconExpedition = 175;              // a ship with an anchor
+// Production on / stopped (gears), a military building's coins on / stopped.
+constexpr int kIconWorking = 196, kIconStopped = 197, kIconCoins = 227, kIconNoCoins = 226;
 
 std::string gameName(const TextArchive* names, std::size_t i) {
     if (names && i < names->strings.size() && names->strings[i]) return *names->strings[i];
@@ -74,6 +76,10 @@ void InfoWindow::layout(const Game& game, int viewer) {
             }
             else if (info.military()) rows = 4;
             else rows = 3;
+            // Production (or coins) on and off: the button shows what it is now.
+            if (b.finished && info.category() != 2 && (info.military() || info.workerJob() != 0xFF))
+                buttons.insert(buttons.begin(), {Action::Production, info.military() ? (b.stopped ? kIconNoCoins : kIconCoins)
+                                                                                      : (b.stopped ? kIconStopped : kIconWorking)});
         }
     }
     float h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + rows * kLine + (buttons.empty() ? 0 : 40);

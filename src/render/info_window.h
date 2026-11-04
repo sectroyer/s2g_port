@@ -14,7 +14,7 @@ namespace s2 {
 // what can be done with it.
 class InfoWindow {
 public:
-    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition };
+    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production };
 
     void openBuilding(u16 building, float x, float y);
     void openFlag(u16 flag, float x, float y);

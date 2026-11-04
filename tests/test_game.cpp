@@ -316,6 +316,27 @@ TEST_CASE("production: a sawmill turns wood from the headquarters into boards") 
     MESSAGE("two boards after " << ticks << " steps");
 }
 
+TEST_CASE("production: a stopped sawmill makes nothing until it is started again") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 5});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    g.tick();
+    REQUIRE(g.buildings().size() == 2);
+    for (int t = 0; t < 20000 && !(g.buildings()[1].finished && g.buildings()[1].workerHome); ++t) g.tick();
+    REQUIRE(g.buildings()[1].workerHome);
+    g.submit(cmd::SetProduction{0, site, true});
+    for (int t = 0; t < 600; ++t) g.tick();  // a cycle under way ends
+    const int boards = g.buildings()[0].stock.wares[kWareBoards];
+    for (int t = 0; t < 3000; ++t) g.tick();
+    CHECK(g.buildings()[1].stopped);
+    CHECK(g.buildings()[0].stock.wares[kWareBoards] == boards);
+    g.submit(cmd::SetProduction{0, site, false});
+    for (int t = 0; t < 3000; ++t) g.tick();
+    CHECK(g.buildings()[0].stock.wares[kWareBoards] > boards);
+}
+
 namespace {
 // Runs a building of `type` at (16, 22) connected to the headquarters and
 // returns the steps until the headquarters holds `count` more of `ware`.

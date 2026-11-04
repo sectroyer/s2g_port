@@ -1182,6 +1182,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::ShipMode:
                             if (b) game.submit(s2::cmd::SetShipyardMode{0, {b->pos[0], b->pos[1]}, !b->shipMode});
                             break;
+                        case s2::InfoWindow::Action::Production:
+                            if (b) game.submit(s2::cmd::SetProduction{0, {b->pos[0], b->pos[1]}, !b->stopped});
+                            break;
                         case s2::InfoWindow::Action::Expedition:
                             if (b) game.submit(s2::cmd::PrepareExpedition{0, {b->pos[0], b->pos[1]}});
                             break;

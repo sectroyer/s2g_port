@@ -208,6 +208,19 @@ void Game::execute(const Command& c) {
             b->shipMode = c.ships;
         }
         void operator()(const cmd::PrepareExpedition& c) { g.prepareExpedition(c); }
+        void operator()(const cmd::SetProduction& c) {
+            u16 word = g.world_.object(g.world_.wrap(c.pos.x, c.pos.y));
+            if ((word & 0xC000) != kObjectBuilding || (word & 0x3FFF) >= g.buildings_.size()) return;
+            const u16 id = word & 0x3FFF;
+            Building& b = g.buildings_[id];
+            if (!b.used || b.player != c.player || !b.finished || g.isStorehouse(b)) return;
+            b.stopped = c.stopped;
+            // A military building's coins: what was asked for and not sent yet is called off.
+            if (c.stopped && buildingType(b.type).military()) {
+                std::erase_if(g.requests_, [&](const WareRequest& r) { return r.building == id && r.ware == 15; });
+                b.inputsOrdered.fill(0);
+            }
+        }
         void operator()(const cmd::ShipCommand& c) { g.steerShip(c); }
         void operator()(const cmd::RemoveFlag& r) {
             auto f = g.network_.flagAt(r.pos);

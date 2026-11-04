@@ -220,6 +220,7 @@ void Game::requestInputs() {
         const BuildingTypeInfo& info = buildingType(b.type);
         if (info.category() == 2) continue;
         if (info.military() ? !b.occupied : (!b.workerHome && !b.workerRequested)) continue;
+        if (b.stopped) continue;  // production (or a military building's coins) stopped
         int best = -1, bestCount = 0xFF, onTheWay = 0;
         for (std::size_t k = 0; k < 4; ++k) {
             if (info.input(static_cast<int>(k)) == 0xFF) break;
@@ -476,7 +477,7 @@ void Game::productionRound() {
                     --b.waitCount;
                 }
             }
-        } else if (b.workerHome) {
+        } else if (b.workerHome && !b.stopped) {
             if (startWork(static_cast<u16>(i))) b.workCount += 2;
         }
     }

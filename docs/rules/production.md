@@ -197,3 +197,11 @@ missions' FOUND goals check.
 - Without the animations he works 32 steps per place.
 - In the app, the flag window has a "send geologist" button.
 
+
+## Stopping production
+
+A building's window has a button to stop and start it (gears, IO.DAT
+icons 196 running / 197 stopped). A stopped building starts no new work
+cycle (a cycle under way still ends and its product goes out) and asks for
+no inputs. On a military building the same button stops its coins (icons
+227 / 226): it asks for no more, and requests not yet sent are called off.
