@@ -446,7 +446,13 @@ void Game::prepareExpedition(const cmd::PrepareExpedition& c) {
     Building& b = buildings_[bi];
     if (!b.used || b.player != c.player || b.harbour >= harbours_.size()) return;
     Harbour& h = harbours_[b.harbour];
-    if (h.expedition) return;
+    if (h.expedition) {
+        // Pressed again: the expedition is called off, what it had goes back into the stock.
+        b.stock.wares[kWareBoards] += h.boards, b.stock.wares[kWareStones] += h.stones;
+        if (h.builder) ++b.stock.people[kJobBuilder];
+        h.expedition = false, h.boards = h.stones = 0, h.builder = false;
+        return;
+    }
     h.expedition = true;
     h.boards = h.stones = 0;
     h.builder = false;

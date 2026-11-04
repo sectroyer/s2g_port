@@ -85,6 +85,8 @@ window, ships:
 
 - The harbour's expedition button prepares one: 4 boards, 6 stones and a
   builder, taken from its stock as they come in (what it lacks it sends for).
+  Pressed again ("stop expedition") it is called off and what was gathered
+  goes back into the stock.
 - A ship at a harbour with a ready expedition takes it on board and becomes an
   **expedition ship** (text 490); its window opens. With no harbour site in
   any direction the expedition is called off and its things go back into the

@@ -149,6 +149,16 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
         const std::string label = gameText(texts, k == 0 ? 221 : 223);
         ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
     }
+    // The autosave (555; 556 off, 557..560 the minutes): a click takes the next choice.
+    {
+        SDL_FRect r = button(f, 9);
+        ui.button(r, autosave_ ? kBackGreen : kBackStone, autosave_ != 0);
+        int k = 0;
+        for (std::size_t i = 0; i < kAutosave.size(); ++i)
+            if (kAutosave[i] == autosave_) k = static_cast<int>(i);
+        const std::string label = gameText(texts, 555) + ": " + gameText(texts, static_cast<std::size_t>(556 + k));
+        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
+    }
     for (int i = 0; i < 7; ++i) {
         SDL_FRect r = button(f, i);
         // The switches show their state: green on, stone off.
@@ -169,7 +179,7 @@ std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float 
         close();
         return std::nullopt;
     }
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 10; ++i)
         if (hit(button(f, i), x, y)) {
             if (i >= 7) {
                 const SDL_FRect r = button(f, i);
@@ -285,7 +295,7 @@ void SaveLoadWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) 
         SDL_FRect r = row(f, i);
         const bool active = saving_ || s.used;
         ui.button(r, active ? kBackGreen : kBackStone);
-        const std::string label = std::to_string(i + 1) + ". " + (s.used ? s.label : "-");
+        const std::string label = (s.name.empty() ? std::to_string(i + 1) + "." : s.name) + " " + (s.used ? s.label : "-");
         ui.text(r.x + 6, r.y + 5, label, Ui::FontSize::Small, active ? Ui::kTextYellow : 0x4C);
     }
 }

@@ -104,6 +104,8 @@ struct App {
     bool overNoted = false;
     bool effectsOn = true, musicOn = true;
     int effectsVolume = 100, musicVolume = 100;
+    int autosaveMinutes = 0;           // 0 off
+    std::uint64_t lastAutosave = 0;    // game step of the last autosave
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
     s2::CampaignProgress progress;
@@ -295,7 +297,7 @@ std::string quickSavePath();
 std::string userFile(const char* name);
 bool saveGameTo(const App& app, const std::string& path);
 std::string slotPath(int slot);
-std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app);
+std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
@@ -569,7 +571,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "options") app->options.open();
-    if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app));
+    if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app, true));
+    if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
     if (opts->openWindow == "gameover") app->gameOver.open(0);
     if (opts->openWindow == "attack")
         for (const s2::Building& b : app->game->buildings())
@@ -740,11 +743,12 @@ bool loadMission(App& app, int n) {
 }
 
 // The options kept between runs: effects, music, full screen ('0'/'1' each),
-// then the effects' and the music's volume (a byte 0..100 each).
+// then the effects' and the music's volume (a byte 0..100 each) and the
+// autosave's minutes (a byte, 0 off).
 void saveOptions(const App& app) {
-    const char buf[5] = {app.effectsOn ? '1' : '0', app.musicOn ? '1' : '0',
+    const char buf[6] = {app.effectsOn ? '1' : '0', app.musicOn ? '1' : '0',
                          (SDL_GetWindowFlags(app.window) & SDL_WINDOW_FULLSCREEN) ? '1' : '0', static_cast<char>(app.effectsVolume),
-                         static_cast<char>(app.musicVolume)};
+                         static_cast<char>(app.musicVolume), static_cast<char>(app.autosaveMinutes)};
     if (SDL_IOStream* f = SDL_IOFromFile(userFile("options.dat").c_str(), "wb")) {
         SDL_WriteIO(f, buf, sizeof buf);
         SDL_CloseIO(f);
@@ -762,6 +766,9 @@ void loadOptions(App& app) {
         if (c[2] == '1') SDL_SetWindowFullscreen(app.window, true);
     }
     if (size >= 5) app.effectsVolume = std::clamp<int>(static_cast<unsigned char>(c[3]), 0, 100), app.musicVolume = std::clamp<int>(static_cast<unsigned char>(c[4]), 0, 100);
+    if (size >= 6)
+        for (int m : s2::OptionsWindow::kAutosave)
+            if (m == static_cast<unsigned char>(c[5])) app.autosaveMinutes = m;
     SDL_free(d);
 }
 
@@ -800,16 +807,18 @@ void openStartMenu(App& app) {
     app.start->show(s2::StartScreens::Screen::Main);
 }
 
-// The ten save slots in the user's data folder.
+// The ten save slots in the user's data folder; slot 10 is the autosave.
 std::string slotPath(int slot) {
+    if (slot == 10) return userFile("autosave.s2s");
     char name[32];
     std::snprintf(name, sizeof name, "save%02d.s2s", slot + 1);
     return userFile(name);
 }
 
-std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App&) {
-    std::vector<s2::SaveLoadWindow::Slot> slots(10);
-    for (int i = 0; i < 10; ++i) {
+std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving) {
+    std::vector<s2::SaveLoadWindow::Slot> slots(saving ? 10 : 11);
+    if (!saving && app.texts.strings.size() > 555 && app.texts.strings[555]) slots[10].name = *app.texts.strings[555] + ":";
+    for (int i = 0; i < static_cast<int>(slots.size()); ++i) {
         std::size_t size = 0;
         if (void* d = SDL_LoadFile((slotPath(i) + ".info").c_str(), &size)) {
             slots[static_cast<std::size_t>(i)].used = true;
@@ -1060,7 +1069,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             case Item::Inventory: app->inventory.open(); break;
                             case Item::Ships: app->shipList.open(); break;
                             case Item::Options:
-                                app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume);
+                                app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume, app->autosaveMinutes);
                                 app->options.open();
                                 break;
                         }
@@ -1074,7 +1083,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             case O::Save:
                             case O::Load:
                                 app->options.close();
-                                app->saveLoad.open(*it == O::Save, saveSlots(*app));
+                                app->saveLoad.open(*it == O::Save, saveSlots(*app, *it == O::Save));
                                 break;
                             case O::Effects: app->effectsOn = !app->effectsOn; break;
                             case O::Music:
@@ -1090,13 +1099,20 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 app->effectsVolume = app->options.clickedVolume();
                                 if (app->sound) app->sound->setVolume(app->effectsVolume);
                                 break;
+                            case O::Autosave: {
+                                const auto& c = s2::OptionsWindow::kAutosave;
+                                auto at = std::find(c.begin(), c.end(), app->autosaveMinutes);
+                                app->autosaveMinutes = at == c.end() || at + 1 == c.end() ? c[0] : *(at + 1);
+                                app->lastAutosave = app->game ? app->game->currentTick() : 0;
+                                break;
+                            }
                             case O::MusicVolume:
                                 app->musicVolume = app->options.clickedVolume();
                                 if (app->music) app->music->setVolume(app->musicVolume);
                                 break;
                         }
                         saveOptions(*app);
-                        app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume);
+                        app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0, app->effectsVolume, app->musicVolume, app->autosaveMinutes);
                     }
                     if (inside) break;
                 }
@@ -1322,6 +1338,15 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
     }
     if (app->music) app->music->update();
+    // The autosave, every so many minutes of play (about 8 steps a second).
+    if (app->autosaveMinutes > 0 && app->game && !app->game->over()) {
+        const std::uint64_t now = app->game->currentTick(), period = static_cast<std::uint64_t>(app->autosaveMinutes) * 60 * 8;
+        if (now < app->lastAutosave) app->lastAutosave = now;  // a game loaded meanwhile
+        if (now - app->lastAutosave >= period) {
+            app->lastAutosave = now;
+            saveGameTo(*app, slotPath(10));
+        }
+    }
     // The minimap follows the fog of war, about twice a second.
     if (app->fogPlayer >= 0 && app->frame++ % 30 == 0) app->minimap->applyFog(app->game->world(), app->fogPlayer);
     {

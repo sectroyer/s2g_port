@@ -128,21 +128,35 @@ void Ui::mapIcon(int index, SDL_FRect r) {
 
 void Ui::wareIcon(int wareType, SDL_FRect r) { mapIcon(2250 + wareGraphic(wareType), r); }
 
+// The pointer at one point per original pixel (the size the map is drawn
+// at); on a HiDPI screen the system takes the sharper copy at `factor`
+// pixels per point. Cursor sizes are in points, so the base picture must
+// not be scaled itself.
 SDL_Cursor* Ui::createCursor(int factor) const {
     auto i = assets_.resource.find("handa");
     const Bitmap* b = i ? assets_.resource.bitmap(*i) : nullptr;
     if (!b) return nullptr;
     factor = std::max(1, factor);
     Bytes rgba = bitmapToRgba(*b, assets_.palette);
-    SDL_Surface* s = SDL_CreateSurface(b->width * factor, b->height * factor, SDL_PIXELFORMAT_ABGR8888);
+    auto scaled = [&](int f) -> SDL_Surface* {
+        SDL_Surface* s = SDL_CreateSurface(b->width * f, b->height * f, SDL_PIXELFORMAT_ABGR8888);
+        if (!s) return nullptr;
+        auto* dst = static_cast<u8*>(s->pixels);
+        for (int y = 0; y < s->h; ++y)
+            for (int x = 0; x < s->w; ++x) {
+                const u8* p = &rgba[static_cast<std::size_t>(((y / f) * b->width + x / f) * 4)];
+                std::copy(p, p + 4, dst + y * s->pitch + x * 4);
+            }
+        return s;
+    };
+    SDL_Surface* s = scaled(1);
     if (!s) return nullptr;
-    auto* dst = static_cast<u8*>(s->pixels);
-    for (int y = 0; y < s->h; ++y)
-        for (int x = 0; x < s->w; ++x) {
-            const u8* p = &rgba[static_cast<std::size_t>(((y / factor) * b->width + x / factor) * 4)];
-            std::copy(p, p + 4, dst + y * s->pitch + x * 4);
+    if (factor > 1)
+        if (SDL_Surface* hi = scaled(factor)) {
+            SDL_AddSurfaceAlternateImage(s, hi);
+            SDL_DestroySurface(hi);
         }
-    SDL_Cursor* c = SDL_CreateColorCursor(s, b->nx * factor, b->ny * factor);
+    SDL_Cursor* c = SDL_CreateColorCursor(s, b->nx, b->ny);
     SDL_DestroySurface(s);
     return c;
 }

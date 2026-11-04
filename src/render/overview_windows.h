@@ -35,24 +35,27 @@ private:
 // screen, back to the main menu, quit.
 class OptionsWindow {
 public:
-    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume };
+    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume, Autosave };
     void open() { open_ = true; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
-    void setState(bool effects, bool music, bool fullscreen, int effectsVolume, int musicVolume) {
+    void setState(bool effects, bool music, bool fullscreen, int effectsVolume, int musicVolume, int autosave) {
         effects_ = effects, music_ = music, fullscreen_ = fullscreen, effectsVolume_ = effectsVolume, musicVolume_ = musicVolume;
+        autosave_ = autosave;
     }
+    // The autosave choices, in minutes (0 off), as the game offers them.
+    static constexpr std::array<int, 5> kAutosave = {0, 15, 30, 60, 120};
     // The volume a click on a volume slider set.
     int clickedVolume() const { return clickedVolume_; }
     void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
     std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 260, kH = 9 * 30 + 46;
+    static constexpr float kW = 260, kH = 10 * 30 + 46;
     static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
     static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
     bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
-    int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100;
+    int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100, autosave_ = 0;
 };
 
 // The attack window for an enemy building: how many soldiers to send (up to
@@ -123,6 +126,7 @@ public:
     struct Slot {
         bool used = false;
         std::string label;  // game text
+        std::string name;   // shown instead of the slot's number (the autosave)
     };
     void open(bool saving, std::vector<Slot> slots) { open_ = true, saving_ = saving, slots_ = std::move(slots); }
     void close() { open_ = false; }
