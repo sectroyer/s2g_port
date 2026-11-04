@@ -119,6 +119,37 @@ private:
     int at_ = 0;  // position in shipsOf
 };
 
+// The post: the game's letters to the player (at most 20, the oldest goes),
+// one at a time with its time; go to the place, delete it.
+class PostWindow {
+public:
+    struct Letter {
+        Game::Notice notice;
+        std::uint64_t tick;  // when it came
+    };
+    // A new letter; false if one about the same attack is there already.
+    bool add(const Game::Notice& n, std::uint64_t tick);
+    void open() { open_ = true, unread_ = false, at_ = letters_.empty() ? 0 : static_cast<int>(letters_.size()) - 1; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    bool empty() const { return letters_.empty(); }
+    bool unread() const { return unread_; }
+    void clear() { letters_.clear(), unread_ = false, at_ = 0; }
+    void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, float sw, float sh);
+    // A place to go to, if that was clicked.
+    std::optional<NodePos> click(float x, float y, float sw, float sh, bool* inside);
+    // The game text of a letter (with '@' line breaks).
+    static std::string text(const Letter& l, const TextArchive* texts, const TextArchive* names);
+
+private:
+    static constexpr float kW = 300, kH = 190;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, sh - kH - 60), kW, kH}; }
+    static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 delete
+    std::vector<Letter> letters_;
+    int at_ = 0;
+    bool open_ = false, unread_ = false;
+};
+
 // Saving and loading: ten slots, each with the map and the game time it
 // was saved at.
 class SaveLoadWindow {

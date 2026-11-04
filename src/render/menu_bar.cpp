@@ -17,11 +17,18 @@ void MenuBar::draw(Ui& ui, float sw, float sh) {
         ui.ioIcon(kIcons[i], s);
     }
     ui.resourcePicture("dskbobic", f.x, f.y);
+    // The post: a pigeon on a branch (IO.DAT 59), lit while a letter is new
+    // (60, blinking), the bare branch without letters (62).
+    SDL_FRect p = postSlot(f);
+    ui.button(p, kBack);
+    const bool blink = (SDL_GetTicks() / 500) % 2 == 0;
+    ui.ioIcon(post_ == 0 ? 62 : post_ == 2 && blink ? 60 : 59, p);
 }
 
 bool MenuBar::contains(float x, float y, float sw, float sh) const {
     SDL_FRect f = frame(sw, sh);
-    return x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h;
+    SDL_FRect p = postSlot(f);
+    return (x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) || (x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
 }
 
 std::optional<MenuBar::Action> MenuBar::click(float x, float y, float sw, float sh) const {
@@ -30,6 +37,8 @@ std::optional<MenuBar::Action> MenuBar::click(float x, float y, float sw, float 
         SDL_FRect s = slot(f, i);
         if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) return static_cast<Action>(i);
     }
+    SDL_FRect p = postSlot(f);
+    if (x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) return Action::Post;
     return std::nullopt;
 }
 

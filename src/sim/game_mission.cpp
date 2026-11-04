@@ -180,7 +180,13 @@ void Game::checkMission() {
         if (!missionEventDone(*e)) continue;
         if (e->textA != -1) missionMessages_.push_back({e->textA, e->textB});
         for (u8 t : e->enable)
-            if (t != 0xFF) allowed_[0][t & 31] = true;
+            if (t != 0xFF && !allowed_[0][t & 31]) {
+                allowed_[0][t & 31] = true;
+                NodePos at{0, 0};
+                for (const auto& hq : headquarters_)
+                    if (hq.player == 0) at = hq.pos;
+                post(0, Notice::NewBuildingType, at, t & 31);
+            }
         if (e->next != 0xFF)
             if (MissionEvent* n = missionEvent(e->next)) ++n->counter;
         slot = 0xFF;

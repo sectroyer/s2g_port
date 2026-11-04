@@ -526,7 +526,7 @@ bool Game::startExpedition(std::size_t si) {
     h.expedition = false, h.boards = h.stones = 0, h.builder = false;
     s.mode = Ship::Mode::Expedition;
     s.canFound = false;
-    if (s.player < 2) notices_.push_back({s.player, Notice::ExpeditionReady, static_cast<int>(si), s.pos});
+    post(s.player, Notice::ExpeditionReady, s.pos, -1, static_cast<int>(si));
     return true;
 }
 
@@ -542,7 +542,7 @@ void Game::expeditionArrived(std::size_t si) {
             const NodePos q = world_.neighbour(s.pos, static_cast<Dir>(d));
             if (harbourSite(q)) s.canFound = world_.owner(q) == 7 && qualityOf(world_.quality(q)) == BuildQuality::Castle;
         }
-    if (s.player < 2) notices_.push_back({s.player, Notice::ExpeditionLanded, static_cast<int>(si), s.pos});
+    post(s.player, Notice::ExpeditionLanded, s.pos, -1, static_cast<int>(si));
 }
 
 void Game::steerShip(const cmd::ShipCommand& c) {

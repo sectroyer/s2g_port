@@ -356,13 +356,20 @@ public:
         int sound;
         NodePos pos;
     };
-    // Things the player is told about (an expedition waits for orders, a ship is built...).
+    // The game's messages (letters) to a player, with the game's kind numbers
+    // (see docs/rules/messages.md): where it happened, a building type to
+    // show (or -1), and for a geologist the resource (0..4), for ships the ship.
     struct Notice {
-        enum Kind : u8 { ExpeditionReady, ExpeditionLanded, ShipBuilt, NoShipSite };
+        enum Kind : u8 {
+            MilitaryOccupied = 0, GeologistFound = 1, NotSaved30 = 4, NotSaved60 = 5, NewBuildingType = 7, StorehouseReady = 10, MineExhausted = 11,
+            WellDry = 12, NoShipSite = 13, ShipBuilt = 14, BuildingLost = 15, BuildingTaken = 16, NoFish = 17,
+            NoStones = 18, ExpeditionReady = 19, ExpeditionLanded = 20, LookoutOccupied = 21, LandLost = 22, UnderAttack = 24
+        };
         int player;
         Kind kind;
-        int ship;  // or -1
+        int ship;  // the ship, the geologist's resource, or -1
         NodePos pos;
+        int buildingType = -1;
     };
     std::vector<Notice> takeNotices() { return std::exchange(notices_, {}); }
     std::vector<SoundEvent> takeSoundEvents() { return std::exchange(soundEvents_, {}); }
@@ -616,6 +623,11 @@ private:
     const Animations* animations_ = nullptr;
     std::vector<SoundEvent> soundEvents_;
     std::vector<Notice> notices_;
+    // A letter for one of the human players (0 and 1).
+    void post(int player, Notice::Kind kind, NodePos pos, int buildingType = -1, int extra = -1) {
+        if (player >= 0 && player < 2) notices_.push_back({player, kind, extra, pos, buildingType});
+    }
+    void post(const Building& b, Notice::Kind kind) { post(b.player, kind, {b.pos[0], b.pos[1]}, b.type); }
 };
 
 }  // namespace s2

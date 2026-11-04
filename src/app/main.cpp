@@ -96,6 +96,10 @@ struct App {
     s2::AttackWindow attackWin;
     s2::ExpeditionWindow expedition;
     s2::ShipListWindow shipList;
+    s2::PostWindow post;
+    // Reminders to save: the step of the last save, and which were sent.
+    std::uint64_t savedAt = 0;
+    bool reminded30 = false, reminded60 = false;
     // A short notice at the top of the screen (game text), until the given time.
     std::string notice;
     std::uint64_t noticeUntil = 0;
@@ -295,7 +299,7 @@ void openStartMenu(App& app);
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
 std::string quickSavePath();
 std::string userFile(const char* name);
-bool saveGameTo(const App& app, const std::string& path);
+bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
 std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
 
@@ -579,6 +583,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             if (b.used && b.player != 0 && !app->attackWin.isOpen()) app->attackWin.open({b.pos[0], b.pos[1]});
     if (opts->openWindow == "inventory") app->inventory.open();
     if (opts->openWindow == "ships") app->shipList.open();
+    if (opts->openWindow == "post") app->post.open();
     if (opts->openWindow == "expedition") app->expedition.open(0);
     if (opts->openWindow == "buildings") app->buildingList.open(false);
     if (opts->openWindow == "productivity") app->buildingList.open(true);
@@ -667,6 +672,9 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
         app.landscape = s2::loadLandscape(*app.vfs, app.map.landscape);
         app.nations = s2::loadNationSprites(*app.vfs, app.map.landscape);
         app.game = std::make_unique<s2::Game>(app.map, 1);
+        app.post.clear();
+        app.savedAt = 0;
+        app.reminded30 = app.reminded60 = false;
         app.game->setAnimations(&app.anims);
         if (!script.empty()) app.game->startMission(script);
     } catch (const std::exception& e) {
@@ -840,7 +848,9 @@ std::string quickSavePath() {
     return path;
 }
 
-bool saveGameTo(const App& app, const std::string& path) {
+bool saveGameTo(App& app, const std::string& path) {
+    app.savedAt = app.game->currentTick();
+    app.reminded30 = app.reminded60 = false;
     // The map the game was started on, for loading it from the menu, and
     // what the save slots show: the map's title and the game time.
     if (SDL_IOStream* m = SDL_IOFromFile((path + ".map").c_str(), "wb")) {
@@ -874,6 +884,9 @@ bool loadGameFrom(App& app, const std::string& path) {
     if (!data) return false;
     try {
         app.game->load(s2::ByteSpan(static_cast<const s2::u8*>(data), size));
+        app.post.clear();
+        app.savedAt = app.game->currentTick();
+        app.reminded30 = app.reminded60 = false;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "could not load %s: %s\n", path.c_str(), e.what());
         SDL_free(data);
@@ -1023,6 +1036,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             case s2::MenuBar::Action::Map: app->showMinimap = !app->showMinimap; break;
                             case s2::MenuBar::Action::Quality: app->showSites = !app->showSites; break;
                             case s2::MenuBar::Action::Menu: app->mainMenu.open(); break;
+                            case s2::MenuBar::Action::Post:
+                                if (app->post.isOpen()) app->post.close();
+                                else app->post.open();
+                                break;
                             case s2::MenuBar::Action::Home:
                                 for (std::size_t i = 0; i < app->game->buildings().size(); ++i) {
                                     const s2::Building& b = app->game->buildings()[i];
@@ -1127,6 +1144,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         if (app->saveLoad.saving()) saveGameTo(*app, path);
                         else loadGameFrom(*app, path);
                     }
+                    if (inside) break;
+                }
+                if (app->post.isOpen()) {
+                    if (auto p = app->post.click(ux, uy, uw, uh, &inside)) app->view->centerScreenOn(static_cast<float>(p->x), static_cast<float>(p->y), sw, sh);
                     if (inside) break;
                 }
                 if (app->expedition.isOpen()) {
@@ -1380,16 +1401,30 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->expedition.draw(*app->ui, *app->game, &app->texts, uw, uh);
         // Notices (ONGAME.ENG 483 no ship site, 484 ship ready, 490/491 the
         // expedition is ready / has landed: its window opens).
-        for (const s2::Game::Notice& n : app->game->takeNotices()) {
+        // The game's letters go to the post (the pigeon on the bar), with the
+        // game's sound (effect 60 for a building occupied or taken, else 64);
+        // the newest shows for a moment at the top; an expedition's opens its window.
+        std::vector<s2::Game::Notice> letters = app->game->takeNotices();
+        {
+            using N = s2::Game::Notice;
+            const std::uint64_t now = app->game->currentTick();
+            if (now < app->savedAt) app->savedAt = now;
+            if (!app->reminded30 && now - app->savedAt >= 30 * 60 * 8) app->reminded30 = true, letters.push_back({0, N::NotSaved30, -1, {0, 0}});
+            if (!app->reminded60 && now - app->savedAt >= 60 * 60 * 8) app->reminded60 = true, letters.push_back({0, N::NotSaved60, -1, {0, 0}});
+        }
+        for (const s2::Game::Notice& n : letters) {
             if (n.player != 0) continue;
             using N = s2::Game::Notice;
-            const int text = n.kind == N::NoShipSite ? 483 : n.kind == N::ShipBuilt ? 484 : n.kind == N::ExpeditionReady ? 490 : 491;
             if (n.kind == N::ExpeditionReady || n.kind == N::ExpeditionLanded) app->expedition.open(n.ship);
-            std::string t = text < static_cast<int>(app->texts.strings.size()) && app->texts.strings[static_cast<std::size_t>(text)] ? *app->texts.strings[static_cast<std::size_t>(text)] : "";
+            if (!app->post.add(n, app->game->currentTick())) continue;
+            if (app->sound && app->effectsOn) app->sound->play(n.kind == N::MilitaryOccupied || n.kind == N::BuildingTaken ? 60 : 64);
+            std::string t = s2::PostWindow::text({n, 0}, &app->texts, &app->names);
             std::replace(t.begin(), t.end(), '@', ' ');
             app->notice = t;
             app->noticeUntil = SDL_GetTicks() + 6000;
         }
+        app->menu.setPost(app->post.empty() ? 0 : app->post.unread() ? 2 : 1);
+        app->post.draw(*app->ui, &app->texts, &app->names, nation, uw, uh);
         if (!app->notice.empty() && SDL_GetTicks() < app->noticeUntil)
             app->ui->text((uw - app->ui->textWidth(app->notice)) / 2, 40, app->notice);
         if (app->game->over() && !app->overNoted) {

@@ -338,6 +338,7 @@ void Game::soldierReady(u16 id, Figure& f) {
     }
     if (hq) --target.stock.people[static_cast<std::size_t>(kFirstSoldierJob + rank)];
     else --target.soldiers[static_cast<std::size_t>(rank)];
+    post(target, Notice::UnderAttack);  // the post keeps one letter per place
     ++target.defendersOut;
     u16 did = figures_.spawn(target.player, static_cast<FigureJob>(kFirstSoldierJob + rank), FigureState::Defending,
                              {target.pos[0], target.pos[1]}, {Dir::SouthEast});
@@ -496,6 +497,7 @@ void Game::destroyBuilding(u16 id) {
 // whatever lies on land a player lost is removed.
 void Game::captureBuilding(u16 id, Figure& winner) {
     Building& b = buildings_[id];
+    post(b, Notice::BuildingLost);
     if (b.type == kBuildingHeadquarters) {
         destroyBuilding(id);
         sendSoldierHome(winner);
@@ -507,6 +509,7 @@ void Game::captureBuilding(u16 id, Figure& winner) {
         b.defendersOut = 0;
         b.occupied = true;
         network_.takeOverFlag(b.flag, winner.player);
+        post(b, Notice::BuildingTaken);
         winner = Figure{};
     }
     updateTerritory();

@@ -16,4 +16,5 @@ building-quality layer of every map), the tests compare against all of it.
 | [production.md](production.md) | workers, the 48-step production period, work-place search, tree growth |
 | [animals.md](animals.md) | animal species, sprites, placement, wandering, spawning, hunter |
 | [military.md](military.md) | military buildings, soldiers, occupation |
+| [messages.md](messages.md) | the game's letters to the player, the post |
 | [ships.md](ships.md) | harbours, seas, ships, sea transport, shipyards, expeditions |

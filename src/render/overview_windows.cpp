@@ -466,4 +466,111 @@ std::optional<std::pair<ShipListWindow::Action, int>> ShipListWindow::click(floa
     return std::nullopt;
 }
 
+// The texts of the game's letter kinds (ONGAME.ENG).
+std::string PostWindow::text(const Letter& l, const TextArchive* texts, const TextArchive* names) {
+    using N = Game::Notice;
+    switch (l.notice.kind) {
+        case N::GeologistFound: {
+            // 463 "found: %s", the resource 464 iron, 465 gold, 466 coal, 467 granite, 468 water.
+            std::string t = gameText(texts, 463), what = gameText(texts, static_cast<std::size_t>(464 + std::clamp(l.notice.ship, 0, 4)));
+            if (auto at = t.find("%s"); at != std::string::npos) t.replace(at, 2, what);
+            return t;
+        }
+        case N::NewBuildingType: return gameText(texts, 477) + "@" + gameText(names, static_cast<std::size_t>(50 + std::max(0, l.notice.buildingType)));
+        case N::MilitaryOccupied: return gameText(texts, 462);
+        case N::UnderAttack: return gameText(texts, 470);
+        case N::BuildingLost: return gameText(texts, 487);
+        case N::BuildingTaken: return gameText(texts, 486);
+        case N::LandLost: return gameText(texts, 494);
+        default: break;
+    }
+    const int k = static_cast<int>(l.notice.kind);
+    // 10..14: 480.. (storehouse, mine, well, ship site, ship); 17..21: 488.. (fish, stone, expedition ready / landed, lookout tower).
+    if (k == 4 || k == 5) return gameText(texts, static_cast<std::size_t>(469 + k));  // not saved for 30 / 60 minutes
+    if (k >= 10 && k <= 14) return gameText(texts, static_cast<std::size_t>(470 + k));
+    if (k >= 17 && k <= 21) return gameText(texts, static_cast<std::size_t>(471 + k));
+    return {};
+}
+
+bool PostWindow::add(const Game::Notice& n, std::uint64_t tick) {
+    // One letter per attacked place while it is there (the game's rule).
+    if (n.kind == Game::Notice::UnderAttack)
+        for (const Letter& l : letters_)
+            if (l.notice.kind == n.kind && l.notice.pos == n.pos) return false;
+    if (letters_.size() >= 20) letters_.erase(letters_.begin());
+    letters_.push_back({n, tick});
+    unread_ = true;
+    if (open_) at_ = static_cast<int>(letters_.size()) - 1;
+    return true;
+}
+
+SDL_FRect PostWindow::button(SDL_FRect f, int i) {
+    const float y = f.y + f.h - Ui::kBottomHeight - 38, x0 = f.x + Ui::kSideWidth + 6;
+    return {x0 + static_cast<float>(i) * 40 + (i >= 4 ? 16 : 0), y, 36, 34};
+}
+
+// Texts: 476 the letter's number and time, 469 no letters; IO.DAT 102..105
+// first/previous/next/last, 107 go to the place (460), 106 delete (461).
+void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, float sw, float sh) {
+    if (!open_) return;
+    SDL_FRect f = frame(sw, sh);
+    ui.window(f, "");
+    const float x0 = f.x + Ui::kSideWidth + 6;
+    float y = f.y + Ui::kTitleHeight + 6;
+    if (letters_.empty()) {
+        ui.text(x0, y + 50, gameText(texts, 469));
+        return;
+    }
+    at_ = std::clamp(at_, 0, static_cast<int>(letters_.size()) - 1);
+    const Letter& l = letters_[static_cast<std::size_t>(at_)];
+    // "List: %ld/%ld - Czas: %ld:%2.2ld:%2.2ld" with the game time (about 8 steps a second).
+    const long seconds = static_cast<long>(l.tick / 8);
+    char head[160];
+    std::snprintf(head, sizeof head, gameText(texts, 476).c_str(), static_cast<long>(at_ + 1), static_cast<long>(letters_.size()), seconds / 3600,
+                  seconds / 60 % 60, seconds % 60);
+    ui.text(x0, y, head, Ui::FontSize::Small);
+    y += 20;
+    if (l.notice.buildingType >= 0 && l.notice.buildingType < kBuildingTypes)
+        ui.buildingIcon(nation, buildingType(l.notice.buildingType).gfx(), {f.x + f.w - Ui::kSideWidth - 64, y, 58, 44});
+    std::string t = text(l, texts, names);
+    std::size_t start = 0;
+    while (start <= t.size()) {
+        const std::size_t at = t.find('@', start);
+        ui.text(x0, y, t.substr(start, at == std::string::npos ? std::string::npos : at - start));
+        y += 16;
+        if (at == std::string::npos) break;
+        start = at + 1;
+    }
+    static constexpr int kIcons[6] = {102, 103, 104, 105, 107, 106};
+    for (int i = 0; i < 6; ++i) {
+        ui.button(button(f, i), kBackGreen);
+        ui.ioIcon(kIcons[i], button(f, i));
+    }
+}
+
+std::optional<NodePos> PostWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (!*inside) return std::nullopt;
+    if (closeHit(f, x, y)) {
+        close();
+        return std::nullopt;
+    }
+    if (letters_.empty()) return std::nullopt;
+    const int last = static_cast<int>(letters_.size()) - 1;
+    at_ = std::clamp(at_, 0, last);
+    if (hit(button(f, 0), x, y)) at_ = 0;
+    else if (hit(button(f, 1), x, y)) at_ = std::max(0, at_ - 1);
+    else if (hit(button(f, 2), x, y)) at_ = std::min(last, at_ + 1);
+    else if (hit(button(f, 3), x, y)) at_ = last;
+    else if (hit(button(f, 4), x, y)) return letters_[static_cast<std::size_t>(at_)].notice.pos;
+    else if (hit(button(f, 5), x, y)) {
+        letters_.erase(letters_.begin() + at_);
+        at_ = std::min(at_, static_cast<int>(letters_.size()) - 1);
+    }
+    return std::nullopt;
+}
+
 }  // namespace s2

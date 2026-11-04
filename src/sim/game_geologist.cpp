@@ -88,7 +88,18 @@ void Game::geologistFinds(Figure& f) {
     if (kind == 4) size = 0;
     world_.setObject(p, static_cast<u16>(0xD800 | kind << 7 | size << 5 | 12));
     updateBuildQualityNeighbourhood(world_, p);
-    if (kind < 5) found_[static_cast<std::size_t>(f.player & 7)][static_cast<std::size_t>(kind)] = true;
+    if (kind < 5) {
+        found_[static_cast<std::size_t>(f.player & 7)][static_cast<std::size_t>(kind)] = true;
+        // A letter unless a sign of the same find stands within 4 already.
+        bool near = false;
+        for (int dy = -4; dy <= 4 && !near; ++dy)
+            for (int dx = -4; dx <= 4 && !near; ++dx) {
+                const NodePos q = world_.wrap(p.x + dx, p.y + dy);
+                const u16 o = world_.object(q);
+                near = !(q == p) && world_.distance(p, q) <= 4 && (o & 0xFC00) == 0xD800 && ((o >> 7) & 7) == kind;
+            }
+        if (!near) post(f.player, Notice::GeologistFound, p, -1, kind);
+    }
 }
 
 void Game::geologistReady(u16 id, Figure& f) {

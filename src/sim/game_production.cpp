@@ -190,6 +190,7 @@ void Game::constructionRound(Building& b) {
     }
     b.finished = true;
     b.builderPresent = false;
+    if (b.type == 22) post(b, Notice::StorehouseReady);
     updateBuildQualityNeighbourhood(world_, {b.pos[0], b.pos[1]});
     if (b.builder < figures_.all().size()) {
         Figure& f = figures_.at(b.builder);
@@ -621,6 +622,7 @@ bool Game::startWork(u16 buildingId) {
             }, true);
             if (found.empty()) {
                 b.exhausted = true;  // reported once; the building stops for good
+                post(b, well ? Notice::WellDry : Notice::MineExhausted);
                 return false;
             }
             if (!well) {
@@ -699,7 +701,10 @@ bool Game::startWork(u16 buildingId) {
         return true;
     }
     // Quarry and fisher: nothing left in reach; they stop looking for good.
-    if (exhaustible) b.exhausted = true;
+    if (exhaustible) {
+        b.exhausted = true;
+        post(b, b.type == 3 ? Notice::NoFish : Notice::NoStones);
+    }
     return false;
 }
 
@@ -844,7 +849,7 @@ bool Game::shipyardWork(u16 buildingId) {
         auto found = spiralSearch(world_, home, 8, 5, siteOk);
         if (found.empty()) {
             b.shipMode = false;
-            if (b.player < 2) notices_.push_back({b.player, Notice::NoShipSite, -1, home});
+            post(b, Notice::NoShipSite);
             return false;
         }
         const NodePos p = found[rng_.below(static_cast<std::uint32_t>(found.size()))];
@@ -892,7 +897,7 @@ void Game::shipwrightWorked(Figure& f) {
     updateBuildQualityNeighbourhood(world_, p);
     const std::size_t ship = createShip(f.player, p);
     if (f.building < buildings_.size()) buildings_[f.building].shipSite[0] = buildings_[f.building].shipSite[1] = -1;
-    if (f.player < 2) notices_.push_back({f.player, Notice::ShipBuilt, static_cast<int>(ship), p});
+    post(f.player, Notice::ShipBuilt, p, -1, static_cast<int>(ship));
 }
 
 }  // namespace s2
