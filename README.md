@@ -36,6 +36,12 @@ Any of (first match wins):
 The directory is the one containing `DATA/` and `GFX/`. File names are matched
 case-insensitively.
 
+## The macOS application
+
+On macOS the build also makes `Settlers2.app` (in `build-release/src/`), with
+SDL3 inside it, to start from the Finder or copy anywhere. On its first start
+it asks for the game folder (the one with `DATA` and `GFX`) and remembers it.
+
 ## Playing
 
 Mouse: click a free node for the building menu, a flag or building for its

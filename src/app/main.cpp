@@ -294,7 +294,41 @@ std::optional<Options> parseArgs(int argc, char** argv) {
 SDL_AppResult fail(const char* fmt, const std::string& arg) {
     std::fprintf(stderr, fmt, arg.c_str());
     std::fprintf(stderr, "\n");
+    // Started from the Finder there is no terminal: say it in a box too.
+    char msg[1024];
+    std::snprintf(msg, sizeof msg, fmt, arg.c_str());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "The Settlers II", msg, nullptr);
     return SDL_APP_FAILURE;
+}
+
+// No (good) game folder configured: the system's folder dialog asks for it,
+// again until a Settlers II installation is chosen or the dialog is cancelled.
+std::optional<fs::path> askGameDir(const std::string& why) {
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return std::nullopt;
+    std::string text = why + "\n\nChoose the folder of your The Settlers II installation (the one with DATA and GFX).";
+    for (;;) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "The Settlers II", text.c_str(), nullptr);
+        struct Result {
+            bool done = false;
+            std::optional<fs::path> dir;
+        } result;
+        SDL_ShowOpenFolderDialog(
+            [](void* user, const char* const* files, int) {
+                auto* r = static_cast<Result*>(user);
+                if (files && files[0]) r->dir = fs::path(files[0]);
+                r->done = true;
+            },
+            &result, nullptr, nullptr, false);
+        while (!result.done) {
+            SDL_Event e;
+            while (SDL_PollEvent(&e)) {}
+            SDL_Delay(10);
+        }
+        if (!result.dir) return std::nullopt;  // cancelled
+        s2::GameDirCheck check = s2::checkGameDir(*result.dir);
+        if (check.ok) return result.dir;
+        text = "That folder is not a The Settlers II installation (" + result.dir->string() + ").";
+    }
 }
 
 bool saveScreenshot(SDL_Renderer* ren, const std::string& path) {
@@ -333,15 +367,23 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
-    if (!dir)
-        return fail("Settlers II installation not configured.\n"
-                    "Run with --game-dir <path> [--save-game-dir], set S2_GAME_DIR, or edit %s",
-                    s2::configFilePath().string());
-    s2::GameDirCheck check = s2::checkGameDir(*dir);
-    if (!check.ok) {
-        std::string missing;
-        for (const auto& m : check.missing) missing += "\n  " + m;
-        return fail("Not a Settlers II installation. Missing:%s", missing);
+    std::string problem;
+    if (!dir) problem = "The game folder is not set yet.";
+    else if (!s2::checkGameDir(*dir).ok) problem = "The game folder " + dir->string() + " is not a The Settlers II installation.";
+    if (!problem.empty()) {
+        // Asked for in a dialog (a screenshot run has no one to ask).
+        auto chosen = opts->screenshot ? std::nullopt : askGameDir(problem);
+        if (!chosen) {
+            if (!dir)
+                return fail("Settlers II installation not configured.\n"
+                            "Run with --game-dir <path> [--save-game-dir], set S2_GAME_DIR, or edit %s",
+                            s2::configFilePath().string());
+            std::string missing;
+            for (const auto& m : s2::checkGameDir(*dir).missing) missing += "\n  " + m;
+            return fail("Not a Settlers II installation. Missing:%s", missing);
+        }
+        dir = chosen;
+        opts->saveGameDir = true;  // remembered for next time
     }
     if (opts->saveGameDir && !s2::saveGameDir(*dir)) std::fprintf(stderr, "warning: could not save config\n");
 
