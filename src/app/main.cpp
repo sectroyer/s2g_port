@@ -298,7 +298,7 @@ SDL_AppResult fail(const char* fmt, const std::string& arg) {
     // Started from the Finder there is no terminal: say it in a box too.
     char msg[1024];
     std::snprintf(msg, sizeof msg, fmt, arg.c_str());
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "The Settlers II", msg, nullptr);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "S2G_Port", msg, nullptr);
     return SDL_APP_FAILURE;
 }
 
@@ -306,9 +306,9 @@ SDL_AppResult fail(const char* fmt, const std::string& arg) {
 // again until a Settlers II installation is chosen or the dialog is cancelled.
 std::optional<fs::path> askGameDir(const std::string& why) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return std::nullopt;
-    std::string text = why + "\n\nChoose the folder of your The Settlers II installation (the one with DATA and GFX).";
+    std::string text = why + "\n\nS2G_Port plays The Settlers II\u2122 Gold Edition with your own copy of the game. Choose the folder of your installation (the one with DATA and GFX).";
     for (;;) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "The Settlers II", text.c_str(), nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "S2G_Port", text.c_str(), nullptr);
         struct Result {
             bool done = false;
             std::optional<fs::path> dir;
@@ -328,7 +328,7 @@ std::optional<fs::path> askGameDir(const std::string& why) {
         if (!result.dir) return std::nullopt;  // cancelled
         s2::GameDirCheck check = s2::checkGameDir(*result.dir);
         if (check.ok) return result.dir;
-        text = "That folder is not a The Settlers II installation (" + result.dir->string() + ").";
+        text = "That folder is not a The Settlers II\u2122 installation (" + result.dir->string() + ").";
     }
 }
 
@@ -370,18 +370,18 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto dir = s2::findGameDir(opts->gameDir);
     std::string problem;
     if (!dir) problem = "The game folder is not set yet.";
-    else if (!s2::checkGameDir(*dir).ok) problem = "The game folder " + dir->string() + " is not a The Settlers II installation.";
+    else if (!s2::checkGameDir(*dir).ok) problem = "The game folder " + dir->string() + " is not a The Settlers II\u2122 installation.";
     if (!problem.empty()) {
         // Asked for in a dialog (a screenshot run has no one to ask).
         auto chosen = opts->screenshot ? std::nullopt : askGameDir(problem);
         if (!chosen) {
             if (!dir)
-                return fail("Settlers II installation not configured.\n"
+                return fail("The Settlers II\u2122 installation is not configured.\n"
                             "Run with --game-dir <path> [--save-game-dir], set S2_GAME_DIR, or edit %s",
                             s2::configFilePath().string());
             std::string missing;
             for (const auto& m : s2::checkGameDir(*dir).missing) missing += "\n  " + m;
-            return fail("Not a Settlers II installation. Missing:%s", missing);
+            return fail("Not a The Settlers II\u2122 installation. Missing:%s", missing);
         }
         dir = chosen;
         opts->saveGameDir = true;  // remembered for next time
@@ -446,7 +446,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return fail("SDL_Init failed: %s", SDL_GetError());
-    std::string title = "The Settlers II - " + s2::gameTextToUtf8(app->map.title);
+    std::string title = "S2G_Port - " + s2::gameTextToUtf8(app->map.title);
     app->baseTitle = title;
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (app->screenshotPath) flags |= SDL_WINDOW_HIDDEN;
@@ -798,7 +798,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.wonNoted = false;
     app.overNoted = false;
     app.gameOver.close();
-    app.baseTitle = "The Settlers II - " + s2::gameTextToUtf8(app.map.title);
+    app.baseTitle = "S2G_Port - " + s2::gameTextToUtf8(app.map.title);
     updateTitle(app);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app.renderer, &w, &h);

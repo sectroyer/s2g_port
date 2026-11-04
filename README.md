@@ -1,8 +1,15 @@
-# s2g_port
+# S2G_Port
 
-A native reimplementation of The Settlers II (Gold Edition) in C++20 + SDL3.
-No emulator is needed. The original game data is **not** included: you need
-your own copy of the game, and the port reads its files directly.
+S2G_Port is a launcher for **The Settlers II™ Gold Edition**: a native engine
+in C++20 + SDL3 that plays the game with the data of **your own copy**. No
+emulator is needed. S2G_Port contains **no game data** (no graphics, sounds,
+music, maps, texts or videos): it reads them from the original installation
+you point it at.
+
+> The Settlers™ and The Settlers II™ are trademarks of their respective
+> owners (Ubisoft Entertainment / Blue Byte). S2G_Port is an independent fan
+> project, not affiliated with or endorsed by them. To play you need a legally
+> owned copy of The Settlers II™ Gold Edition.
 
 See [PLAN.md](PLAN.md) for architecture and milestones, [STATUS.md](STATUS.md) for current progress, and
 [docs/formats/](docs/formats/README.md) for the data file formats and
@@ -38,7 +45,7 @@ case-insensitively.
 
 ## The macOS application
 
-On macOS the build also makes `Settlers2.app` (in `build-release/src/`), with
+On macOS the build also makes `S2G_Port.app` (in `build-release/src/`), with
 SDL3 inside it, to start from the Finder or copy anywhere. On its first start
 it asks for the game folder (the one with `DATA` and `GFX`) and remembers it.
 

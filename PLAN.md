@@ -1,6 +1,6 @@
-# s2g_port — native port of The Settlers II (Gold Edition)
+# S2G_Port — a launcher for The Settlers II™ (Gold Edition)
 
-Goal: a from-scratch C++ reimplementation of The Settlers II that needs no DOSBox.
+Goal: a from-scratch C++ engine that plays The Settlers II™ with the player's own game data and needs no DOSBox.
 Original copyrighted assets are **never** part of this repo; the user points the
 port at an existing installation ("game dir") and assets are loaded from there in
 their original formats. Missing/unsuitable assets may be recreated by us.
