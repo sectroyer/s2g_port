@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-03. Overall: about 67% of the full port.
+Last updated: 2026-11-03. Overall: about 68% of the full port.
 
 Milestone definitions are in [PLAN.md](PLAN.md).
 
@@ -17,4 +17,4 @@ Milestone definitions are in [PLAN.md](PLAN.md).
 | M8 Polish | ~30% | Save and load in ten slots (map and game time shown), the quick save (F5/F9), HiDPI scaling of the map and the windows, keyboard shortcuts (C campaign, S settings, T statistics, M map, B build mode, Esc menu). Performance: a release build (`-DCMAKE_BUILD_TYPE=Release`) runs a whole map of computer players at about 16000 steps a second (20000 steps of Europe in 1.2 s), far above the game's speed; the default Debug build with sanitizers is about 15 times slower. Still to do: more shortcuts, the Linux check (music is macOS only). |
 | M9 Web | 0% | Not started. |
 | M10 iOS/iPadOS | 0% | Not started. |
-| **Fully playable Mac version** | **~77%** | M0–M8 weighted (M0 5, M1 10, M2 10, M3 15, M4 15, M5 15, M6 15, M7 10, M8 5); web and iOS not counted. |
+| **Fully playable Mac version** | **~78%** | M0–M8 weighted (M0 5, M1 10, M2 10, M3 15, M4 15, M5 15, M6 15, M7 10, M8 5); web and iOS not counted. |
