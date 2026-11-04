@@ -53,6 +53,23 @@ and 3, the hammer from the right (3402) at 4 and 5. Then the next spot:
 from 0 to 1, from 5 to 4, otherwise one either way (the game's random
 numbers).
 
+## Doors
+
+A building's status bit 1 is its open door, drawn as picture 254 + 5·gfx
+of the nation's archive over the building.
+
+- A finished building opens it and sets bit 256 (it may be entered); it
+  shuts it at once if it is a storehouse or a workshop without a worker, so
+  a workshop keeps it open until its worker is in, a military building
+  until its first soldier is.
+- In the walking code a settler (kind 56) on a step north-west into a
+  building with bit 256, from its flag, opens the door — every 5th step
+  while 15..239 of the step's 256 are left; a step out (south-east) shuts
+  it. Arriving inside shuts it.
+- *In the port* every settler on the step in opens it; settlers inside
+  (at the building's node) are not drawn; on the step in or out they are
+  drawn in front of the building.
+
 ## Sprites
 
 From the owner's nation archive, at `250 + 5 * gfx`:

@@ -19,6 +19,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace s2 {
 
@@ -102,9 +103,9 @@ private:
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigure(const Figure& f);
     std::optional<NodePos> atDoor(const Figure& f) const;
-    void drawFiguresAtDoor(NodePos building);
     void collectFigures();
-    std::unordered_map<int, std::vector<u16>> doorFigures_;  // by the building's node
+    std::unordered_set<int> doorsOpen_;  // buildings (by node) with someone in the door
+    std::unordered_set<u16> workersOut_; // buildings whose worker is out at work
     std::unordered_map<int, std::vector<u16>> rowFigures_;   // by the row they are drawn in
     void drawShips();
     void drawShots();

@@ -290,7 +290,6 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             int wx = wrapX(x), wy = wrapY(y);
             u16 word = world_.object({wx, wy});
             if ((word & 0xC000) == kObjectBuilding) {
-                drawFiguresAtDoor({wx, wy});  // under the building
                 drawBuilding(word & 0x3FFF, nodePos(x, y));
                 continue;
             }
@@ -603,9 +602,8 @@ void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* car
     wares_ = wares;
 }
 
-// A figure on the step between a building's door and its flag (or standing
-// at the door): it is drawn with the building, before it, so that the
-// building covers it as it goes in or comes out.
+// The building a figure is at: on the step between its door and its flag
+// (going in or coming out), or inside.
 std::optional<NodePos> MapView::atDoor(const Figure& f) const {
     if (f.job == FigureJob::Builder && f.state == FigureState::Building) return std::nullopt;  // in front of the site
     auto building = [&](NodePos n) { return (world_.object(n) & 0xC000) == kObjectBuilding; };
@@ -622,17 +620,22 @@ std::optional<NodePos> MapView::atDoor(const Figure& f) const {
 // so that what stands in front of them covers them; those at a door with
 // their building.
 void MapView::collectFigures() {
-    doorFigures_.clear();
+    doorsOpen_.clear();
+    workersOut_.clear();
     rowFigures_.clear();
     if (!figures_ || !jobsBob_) return;
     const auto& all = figures_->all();
     const int h = world_.height();
     for (std::size_t i = 0; i < all.size(); ++i) {
         const Figure& f = all[i];
+        if (f.used && (f.state == FigureState::GoingOut || f.state == FigureState::Working || f.state == FigureState::Returning)) workersOut_.insert(f.building);
         if (!f.used || hidden(f.pos.x, f.pos.y)) continue;
+        // At its building's node it is inside: not drawn. On the step in from
+        // the flag (north-west), its middle, the door stands open (the game's
+        // walking code, steps 15..239 of 256).
         if (auto d = atDoor(f)) {
-            doorFigures_[d->y * world_.width() + d->x].push_back(static_cast<u16>(i));
-            continue;
+            if (f.distance == 0) continue;
+            if (f.walkDir && *f.walkDir == Dir::NorthWest && f.distance > 14 && f.distance < 240) doorsOpen_.insert(d->y * world_.width() + d->x);
         }
         int row = f.pos.y;
         if (f.job == FigureJob::Builder && f.state == FigureState::Building) row = (f.pos.y + 1) % h;  // in front of the site
@@ -642,12 +645,6 @@ void MapView::collectFigures() {
         }
         rowFigures_[row].push_back(static_cast<u16>(i));
     }
-}
-
-void MapView::drawFiguresAtDoor(NodePos building) {
-    auto it = doorFigures_.find(building.y * world_.width() + building.x);
-    if (it == doorFigures_.end()) return;
-    for (u16 i : it->second) drawFigure(figures_->all()[i]);
 }
 
 void MapView::drawFigure(const Figure& f) {
@@ -852,8 +849,17 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         return;
     }
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
-    // owner's nation archive.
+    // owner's nation archive; its door open (+4) while someone goes in, and
+    // while it waits for its worker, as the game shows it.
     withShadow(250 + 5 * buildingType(b.type).gfx());
+    // (A new building opens its door and keeps it open until its first
+    // settler is in: a workshop its worker, a military building a soldier;
+    // storehouses and buildings without a worker shut it at once.)
+    const BuildingTypeInfo& ti = buildingType(b.type);
+    const bool waitingForWorker = (ti.category() == 1 && ti.workerJob() != 0xFF && !b.workerHome && !workersOut_.count(id)) ||
+                                  (ti.military() && !b.occupied);
+    if (waitingForWorker || doorsOpen_.count(b.pos[1] * world_.width() + b.pos[0]))
+        blit(cache->get(254 + 5 * buildingType(b.type).gfx(), kPlayerColorBase + 4 * (b.player % 7)));
     // Chimney smoke while the building works (map 700 + 8 * style + frame,
     // translucent; the style varies by building) and a flag on some buildings
     // (map 740 + frame, player colour), at the nation's positions for the type.

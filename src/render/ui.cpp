@@ -288,7 +288,13 @@ void Ui::tip(SDL_FRect r, std::string_view gameText) {
 void Ui::drawTip() {
     if (tip_.empty()) return;
     const float w = textWidth(tip_, FontSize::Small) + 8, h = 16;
-    SDL_FRect box{tipX_ + 14, tipY_ + 18, w, h};
+    // Below the hand pointer (about 32 points tall), kept on the screen.
+    SDL_FRect box{tipX_ + 4, tipY_ + 34, w, h};
+    int ow = 0, oh = 0;
+    SDL_GetRenderOutputSize(renderer_, &ow, &oh);
+    const float sw = static_cast<float>(ow) / scale_, sh = static_cast<float>(oh) / scale_;
+    if (box.x + box.w > sw) box.x = sw - box.w;
+    if (box.y + box.h > sh) box.y = tipY_ - h - 4;  // above it at the bottom of the screen
     fill(box, 0);
     text(box.x + 4, box.y + 4, tip_, FontSize::Small);
     tip_.clear();
