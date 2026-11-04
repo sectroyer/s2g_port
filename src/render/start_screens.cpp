@@ -17,7 +17,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 // Button ids.
 enum : int {
     kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro,
-    kChapter = 100, kMapItem = 200, kPlayerItem = 300, kLeaderItem = 320,
+    kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
 };
 
 std::string gameText(const TextArchive* t, int i) {
@@ -86,10 +86,12 @@ void StartScreens::loadCredits() {
     }
 }
 
-// The unlimited play maps: the game's own (MAPS3), the world (MAPS2) and the
-// Gold Edition's (MAPS4). Only their headers are read.
+// The unlimited play maps, in the game's three lists: the old ones (MAPS3),
+// the new ones (the world, MAPS2, and the Gold Edition's, MAPS4) and the own
+// ones (WORLDS, where the editor keeps them). Only their headers are read.
 void StartScreens::loadMaps() {
-    for (const char* dir : {"DATA/MAPS3", "DATA/MAPS2", "DATA/MAPS4"}) {
+    for (const char* dir : {"DATA/MAPS3", "DATA/MAPS2", "DATA/MAPS4", "WORLDS"}) {
+        const int group = std::string(dir) == "DATA/MAPS3" ? 0 : std::string(dir) == "WORLDS" ? 2 : 1;
         std::vector<std::string> files = vfs_.list(dir);
         std::sort(files.begin(), files.end());
         for (const std::string& f : files) {
@@ -103,6 +105,7 @@ void StartScreens::loadMaps() {
             if (d.size() < 2352 || std::string(d.begin(), d.begin() + 10) != "WORLD_V1.0") continue;
             MapEntry m;
             m.path = path;
+            m.group = group;
             for (std::size_t i = 10; i < 34 && d[i]; ++i) m.title += static_cast<char>(d[i]);
             // The dimensions at 2342 are the reliable ones (see docs/formats/map.md).
             m.width = d[2348] | d[2349] << 8;
@@ -117,6 +120,13 @@ void StartScreens::loadMaps() {
         }
     }
     if (!maps_.empty()) pickMap(0);
+}
+
+std::vector<int> StartScreens::mapsShown() const {
+    std::vector<int> v;
+    for (std::size_t i = 0; i < maps_.size(); ++i)
+        if (maps_[i].group == mapGroup_) v.push_back(static_cast<int>(i));
+    return v;
 }
 
 // A map's players, each with a leader of the map's nation for it.
@@ -180,13 +190,32 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
         case Screen::FreeGame: {
             // Maps in two columns on the left, players on the right.
             const float colW = 170, rowH = 14, x0 = std::max(8.0f, sw / 2 - 2 * colW - 30), y0 = std::max(8.0f, sh / 2 - 170);
-            const int perColumn = 20;
-            for (std::size_t i = 0; i < maps_.size(); ++i) {
-                const float x = x0 + static_cast<float>(i / perColumn) * (colW + 4);
-                const float y = y0 + static_cast<float>(i % perColumn) * rowH;
-                Button bt{{x, y, colW, rowH - 1}, -1, maps_[i].title, kMapItem + static_cast<int>(i)};
-                bt.selected = static_cast<int>(i) == selectedMap_;
+            const int perColumn = 20, perPage = 2 * perColumn;
+            // The lists (ONGAME.ENG 576 old maps, 577 new maps, 575 own maps).
+            static constexpr int kGroupText[3] = {576, 577, 575};
+            for (int g = 0; g < 3; ++g) {
+                Button tab{{x0 + static_cast<float>(g) * (colW * 2 / 3 + 3), y0 - kButtonH - 6, colW * 2 / 3, kButtonH}, kGroupText[g], {}, kMapGroup + g};
+                tab.selected = g == mapGroup_;
+                b.push_back(tab);
+            }
+            const std::vector<int> shown = mapsShown();
+            const int pages = std::max(1, (static_cast<int>(shown.size()) + perPage - 1) / perPage);
+            const int page = std::clamp(mapPage_, 0, pages - 1);
+            for (int k = page * perPage; k < std::min(static_cast<int>(shown.size()), (page + 1) * perPage); ++k) {
+                const int i = shown[static_cast<std::size_t>(k)], at = k - page * perPage;
+                const float x = x0 + static_cast<float>(at / perColumn) * (colW + 4);
+                const float y = y0 + static_cast<float>(at % perColumn) * rowH;
+                Button bt{{x, y, colW, rowH - 1}, -1, maps_[static_cast<std::size_t>(i)].title, kMapItem + i};
+                bt.selected = i == selectedMap_;
                 b.push_back(bt);
+            }
+            if (pages > 1) {
+                Button prev{{x0, y0 + perColumn * rowH + 4, 60, kButtonH}, -1, "<", kMapPrev};
+                prev.enabled = page > 0;
+                Button next{{x0 + 2 * colW + 4 - 60, y0 + perColumn * rowH + 4, 60, kButtonH}, -1, ">", kMapNext};
+                next.enabled = page + 1 < pages;
+                b.push_back(prev);
+                b.push_back(next);
             }
             const float px = x0 + 2 * (colW + 4) + 16;
             float y = y0;
@@ -256,7 +285,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
     ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
     for (const Button& bt : layout(sw, sh)) {
         const bool small = bt.r.h < kButtonH;
-        const bool isMap = bt.id >= kMapItem && bt.id < kPlayerItem;
+        const bool isMap = bt.id >= kMapItem || (bt.id >= kMapGroup && bt.id < kMapGroup + 3);
         const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
         ui.button(bt.r, green ? kBackGreen : kBackStone, bt.selected);
         std::string label = bt.text >= 0 ? gameText(texts, bt.text) : bt.label;
@@ -300,6 +329,8 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kQuit: return actionOf(Action::Kind::Quit);
             case kBack: screen_ = Screen::Main; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
+            case kMapPrev: mapPage_ = std::max(0, mapPage_ - 1); return std::nullopt;
+            case kMapNext: ++mapPage_; return std::nullopt;
             case kStart: {
                 if (maps_.empty()) return std::nullopt;
                 Action a = actionOf(Action::Kind::FreeGame);
@@ -315,6 +346,11 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             Action a = actionOf(Action::Kind::Campaign);
             a.mission = bt.id - kChapter;
             return a;
+        }
+        if (bt.id >= kMapGroup && bt.id < kMapGroup + 3) {
+            mapGroup_ = bt.id - kMapGroup, mapPage_ = 0;
+            if (auto shown = mapsShown(); !shown.empty()) pickMap(shown.front());
+            return std::nullopt;
         }
         if (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) {
             auto& v = inGame_[static_cast<std::size_t>(bt.id - kPlayerItem)];

@@ -55,6 +55,7 @@ private:
         int width = 0, height = 0, players = 0;
         std::array<bool, 7> hasPlayer{};
         std::array<int, 7> nation{};
+        int group = 0;  // 0 the game's old maps, 1 the new ones, 2 the own (made with the editor)
     };
     struct Button {
         SDL_FRect r;
@@ -75,6 +76,8 @@ private:
     bool canContinue_ = false;
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;
+    int mapGroup_ = 0, mapPage_ = 0;  // the tab of the map list and its page
+    std::vector<int> mapsShown() const;  // the maps of the tab
     std::array<bool, 7> inGame_{};
     std::array<int, 7> leaders_{};
     void pickMap(int i);
