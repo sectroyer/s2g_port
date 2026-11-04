@@ -127,6 +127,19 @@ void Ui::button(SDL_FRect r, int back, bool pressed) {
     line(r.x + r.w - 1, r.y, r.x + r.w, r.y + r.h, pressed);
 }
 
+void Ui::helpButton(SDL_FRect w, int help) {
+    const SDL_FRect r{w.x + w.w - kSideWidth - 28, w.y + w.h - kBottomHeight - 28, 26, 26};
+    button(r, 0);
+    ioIcon(225, r);
+    helpButtons_.push_back({r, help});
+}
+
+std::optional<int> Ui::helpAt(float x, float y) const {
+    for (auto it = helpButtons_.rbegin(); it != helpButtons_.rend(); ++it)
+        if (x >= it->first.x && x < it->first.x + it->first.w && y >= it->first.y && y < it->first.y + it->first.h) return it->second;
+    return std::nullopt;
+}
+
 void Ui::texture(SDL_Texture* t, SDL_FRect r) {
     const SDL_FRect dst{r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_};
     SDL_RenderTexture(renderer_, t, nullptr, &dst);

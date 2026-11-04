@@ -71,6 +71,7 @@ void InventoryWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchi
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 148), this);
+    ui.helpButton(f, 1010);  // the game's help
     Inventory total;
     for (const Building& b : game.buildings())
         if (b.used && b.finished && b.player == viewer && buildingType(b.type).category() == 2) {
@@ -106,6 +107,7 @@ void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, con
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, productivity_ ? 147 : 142), this);
+    ui.helpButton(f, 1008);  // the game's help
     std::array<int, 32> done{}, sites{}, prodSum{}, prodCount{};
     for (const Building& b : game.buildings()) {
         if (!b.used || b.player != viewer) continue;
@@ -421,6 +423,7 @@ void ShipListWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchiv
     std::string title = gameText(texts, 519);
     if (auto slash = title.find('/'); slash != std::string::npos) title.resize(slash);
     ui.window(f, title, this);
+    ui.helpButton(f, 1004);  // the game's help
     const float x0 = f.x + Ui::kSideWidth + 6;
     float y = f.y + Ui::kTitleHeight + 6;
     const std::vector<int> ships = shipsOf(game, viewer);
@@ -560,6 +563,7 @@ void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, "", this);
+    ui.helpButton(f, 1007);  // the game's help
     const float x0 = f.x + Ui::kSideWidth + 6;
     float y = f.y + Ui::kTitleHeight + 6;
     // The filters (450 all, 451 military, 452 the geologists' letters): IO.DAT

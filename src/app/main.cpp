@@ -1608,6 +1608,16 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     if (inside) break;
                 }
+                // A window's question mark: the game's help on it (HELP1000..1010,
+                // in a window as wide as the game's table has it).
+                if (auto help = app->ui->helpAt(ux, uy)) {
+                    static constexpr int kWidth[11] = {240, 260, 330, 260, 260, 290, 290, 290, 320, 320, 320};
+                    char path[40];
+                    std::snprintf(path, sizeof path, "DATA/ONLINE/HELP%04d.ENG", *help);
+                    const float width = *help >= 1000 && *help <= 1010 ? static_cast<float>(kWidth[*help - 1000]) : 280.0f;
+                    if (auto d = app->vfs->tryRead(path)) app->textFile.openHelp(ongameText(*app, 183), *d, width);
+                    break;
+                }
                 if (app->observe.isOpen()) {
                     if (auto a = app->observe.click(ux, uy, &inside)) {
                         if (*a == s2::ObservationWindow::Action::GoTo) {

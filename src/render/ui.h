@@ -62,7 +62,7 @@ public:
     SDL_FRect window(SDL_FRect outer, std::string_view gameTitle, Movable* movable = nullptr);
     // Moving windows: the title bars drawn this frame are handles; a press
     // on one (not on the close button) picks its window up, motion moves it.
-    void beginFrame() { handles_.clear(); }
+    void beginFrame() { handles_.clear(), helpButtons_.clear(); }
     bool grab(float x, float y);
     bool dragging() const { return dragged_ != nullptr; }
     void dragTo(float x, float y);
@@ -107,6 +107,11 @@ public:
     // control at `r` while it draws; the one under the mouse is drawn by
     // drawTip() at the end of the frame, next to the pointer.
     void tip(SDL_FRect r, std::string_view gameText);
+    // A window's help button (the game's question mark, IO.DAT 225) in its
+    // bottom right corner, for the game's help text `help`; clicks on it are
+    // found with helpAt() before the windows see them.
+    void helpButton(SDL_FRect window, int help);
+    std::optional<int> helpAt(float x, float y) const;
     void drawTip();
 
 private:
@@ -129,6 +134,7 @@ private:
     const UiAssets& assets_;
     float scale_ = 1;
     std::optional<SDL_FPoint> fixedPointer_;
+    std::vector<std::pair<SDL_FRect, int>> helpButtons_;  // this frame's
     const ItemArchive* map_ = nullptr;
     const Palette* mapPalette_ = nullptr;
     std::unordered_map<std::uint64_t, Tex> cache_;

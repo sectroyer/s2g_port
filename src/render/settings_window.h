@@ -28,7 +28,7 @@ public:
     std::optional<Command> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 260, kRow = 16, kContent = 14 * kRow;
+    static constexpr float kW = 300, kRow = 16, kContent = 14 * kRow;
     SDL_FRect frame(float sw, float sh) const;
     // Inner left edge and width of the page's sliders.
     static SDL_FRect slider(SDL_FRect f, int row, float top);

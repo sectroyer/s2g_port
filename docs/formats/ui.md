@@ -273,5 +273,5 @@ game's (12 bytes each: the file, width, height, the title 183): the
 military options 240×120, the merchandise statistics 260×164, the military
 settings 330×270, the comparison 260×160, the ship register 260×145, the
 tools 290×100, the distribution 290×100, the post 290×100, the building
-statistics, the transport and the inventory 320×100.
+statistics, the transport and the inventory 320×100. *In the port* the question mark sits in each of those windows' bottom right corner.
 

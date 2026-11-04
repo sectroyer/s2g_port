@@ -62,7 +62,7 @@ SDL_FRect SettingsWindow::groupTab(SDL_FRect f, int i) {
 }
 
 SDL_FRect SettingsWindow::moveButton(SDL_FRect f, int i) {
-    return {f.x + f.w - Ui::kSideWidth - 6 - static_cast<float>(2 - i) * 40, f.y + f.h - Ui::kBottomHeight - 38, 36, 34};
+    return {f.x + Ui::kSideWidth + 6 + 4 * 40 + 4 + static_cast<float>(i) * 40, f.y + f.h - Ui::kBottomHeight - 38, 36, 34};  // after the page buttons, left of the help button
 }
 
 void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts, float sw, float sh) {
@@ -70,6 +70,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
     const PlayerSettings& s = game.settings(viewer);
     SDL_FRect f = frame(sw, sh);
     ui.window(f, "", this);
+    ui.helpButton(f, page_ == Page::Distribution ? 1006 : page_ == Page::Transport ? 1009 : page_ == Page::Tools ? 1005 : 1002);  // the game's help
     const float x0 = f.x + Ui::kSideWidth + 6;
     float top = contentTop(f);
     switch (page_) {

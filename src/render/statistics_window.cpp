@@ -43,13 +43,14 @@ SDL_FRect StatisticsWindow::groupButton(SDL_FRect f, int i) {
 
 SDL_FRect StatisticsWindow::scaleButton(SDL_FRect f, int i) {
     SDL_FRect g = graph(f);
-    return {g.x + static_cast<float>(i) * 56, g.y + g.h + 8 + 2 * 30 + 4, 52, 22};
+    return {g.x + static_cast<float>(i) * 48, g.y + g.h + 8 + 2 * 30 + 4, 44, 22};  // (room for the help button)
 }
 
 void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, "", this);
+    ui.helpButton(f, wares_ ? 1001 : 1003);  // the game's help
     SDL_FRect g = graph(f);
     ui.button(g, kBackStone, true);
     const SDL_FRect area{g.x + 4, g.y + 14, g.w - 8, g.h - 18};
