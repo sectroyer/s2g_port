@@ -17,4 +17,4 @@ Milestone definitions are in [PLAN.md](PLAN.md).
 | M8 Polish | 0% | Not started. |
 | M9 Web | 0% | Not started. |
 | M10 iOS/iPadOS | 0% | Not started. |
-| **Fully playable Mac version** | **~74%** | M0–M8 weighted (M0 5, M1 10, M2 10, M3 15, M4 15, M5 15, M6 15, M7 10, M8 5); web and iOS not counted. |
+| **Fully playable Mac version** | **~73%** | M0–M8 weighted (M0 5, M1 10, M2 10, M3 15, M4 15, M5 15, M6 15, M7 10, M8 5); web and iOS not counted. |
