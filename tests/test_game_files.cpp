@@ -100,13 +100,16 @@ TEST_CASE("game: every IFF image parses") {
 
 TEST_CASE("game: every map parses") {
     REQUIRE_GAME_DIR(vfs);
-    int n = 0;
+    int n = 0, own = 0;
     for (const auto& rel : filesWithExt(*vfs, {".wld", ".swd"})) {
         CAPTURE(rel);
         CHECK_NOTHROW(parseMap(vfs->read(rel)));
         ++n;
+        own += toLowerAscii(rel).rfind("worlds/", 0) == 0;
     }
-    CHECK(n == 179);
+    // The game's 49 maps, and the 130 more in WORLDS that some editions have.
+    CHECK(n - own == 49);
+    CHECK((own == 0 || own == 130));
 }
 
 TEST_CASE("game: text archives") {
@@ -132,9 +135,17 @@ TEST_CASE("game: standalone font") {
 
 TEST_CASE("game: a map's animals are placed and wander") {
     REQUIRE_GAME_DIR(vfs);
-    MapFile m = parseMap(vfs->read("WORLDS/003.SWD"));
+    // The first of the game's maps with animals on it.
+    MapFile m;
     int listed = 0;
-    for (u8 v : m.layers[MapFile::Animals]) listed += v != 0;
+    for (const auto& rel : filesWithExt(*vfs, {".wld", ".swd"})) {
+        if (toLowerAscii(rel).rfind("worlds/", 0) == 0) continue;
+        m = parseMap(vfs->read(rel));
+        listed = 0;
+        for (u8 v : m.layers[MapFile::Animals]) listed += v != 0;
+        if (listed > 0) break;
+    }
+    REQUIRE(listed > 0);
     Game g(m, 3);
     std::vector<NodePos> start;
     for (const Figure& f : g.figures().all())

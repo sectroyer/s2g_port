@@ -45,6 +45,20 @@ Any of (first match wins):
 The directory is the one containing `DATA/` and `GFX/`. File names are matched
 case-insensitively.
 
+### The GOG edition on a Mac
+
+GOG sells the game as a Windows installer, but it is not run: it is only
+unpacked. Download the offline installer (`setup_the_settlers_2_gold_….exe`)
+from your GOG account in the browser, then:
+
+```sh
+sudo port install innoextract        # or: brew install innoextract
+innoextract -d ~/Games/settlers2 setup_the_settlers_2_gold_*.exe
+```
+
+and choose `~/Games/settlers2` as the game folder. The GOG edition has no
+`WORLDS` folder of extra maps; everything else is the same.
+
 ## The macOS application
 
 On macOS the build also makes `S2G_Port.app` (in `build-release/src/`), with
