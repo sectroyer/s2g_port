@@ -12,7 +12,6 @@ namespace s2 {
 
 namespace {
 
-constexpr int kFirstSoldierJob = 22;
 
 int rankOf(const Figure& f) { return std::clamp(static_cast<int>(f.job) - kFirstSoldierJob, 0, 4); }
 
@@ -334,11 +333,16 @@ void Game::soldierReady(u16 id, Figure& f) {
         int n = hq ? target.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] : target.soldiers[static_cast<std::size_t>(r)];
         if (n > 0) rank = r;
     }
+    // None left in the stock: the headquarters' reserve, the lowest rank first.
+    bool fromReserve = false;
+    for (int r = 0; hq && rank < 0 && r < 5; ++r)
+        if (target.reserveHeld[static_cast<std::size_t>(r)] > 0) rank = r, fromReserve = true;
     if (rank < 0) {
         captureBuilding(f.building, f);
         return;
     }
-    if (hq) --target.stock.people[static_cast<std::size_t>(kFirstSoldierJob + rank)];
+    if (fromReserve) --target.reserveHeld[static_cast<std::size_t>(rank)];
+    else if (hq) --target.stock.people[static_cast<std::size_t>(kFirstSoldierJob + rank)];
     else --target.soldiers[static_cast<std::size_t>(rank)];
     post(target, Notice::UnderAttack);  // the post keeps one letter per place
     ++target.defendersOut;

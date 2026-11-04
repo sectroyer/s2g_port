@@ -1615,6 +1615,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b) app->attackWin.open({b->pos[0], b->pos[1]});
                             break;
                         case s2::InfoWindow::Action::NextPage: break;  // handled by the window
+                        case s2::InfoWindow::Action::ReserveLess:
+                        case s2::InfoWindow::Action::ReserveMore: {
+                            const s2::Building& hq = app->game->buildings()[app->info.building()];
+                            app->game->submit(s2::cmd::SetReserve{0, {hq.pos[0], hq.pos[1]}, app->info.reserveRank(),
+                                                                  *a == s2::InfoWindow::Action::ReserveMore ? 1 : -1});
+                            break;
+                        }
                         case s2::InfoWindow::Action::ShipMode:
                             if (b) game.submit(s2::cmd::SetShipyardMode{0, {b->pos[0], b->pos[1]}, !b->shipMode});
                             break;

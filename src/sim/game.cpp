@@ -79,6 +79,8 @@ std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool fin
     b.pos[0] = pos.x, b.pos[1] = pos.y;
     b.flag = *flag;
     b.finished = finished;
+    // A headquarters wants one soldier of each rank in its reserve (the game's start).
+    if (type == kBuildingHeadquarters) b.reserveWanted.fill(1);
     auto id = static_cast<u16>(buildings_.size());
     buildings_.push_back(b);
     world_.setObject(pos, static_cast<u16>(kObjectBuilding | id));
@@ -226,6 +228,19 @@ void Game::execute(const Command& c) {
             const u8 f = c.flags & (Building::kStoreNot | Building::kStoreOut);
             if (c.people && c.index >= 0 && c.index < kJobTypes) b.storePeople[static_cast<std::size_t>(c.index)] = f;
             if (!c.people && c.index >= 0 && c.index < kWareTypes) b.storeWares[static_cast<std::size_t>(c.index)] = f;
+        }
+        void operator()(const cmd::SetReserve& c) {
+            u16 word = g.world_.object(g.world_.wrap(c.pos.x, c.pos.y));
+            if ((word & 0xC000) != kObjectBuilding || (word & 0x3FFF) >= g.buildings_.size()) return;
+            Building& b = g.buildings_[word & 0x3FFF];
+            if (!b.used || b.player != c.player || b.type != kBuildingHeadquarters || c.rank < 0 || c.rank >= 5) return;
+            const auto r = static_cast<std::size_t>(c.rank);
+            if (c.change > 0 && b.reserveWanted[r] < Building::kReserveMax) ++b.reserveWanted[r];
+            if (c.change < 0 && b.reserveWanted[r] > 0) {
+                // One less wanted: one held too many goes back into the stock.
+                --b.reserveWanted[r];
+                if (b.reserveHeld[r] > b.reserveWanted[r]) --b.reserveHeld[r], ++b.stock.people[static_cast<std::size_t>(kFirstSoldierJob + c.rank)];
+            }
         }
         void operator()(const cmd::SetProduction& c) {
             u16 word = g.world_.object(g.world_.wrap(c.pos.x, c.pos.y));

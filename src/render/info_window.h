@@ -15,17 +15,20 @@ namespace s2 {
 // what can be done with it.
 class InfoWindow : public Movable {
 public:
-    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, SendScout };
+    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, SendScout, ReserveLess, ReserveMore };
 
     void openBuilding(u16 building, float x, float y);
     void openFlag(u16 flag, float x, float y);
     void close() { kind_ = Kind::None; }
-    void setPage(int page) { page_ = page & 1; }
+    void setPage(int page) { page_ = page >= 0 && page < 3 ? page : 0; }
     bool isOpen() const { return kind_ != Kind::None; }
     u16 building() const { return building_; }
     u16 flag() const { return flag_; }
-    // A storehouse: the page shown (0 wares, 1 people) and the items selected on it.
+    // A storehouse: the page shown (0 wares, 1 people, 2 the headquarters'
+    // reserve) and the items selected on it.
     int page() const { return page_; }
+    // ReserveLess / ReserveMore: the rank (0..4).
+    int reserveRank() const { return reserveRank_; }
     const std::array<bool, 31>& selection() const { return selected_; }
 
     void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
@@ -44,7 +47,10 @@ private:
     void layout(const Game& game, int viewer);
 
     Kind kind_ = Kind::None;
-    int page_ = 0;  // a storehouse: 0 wares, 1 people
+    int page_ = 0;  // a storehouse: 0 wares, 1 people, 2 the reserve
+    int reserveRank_ = 0;
+    // The reserve page: a rank's minus (0) or plus (1) button.
+    SDL_FRect reserveButton(int rank, int plus) const;
     std::array<bool, 31> selected_{};
     // A storehouse's item i on the page (its icon and count).
     SDL_FRect itemRect(int i) const;

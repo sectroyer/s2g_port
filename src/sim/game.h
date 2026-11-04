@@ -196,6 +196,17 @@ struct SetStorehouse {
         io(a, player), io(a, pos), io(a, people), io(a, index), io(a, flags);
     }
 };
+// The headquarters' reserve: one more (+1) or one less (-1) soldier of a rank.
+struct SetReserve {
+    int player;
+    NodePos pos;  // the headquarters' node
+    int rank;
+    int change;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos), io(a, rank), io(a, change);
+    }
+};
 struct PrepareExpedition {
     int player;
     NodePos pos;  // the harbour's node
@@ -218,7 +229,7 @@ struct ShipCommand {
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
                              cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
-                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction, cmd::SetStorehouse, cmd::SendScout>;
+                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand, cmd::SetProduction, cmd::SetStorehouse, cmd::SendScout, cmd::SetReserve>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -248,6 +259,7 @@ struct ScheduledCommand {
                 case 15: command = cmd::SetProduction{}; break;
                 case 16: command = cmd::SetStorehouse{}; break;
                 case 17: command = cmd::SendScout{}; break;
+                case 18: command = cmd::SetReserve{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -396,7 +408,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 16;
+    static constexpr u32 kSaveVersion = 17;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).

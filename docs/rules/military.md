@@ -225,3 +225,24 @@ south-east; with dx < 0 west if −dx ≥ dy and dx ≤ dy, north-west if −dx 
 otherwise, else south-west.
 
 *In the port*: the stone is drawn as the stones' ware picture.
+
+## The headquarters' reserve
+
+The headquarters (only it) keeps soldiers back to defend itself, per rank:
+a byte each, the number wanted (high four bits, 0..15) and the number held
+(low four bits).
+
+- A new headquarters wants one soldier of each rank (the game's start
+  values are 1, 1, 1, 1, 1); none are held.
+- In the storehouse round (every 48 steps, with the taking out) a rank with
+  fewer held than wanted takes one soldier of that rank out of the stock
+  into the reserve.
+- *More* (+) raises the wanted number up to 15. *Less* (−) lowers it; if
+  more are then held than wanted, one goes back into the stock at once.
+- Soldiers in the reserve are not in the stock: they are not sent to
+  military buildings or on attacks. When the headquarters is attacked and
+  its stock has no soldier left to come out, a reserve soldier defends it
+  (the lowest rank first).
+- The window: the storehouse window's third page (after wares and people)
+  shows *Reserve* (272) and per rank its picture, less, held/wanted, more.
+

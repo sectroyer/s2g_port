@@ -499,7 +499,15 @@ void Game::productionRound() {
         }
         if (b.used && b.finished && b.occupied && buildingType(b.type).military() && b.promotionCounter < 100)
             b.promotionCounter += buildingType(b.type).size();
-        if (isStorehouse(b)) takeOut(static_cast<u16>(i));
+        if (isStorehouse(b)) {
+            // The headquarters' reserve takes a soldier of each rank it lacks from the stock.
+            if (b.used && b.finished && b.type == kBuildingHeadquarters)
+                for (std::size_t r = 0; r < 5; ++r) {
+                    int& n = b.stock.people[kFirstSoldierJob + r];
+                    if (b.reserveHeld[r] < b.reserveWanted[r] && n > 0) --n, ++b.reserveHeld[r];
+                }
+            takeOut(static_cast<u16>(i));
+        }
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
         // Every 960 steps the work counted makes the new productivity.
         if ((tick_ + 2) % 960 == 0) {

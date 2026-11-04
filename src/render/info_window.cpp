@@ -20,6 +20,9 @@ constexpr int kIconGeologist = 20; // a settler: send a geologist
 constexpr int kIconScout = 96;     // a scout: send scouts
 constexpr int kIconPeople = 20;    // the same settler: the people page
 constexpr int kJobIcons = 2300;    // map archive: one picture per job
+// The reserve page: the ranks' pictures on their background (map archive),
+// less and more (IO.DAT) on red and green buttons.
+constexpr int kRankBack = 2298, kRankIcons = 2321, kIconMore = 138, kIconLess = 139, kBackRed = 2, kBackGreen2 = 6;
 constexpr int kIconBoats = 92, kIconShips = 218;  // a shipyard's mode
 constexpr int kIconExpedition = 175;              // a ship with an anchor
 // Storehouse settings: send out (a sack), take no more in (a barred door),
@@ -131,6 +134,26 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
                      26);
                 y += kLine;
             }
+        } else if (info.category() == 2 && page_ == 2) {
+            // The headquarters' reserve (text 272): per rank its picture, less,
+            // held/wanted and more.
+            const std::string title = gameName(texts, 272);
+            ui.text(frame_.x + (frame_.w - ui.textWidth(title)) / 2, y, title);
+            for (int r = 0; r < 5; ++r) {
+                const auto k = static_cast<std::size_t>(r);
+                const SDL_FRect less = reserveButton(r, 0), more = reserveButton(r, 1);
+                const SDL_FRect pic{less.x - 26, less.y + 2, 20, 20};
+                ui.mapIcon(kRankBack, pic);
+                ui.mapIcon(kRankIcons + r, pic);
+                ui.button(less, kBackRed);
+                ui.ioIcon(kIconLess, less);
+                ui.tip(less, gameName(texts, 270));
+                ui.button(more, kBackGreen2);
+                ui.ioIcon(kIconMore, more);
+                ui.tip(more, gameName(texts, 269));
+                const std::string n = std::to_string(b.reserveHeld[k]) + "/" + std::to_string(b.reserveWanted[k]);
+                ui.text((less.x + less.w + more.x - ui.textWidth(n)) / 2, less.y + 6, n);
+            }
         } else if (info.category() == 2) {
             // The stock, four wares (or jobs) per row.
             const int n = page_ == 0 ? kWareTypes : kJobTypes;
@@ -203,9 +226,14 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
             case Action::StoreOut: tipText = 547; break;
             case Action::StoreNot: tipText = 548; break;
             case Action::SelectAll: tipText = 553; break;
+            case Action::ReserveLess:
+            case Action::ReserveMore: break;  // (not bottom buttons)
         }
         if (tipText >= 0) ui.tip(bt.r, gameName(texts, static_cast<std::size_t>(tipText)));
-        if (bt.action == Action::NextPage && page_ == 1) ui.wareIcon(kWareBoards, bt.r);
+        // The next page's picture: people, then (the headquarters) the reserve, then wares.
+        const bool hq = kind_ == Kind::Building && game.buildings()[building_].type == kBuildingHeadquarters;
+        if (bt.action == Action::NextPage && page_ == 1 && hq) ui.mapIcon(kRankIcons, bt.r);
+        else if (bt.action == Action::NextPage && page_ >= 1) ui.wareIcon(kWareBoards, bt.r);
         else ui.ioIcon(bt.icon, bt.r);
     }
 }
@@ -224,7 +252,8 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
     for (const Button& b : buttons_)
         if (x >= b.r.x && x < b.r.x + b.r.w && y >= b.r.y && y < b.r.y + b.r.h) {
             if (b.action == Action::NextPage) {
-                page_ ^= 1;
+                const bool hq = game.buildings()[building_].type == kBuildingHeadquarters;
+                page_ = (page_ + 1) % (hq ? 3 : 2);
                 selected_.fill(false);
                 return std::nullopt;
             }
@@ -238,6 +267,17 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
             close();
             return b.action;
         }
+    // The reserve page's less and more.
+    if (kind_ == Kind::Building && page_ == 2 && building_ < game.buildings().size() && game.buildings()[building_].player == viewer)
+        for (int r = 0; r < 5; ++r)
+            for (int plus = 0; plus < 2; ++plus) {
+                const SDL_FRect bt = reserveButton(r, plus);
+                if (x >= bt.x && x < bt.x + bt.w && y >= bt.y && y < bt.y + bt.h) {
+                    reserveRank_ = r;
+                    return plus ? Action::ReserveMore : Action::ReserveLess;
+                }
+            }
+    if (page_ == 2) return std::nullopt;
     // A storehouse's items: a click selects or deselects one.
     if (kind_ == Kind::Building && building_ < game.buildings().size() && game.buildings()[building_].player == viewer &&
         buildingType(game.buildings()[building_].type).category() == 2 && game.buildings()[building_].finished) {
@@ -248,6 +288,11 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
         }
     }
     return std::nullopt;
+}
+
+SDL_FRect InfoWindow::reserveButton(int rank, int plus) const {
+    const float cx = frame_.x + frame_.w / 2, y = frame_.y + Ui::kTitleHeight + 30 + static_cast<float>(rank) * 30;
+    return {plus ? cx + 30 : cx - 34, y, 24, 24};
 }
 
 SDL_FRect InfoWindow::itemRect(int i) const {

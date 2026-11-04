@@ -8,7 +8,6 @@
 namespace s2 {
 
 namespace {
-constexpr int kFirstSoldierJob = 22;  // private; 23..26 the higher ranks
 constexpr int kSoldierRanks = 5;
 }  // namespace
 

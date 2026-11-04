@@ -772,8 +772,8 @@ TEST_CASE("military: storehouses get helpers and recruit privates") {
     const int privates = hq.stock.people[22];
     g.submit(cmd::SetMilitary{0, kRecruits, 100});
     for (int t = 0; t < 240; ++t) g.tick();
-    // Three of each (the fewest swords) become privates; one new helper.
-    CHECK(g.buildings()[0].stock.people[22] == privates + 3);
+    // Three of each (the fewest swords) become privates (one goes into the reserve); one new helper.
+    CHECK(g.buildings()[0].stock.people[22] + g.buildings()[0].reserveHeld[0] == privates + 3);
     CHECK(g.buildings()[0].stock.wares[28] == 0);
     CHECK(g.buildings()[0].stock.wares[10] == 1);
     CHECK(g.buildings()[0].stock.people[0] == 10 - 3 + 1);
@@ -806,7 +806,7 @@ TEST_CASE("military: soldiers occupy a guardhouse and the land grows") {
     for (int i = 0; i < 2000; ++i) g.tick();
     const int capacity = buildingType(26).soldierCapacity();
     CHECK(g.buildings()[1].soldiers[0] == capacity);
-    CHECK(g.buildings()[0].stock.people[22] == privates - capacity);
+    CHECK(g.buildings()[0].stock.people[22] + g.buildings()[0].reserveHeld[0] == privates - capacity);
     MESSAGE("land grew after " << t << " steps; capacity " << capacity);
 }
 
@@ -1151,6 +1151,36 @@ TEST_CASE("geologist: examines the land around a flag and puts up signs") {
     for (int i = 0; i < 20000 && g.buildings()[0].stock.people[21] != geologists; ++i) g.tick();
     CHECK(g.buildings()[0].stock.people[21] == geologists);
     MESSAGE("coal found after " << t << " steps, " << coalSigns << " coal signs");
+}
+
+TEST_CASE("military: the headquarters keeps soldiers in reserve") {
+    Game g(flatMap(40, 40), 7);
+    const Building& hq = g.buildings()[0];
+    const auto privates = [&] { return hq.stock.people[kFirstSoldierJob]; };
+    const int before = privates();
+    REQUIRE(before > 0);
+    // One of each rank wanted at the start; the privates of the stock fill it.
+    CHECK(hq.reserveWanted == std::array<u8, 5>{1, 1, 1, 1, 1});
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK(hq.reserveHeld[0] == 1);
+    CHECK(hq.reserveHeld[1] == 0);  // no higher ranks in the stock
+    const NodePos at{hq.pos[0], hq.pos[1]};
+    g.submit(cmd::SetReserve{0, at, 0, +1});
+    for (int t = 0; t < 200; ++t) g.tick();
+    CHECK(hq.reserveWanted[0] == 2);
+    CHECK(hq.reserveHeld[0] == 2);
+    // Fewer wanted: the ones too many go back into the stock (at once).
+    const int stocked = privates();
+    g.submit(cmd::SetReserve{0, at, 0, -1});
+    g.submit(cmd::SetReserve{0, at, 0, -1});
+    g.tick();
+    CHECK(hq.reserveWanted[0] == 0);
+    CHECK(hq.reserveHeld[0] == 0);
+    CHECK(privates() == stocked + 2);
+    // At most 15.
+    for (int k = 0; k < 20; ++k) g.submit(cmd::SetReserve{0, at, 4, +1});
+    g.tick();
+    CHECK(hq.reserveWanted[4] == Building::kReserveMax);
 }
 
 TEST_SUITE_END();

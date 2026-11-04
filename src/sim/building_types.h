@@ -60,6 +60,9 @@ struct Inventory {
     }
 };
 
+// The soldiers' jobs: 22 the private, 23..26 the higher ranks.
+constexpr int kFirstSoldierJob = 22;
+
 struct Building {
     bool used = false;
     int type = 0;
@@ -115,6 +118,11 @@ struct Building {
     std::array<u8, kWareTypes> storeWares{};
     std::array<u8, kJobTypes> storePeople{};
     bool takeOutTurn = false;
+    // The headquarters' reserve: soldiers of each rank kept back to defend it
+    // (taken out of the stock, never sent away): how many are wanted (0..15)
+    // and how many are held.
+    static constexpr int kReserveMax = 15;
+    std::array<u8, 5> reserveWanted{}, reserveHeld{};
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, type), io(a, player), io(a, pos), io(a, flag), io(a, finished), io(a, stock), io(a, ordered), io(a, delivered);
@@ -125,6 +133,7 @@ struct Building {
         if (a.version >= 11) io(a, harbour), io(a, shipMode), io(a, shipSite);
         if (a.version >= 12) io(a, stopped);
         if (a.version >= 13) io(a, storeWares), io(a, storePeople), io(a, takeOutTurn);
+        if (a.version >= 17) io(a, reserveWanted), io(a, reserveHeld);
     }
 };
 
