@@ -467,6 +467,24 @@ TEST_CASE("roads: clicking a flag further away builds the road straight to it") 
     CHECK(g.network().roadCount() == 1);
 }
 
+TEST_CASE("roads: a click on a flag 2 or 3 nodes away builds the short road") {
+    for (int d : {2, 3}) {
+        Game g(flatMap(40, 40), 7);
+        NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+        NodePos far{hqFlag.x - d, hqFlag.y};
+        g.submit(cmd::PlaceFlag{0, far});
+        g.tick();
+        REQUIRE(g.network().flagAt(far).has_value());
+        RoadPlan plan(g.world(), g.network(), 0, hqFlag);
+        CHECK(plan.extendTo(far));
+        CHECK(plan.endsOnFlag());
+        CHECK(static_cast<int>(plan.steps().size()) == d);  // the shortest way
+        g.submit(cmd::BuildRoad{0, plan.start(), plan.end(), plan.type(), plan.steps()});
+        g.tick();
+        CHECK(g.network().roadCount() == 1);
+    }
+}
+
 TEST_CASE("economy: a road without a carrier gets one once a helper is there") {
     Game g(flatMap(40, 40), 7);
     g.buildingForTesting(0).stock.people[0] = 0;  // no helpers at all

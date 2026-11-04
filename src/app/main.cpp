@@ -1175,6 +1175,16 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             const s2::RoadNetwork& net = game.network();
             if (app->roadPlan) {
                 s2::RoadPlan& plan = *app->roadPlan;
+                // A flag is drawn above its node: a click on the picture (the
+                // node above it) counts as a click on the flag.
+                if (!net.flagAt(*node))
+                    for (s2::Dir d : {s2::Dir::SouthEast, s2::Dir::SouthWest}) {
+                        const s2::NodePos below = game.world().neighbour(*node, d);
+                        if (auto f = net.flagAt(below); f && net.flag(*f)->player == kPlayer && !(below == plan.end())) {
+                            node = below;
+                            break;
+                        }
+                    }
                 // Clicking the end again finishes the road there (a flag is placed).
                 bool finish = *node == plan.end() && !plan.empty();
                 if (!finish && plan.extendTo(*node)) finish = plan.endsOnFlag();
