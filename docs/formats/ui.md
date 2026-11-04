@@ -105,6 +105,18 @@ players; player 1 is the human player, the others computer players). Esc
 in a game opens the main menu. The objective, the players' nations and the
 introduction and credits are not there yet.
 
+## Options
+
+Texts (`ONGAME.ENG`): 389 options, 128 save the game, 129 load a game, 220
+sound effects on/off, 222 music on/off, 252 picture options, 211 back to
+the main menu, 125 quit the game; 221 and 223 the effects' and music's
+volume.
+
+*In the port* the options window (the main selection's last button) saves
+and loads the quick save, switches effects, music and full screen (green
+is on), goes back to the main menu or quits. The three switches are kept
+in `options.dat` in the user's data folder. Volumes are not there yet.
+
 ## Building icons
 
 `MBOB/ROM_ICON.LST`, `VIK_ICON.LST`, `JAP_ICON.LST`, `AFR_ICON.LST`, in

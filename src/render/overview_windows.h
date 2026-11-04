@@ -29,6 +29,25 @@ private:
     bool open_ = false;
 };
 
+// The options: save and load, sound effects and music on or off, full
+// screen, back to the main menu, quit.
+class OptionsWindow {
+public:
+    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit };
+    void open() { open_ = true; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    void setState(bool effects, bool music, bool fullscreen) { effects_ = effects, music_ = music, fullscreen_ = fullscreen; }
+    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 260, kH = 7 * 30 + 46;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
+    bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
+};
+
 // The inventory: wares or people in all of the player's storehouses
 // together.
 class InventoryWindow {

@@ -133,4 +133,36 @@ void BuildingsWindow::click(float x, float y, float sw, float sh, bool* inside) 
     if (*inside && closeHit(f, x, y)) close();
 }
 
+// Texts (ONGAME.ENG) of the options: save, load, effects, music, picture
+// options (full screen), back to the main menu, quit.
+void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, 389));
+    constexpr std::array<int, 7> kText = {128, 129, 220, 222, 252, 211, 125};
+    for (int i = 0; i < 7; ++i) {
+        SDL_FRect r = button(f, i);
+        // The switches show their state: green on, stone off.
+        const bool* toggle = i == 2 ? &effects_ : i == 3 ? &music_ : i == 4 ? &fullscreen_ : nullptr;
+        ui.button(r, !toggle || *toggle ? kBackGreen : kBackStone, toggle && *toggle);
+        std::string label = gameText(texts, static_cast<std::size_t>(kText[static_cast<std::size_t>(i)]));
+        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
+    }
+}
+
+std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (!*inside) return std::nullopt;
+    if (closeHit(f, x, y)) {
+        close();
+        return std::nullopt;
+    }
+    for (int i = 0; i < 7; ++i)
+        if (hit(button(f, i), x, y)) return static_cast<Item>(i);
+    return std::nullopt;
+}
+
 }  // namespace s2

@@ -91,6 +91,8 @@ struct App {
     s2::SettingsWindow settings;
     s2::StatisticsWindow stats;
     s2::MainMenuWindow mainMenu;
+    s2::OptionsWindow options;
+    bool effectsOn = true, musicOn = true;
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
     s2::CampaignProgress progress;
@@ -250,6 +252,8 @@ void updateTitle(struct App& app);
 bool loadGameFrom(App& app, const std::string& path);
 void fillCampaign(App& app);
 bool loadMission(App& app, int n);
+void saveOptions(const App& app);
+void loadOptions(App& app);
 void openStartMenu(App& app);
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
 std::string quickSavePath();
@@ -481,6 +485,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
     if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
     app->progress = s2::CampaignProgress::load(userFile("campaign.dat"));
+    if (!app->screenshotPath) loadOptions(*app);
+    if (app->music && !app->musicOn) app->music->stop();
     if (opts->menu || argc == 1) {
         openStartMenu(*app);
         app->start->show(s2::StartScreens::Screen::Title);
@@ -495,6 +501,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->campaign.open();
     }
     if (opts->openWindow == "menu") app->mainMenu.open();
+    if (opts->openWindow == "options") app->options.open();
     if (opts->openWindow == "inventory") app->inventory.open();
     if (opts->openWindow == "buildings") app->buildingList.open(false);
     if (opts->openWindow == "productivity") app->buildingList.open(true);
@@ -647,6 +654,29 @@ bool loadMission(App& app, int n) {
     if (mapPath.empty() || !setupGame(app, mapPath, script, nullptr)) return false;
     app.currentMission = n;
     return true;
+}
+
+// The options kept between runs: effects, music, full screen ('0'/'1' each).
+void saveOptions(const App& app) {
+    const char buf[3] = {app.effectsOn ? '1' : '0', app.musicOn ? '1' : '0',
+                         (SDL_GetWindowFlags(app.window) & SDL_WINDOW_FULLSCREEN) ? '1' : '0'};
+    if (SDL_IOStream* f = SDL_IOFromFile(userFile("options.dat").c_str(), "wb")) {
+        SDL_WriteIO(f, buf, sizeof buf);
+        SDL_CloseIO(f);
+    }
+}
+
+void loadOptions(App& app) {
+    std::size_t size = 0;
+    void* d = SDL_LoadFile(userFile("options.dat").c_str(), &size);
+    if (!d) return;
+    const char* c = static_cast<const char*>(d);
+    if (size >= 3) {
+        app.effectsOn = c[0] == '1';
+        app.musicOn = c[1] == '1';
+        if (c[2] == '1') SDL_SetWindowFullscreen(app.window, true);
+    }
+    SDL_free(d);
 }
 
 // The main menu over a running game: the campaign's chapters as opened so far.
@@ -874,9 +904,34 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             case Item::Buildings: app->buildingList.open(false); break;
                             case Item::Productivity: app->buildingList.open(true); break;
                             case Item::Inventory: app->inventory.open(); break;
-                            case Item::Ships:
-                            case Item::Options: break;
+                            case Item::Ships: break;
+                            case Item::Options:
+                                app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0);
+                                app->options.open();
+                                break;
                         }
+                    }
+                    if (inside) break;
+                }
+                if (app->options.isOpen()) {
+                    using O = s2::OptionsWindow::Item;
+                    if (auto it = app->options.click(ux, uy, uw, uh, &inside)) {
+                        switch (*it) {
+                            case O::Save: saveGameTo(*app, quickSavePath()); app->options.close(); break;
+                            case O::Load: loadGameFrom(*app, quickSavePath()); app->options.close(); break;
+                            case O::Effects: app->effectsOn = !app->effectsOn; break;
+                            case O::Music:
+                                app->musicOn = !app->musicOn;
+                                if (app->music) app->musicOn ? app->music->start() : app->music->stop();
+                                break;
+                            case O::Fullscreen:
+                                SDL_SetWindowFullscreen(app->window, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) == 0);
+                                break;
+                            case O::MainMenu: app->options.close(); openStartMenu(*app); break;
+                            case O::Quit: return SDL_APP_SUCCESS;
+                        }
+                        saveOptions(*app);
+                        app->options.setState(app->effectsOn, app->musicOn, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) != 0);
                     }
                     if (inside) break;
                 }
@@ -1011,7 +1066,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     for (int i = 0; i < steps; ++i) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
-        if (app->sound) {
+        if (app->sound && app->effectsOn) {
             const auto& v = app->view->visible();
             app->sound->ambient(v.trees, v.ducks, v.sheep, v.water);
         }
@@ -1028,7 +1083,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             for (const auto& e : events) {
                 float dx = std::fmod(static_cast<float>(e.pos.x) - v.x + 2.0f * static_cast<float>(mw), static_cast<float>(mw));
                 float dy = std::fmod(static_cast<float>(e.pos.y) - v.y + 2.0f * static_cast<float>(mh), static_cast<float>(mh));
-                if (dx < v.w && dy < v.h) app->sound->play(e.sound);
+                if (dx < v.w && dy < v.h && app->effectsOn) app->sound->play(e.sound);
             }
         }
     }
@@ -1044,6 +1099,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->inventory.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
+        app->options.draw(*app->ui, &app->texts, uw, uh);
     }
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
