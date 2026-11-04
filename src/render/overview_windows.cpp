@@ -482,6 +482,7 @@ std::string PostWindow::text(const Letter& l, const TextArchive* texts, const Te
         case N::BuildingLost: return gameText(texts, 487);
         case N::BuildingTaken: return gameText(texts, 486);
         case N::LandLost: return gameText(texts, 494);
+        case N::Bombarded: return gameText(texts, 495);
         default: break;
     }
     const int k = static_cast<int>(l.notice.kind);

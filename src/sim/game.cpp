@@ -111,6 +111,11 @@ void Game::tick() {
     }
     if ((tick_ + 1) % 100 == 0) harbourRound();
     if (!ships_.empty()) shipsStep();
+    while (!shots_.empty() && shots_.front().lands <= tick_) {
+        const Shot s = shots_.front();
+        shots_.erase(shots_.begin());
+        shotLands(s);
+    }
     if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
     burnSweep();

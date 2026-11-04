@@ -640,7 +640,7 @@ bool Game::startWork(u16 buildingId) {
         case 6: searches = {{Work::Harvest, 2, 3, 7}, {Work::Sow, 2, 4, 30}}; break;
         case 4: searches = {{Work::Hunt, 21, 1, 6}}; break;
         case 31:  // catapult
-            return false;
+            return catapultWork(buildingId);
         case 18: case 19: case 20: case 21:  // gold, iron, coal and granite mines
         case 30: {                           // well
             if (b.exhausted) return false;
@@ -754,7 +754,10 @@ void Game::workerReady(u16 id, Figure& f) {
         case FigureState::GoingToWork:
             if (buildingType(b.type).military()) soldierArrived(b, static_cast<int>(f.job));
             else if (isStorehouse(b)) ++b.stock.people[static_cast<std::size_t>(f.job)];  // sent to a harbour
-            else b.workerHome = true;
+            else {
+                if (b.type == 29 && !b.workerHome) post(b, Notice::LookoutOccupied);  // the scout is in
+                b.workerHome = true;
+            }
             f = Figure{};
             return;
         case FigureState::GoingOut: {
@@ -932,6 +935,71 @@ void Game::shipwrightWorked(Figure& f) {
     const std::size_t ship = createShip(f.player, p);
     if (f.building < buildings_.size()) buildings_[f.building].shipSite[0] = buildings_[f.building].shipSite[1] = -1;
     post(f.player, Notice::ShipBuilt, p, -1, static_cast<int>(ship));
+}
+
+// The catapult (the game's rule): with a stone in store it looks at the
+// first 5 finished, occupied military buildings within 12 (ring search) and
+// picks one at random; an enemy's is shot at (one of the player's own: no
+// shot this cycle). A roll of 0..99 above 70 misses: the stone lands one
+// node off (direction 0..4). The catapult turns that way (its animation per
+// direction) and uses the stone.
+bool Game::catapultWork(u16 id) {
+    Building& b = buildings_[id];
+    if (b.inputs[0] < 1) return false;
+    const NodePos home{b.pos[0], b.pos[1]};
+    auto found = spiralSearch(world_, home, 12, 5, [&](NodePos p) {
+        const u16 o = world_.object(p);
+        if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return false;
+        const Building& t = buildings_[o & 0x3FFF];
+        return t.used && t.finished && t.occupied && buildingType(t.type).military();
+    });
+    if (found.empty()) return false;
+    const NodePos target = found[rng_.below(static_cast<std::uint32_t>(found.size()))];
+    const Building& t = buildings_[world_.object(target) & 0x3FFF];
+    if (t.player == b.player) return false;
+    NodePos at = target;
+    if (rng_.below(100) > 70) at = world_.neighbour(at, static_cast<Dir>(rng_.below(5)));
+    --b.inputs[0];
+    b.waiting = true;
+    b.waitCount = 0;
+    // The direction it turns to: of the six, the one closest to the target.
+    int dir = 0, best = 1 << 30;
+    for (int d = 0; d < kDirections; ++d) {
+        const int dist = world_.distance(world_.neighbour(home, static_cast<Dir>(d)), at);
+        if (dist < best) best = dist, dir = d;
+    }
+    if (animations_) {
+        b.animating = true;
+        b.animIndex = static_cast<u16>(3206 + 30 * dir - 1);
+    }
+    shots_.push_back({b.player, home, at, tick_ + 16 + 2 * static_cast<std::uint64_t>(world_.distance(home, at))});
+    std::stable_sort(shots_.begin(), shots_.end(), [](const Shot& x, const Shot& y) { return x.lands < y.lands; });
+    return true;
+}
+
+// Where it lands: an enemy's finished, occupied military building there loses
+// its weakest soldier (its owner gets the game's letter); with none left inside
+// the building is destroyed.
+void Game::shotLands(const Shot& s) {
+    const u16 o = world_.object(s.target);
+    if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return;
+    const u16 id = o & 0x3FFF;
+    Building& t = buildings_[id];
+    if (!t.used || !t.finished || !t.occupied || !buildingType(t.type).military() || t.player == s.player) return;
+    post(t, Notice::Bombarded);
+    for (int& n : t.soldiers)
+        if (n > 0) {
+            --n;
+            ++stats_[static_cast<std::size_t>(s.player & 7)].kills;
+            break;
+        }
+    int inside = 0;
+    for (int n : t.soldiers) inside += n;
+    if (inside == 0) {
+        destroyBuilding(id);
+        updateTerritory();
+        resolveLandLoss();
+    }
 }
 
 }  // namespace s2

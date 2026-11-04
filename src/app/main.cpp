@@ -483,6 +483,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     app->view->setWorkAnimations(&app->anims, app->workPictures.size() ? &app->workPictures : nullptr);
     app->view->setShips(&app->game->ships(), app->shipSprites.size() ? &app->shipSprites : nullptr);
+    app->view->setShots(&app->game->shots());
     app->view->setHarbourSites([g = app->game.get()](s2::NodePos p) { return g->harbourSite(p); });
     if (opts->music && !app->screenshotPath) app->sound = std::make_unique<s2::SoundPlayer>(app->soundArchive);
     if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
@@ -694,6 +695,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.view->setFigures(&app.game->figures(), &app.jobs, &app.carriers, &app.game->wares());
     app.view->setWorkAnimations(&app.anims, app.workPictures.size() ? &app.workPictures : nullptr);
     app.view->setShips(&app.game->ships(), app.shipSprites.size() ? &app.shipSprites : nullptr);
+    app.view->setShots(&app.game->shots());
     app.view->setHarbourSites([g = app.game.get()](s2::NodePos p) { return g->harbourSite(p); });
     app.view->setViewer(0);
     app.view->setZoom(zoom);
@@ -1391,6 +1393,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
     app->view->setQualityOverlay(app->buildMode || app->showSites ? 0 : -1);
+    app->view->setStep(app->game->currentTick());
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     app->action.draw(*app->ui, nation, &app->names);

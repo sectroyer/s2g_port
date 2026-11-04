@@ -100,7 +100,7 @@ void Game::soldierArrived(Building& b, int job) {
     int rank = std::clamp(job - kFirstSoldierJob, 0, kSoldierRanks - 1);
     ++b.soldiers[static_cast<std::size_t>(rank)];
     if (!b.occupied) {
-        post(b, b.type == 29 ? Notice::LookoutOccupied : Notice::MilitaryOccupied);
+        post(b, Notice::MilitaryOccupied);
         b.occupied = true;  // the first soldier: the building claims its land
         updateTerritory();
     }

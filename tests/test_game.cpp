@@ -839,6 +839,36 @@ TEST_CASE("military: an attack takes an enemy guardhouse") {
     CHECK(f->player == 0);
 }
 
+TEST_CASE("military: a catapult throws stones at an enemy guardhouse until it falls") {
+    Game g(twoPlayerMap(40), 11);
+    fullOccupation(g, 1);
+    NodePos guard{33, 20};
+    REQUIRE(g.buildingFits(guard, 26));
+    g.submit(cmd::PlaceBuilding{1, guard, 26});
+    g.submit(cmd::BuildRoad{1, g.world().neighbour({40, 20}, Dir::SouthEast), g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    g.tick();
+    const u16 gid = static_cast<u16>(g.buildings().size() - 1);
+    for (int t = 0; t < 8000 && g.buildings()[gid].soldiers[0] < 3; ++t) g.tick();
+    REQUIRE(g.buildings()[gid].occupied);
+    // Player 0's catapult within 12 of it, with a helper and stones.
+    std::optional<u16> cat;
+    for (int x = 27; x > 14 && !cat; --x)
+        for (int y = 12; y <= 28 && !cat; ++y)
+            if (!cat && g.world().owner({x, y}) == 0 && g.buildingFits({x, y}, 31) && g.world().distance({x, y}, guard) <= 12)
+                cat = g.addBuildingForTesting(0, {x, y}, 31, true);
+    REQUIRE(cat);
+    Building& c = g.buildingForTesting(*cat);
+    c.workerHome = true;
+    c.inputs[0] = 4;
+    int t = 0;
+    for (; t < 30000 && g.buildings()[gid].used && g.buildings()[gid].player == 1; ++t) {
+        g.tick();
+        if (g.buildings()[*cat].inputs[0] == 0) g.buildingForTesting(*cat).inputs[0] = 4;
+    }
+    MESSAGE("guardhouse destroyed after " << t << " steps");
+    CHECK(!(g.buildings()[gid].used && g.buildings()[gid].player == 1));
+}
+
 TEST_CASE("objective: total domination wins, no buildings loses") {
     Game g(twoPlayerMap(), 11);
     g.setObjective(Game::Objective::Domination);

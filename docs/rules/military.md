@@ -199,3 +199,21 @@ Still to do:
 - the game's own count in the attack window, where farther buildings count
   less (the port shows what an attack would take: the sum of the
   buildings' shares within range).
+
+## The catapult
+
+A catapult (type 31, a helper inside, up to 4 stones) works like a
+workshop: every cycle with a stone in store it looks at the first 5
+finished, occupied military buildings within 12 nodes (ring search) and
+picks one at random. One of the player's own: no shot this cycle. An
+enemy's: a roll of 0..99 above 70 misses and the stone lands one node off
+(direction 0..4). It uses the stone and plays its turning animation for the
+direction it shoots (records 3206 + 30 × direction).
+
+Where the stone lands, an enemy's finished, occupied military building loses
+its weakest soldier and its owner gets a letter (495); with no soldier left
+inside, the building is destroyed and the land recomputed.
+
+*In the port*: the stone lands 16 + 2 steps per node after the shot (the
+game's flight is not decoded yet), drawn as the stones' ware picture on an
+arc; the direction is the neighbour closest to the target.

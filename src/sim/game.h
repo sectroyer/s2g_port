@@ -363,7 +363,7 @@ public:
         enum Kind : u8 {
             MilitaryOccupied = 0, GeologistFound = 1, NotSaved30 = 4, NotSaved60 = 5, NewBuildingType = 7, EmergencyOn = 8, EmergencyOff = 9, StorehouseReady = 10, MineExhausted = 11,
             WellDry = 12, NoShipSite = 13, ShipBuilt = 14, BuildingLost = 15, BuildingTaken = 16, NoFish = 17,
-            NoStones = 18, ExpeditionReady = 19, ExpeditionLanded = 20, LookoutOccupied = 21, LandLost = 22, UnderAttack = 24
+            NoStones = 18, ExpeditionReady = 19, ExpeditionLanded = 20, LookoutOccupied = 21, LandLost = 22, Bombarded = 23, UnderAttack = 24
         };
         int player;
         Kind kind;
@@ -379,7 +379,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 14;
+    static constexpr u32 kSaveVersion = 15;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -422,7 +422,7 @@ private:
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
         io(a, mission_), io(a, missionComputers_), io(a, missionLeaders_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
-        io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_), io(a, emergency_);
+        io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_), io(a, emergency_), io(a, shots_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -582,6 +582,25 @@ private:
     void foundColony(Ship& s);
     // Shipyards in ship mode (game_production.cpp).
     bool shipyardWork(u16 building);
+public:
+    // Catapults: a stone thrown at an enemy military building lands later.
+    struct Shot {
+        int player;
+        NodePos from, target;
+        std::uint64_t lands;
+        template <typename A>
+        void serialize(A& a) {
+            io(a, player), io(a, from), io(a, target), io(a, lands);
+        }
+    };
+private:
+    std::vector<Shot> shots_;
+    bool catapultWork(u16 building);
+    void shotLands(const Shot& s);
+public:
+    const std::vector<Shot>& shots() const { return shots_; }
+    std::uint64_t now() const { return tick_; }
+private:
     void shipwrightWorked(Figure& f);
     std::vector<u8> seaId_;  // derived from the terrain (not saved)
     std::vector<Harbour> harbours_;

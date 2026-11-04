@@ -8,6 +8,7 @@
 #include "sim/wares.h"
 #include "sim/network.h"
 #include "sim/ships.h"
+#include "sim/game.h"
 #include "render/sprite_cache.h"
 
 #include <SDL3/SDL.h>
@@ -38,6 +39,9 @@ public:
     // Ships and ship hulls (BOOT_Z.LST); harbour sites in the quality overlay.
     void setShips(const std::vector<Ship>* ships, const ItemArchive* sprites);
     void setHarbourSites(std::function<bool(NodePos)> f) { harbourSite_ = std::move(f); }
+    // Catapult stones in the air, and the game step now (for where they are).
+    void setShots(const std::vector<Game::Shot>* shots) { shots_ = shots; }
+    void setStep(std::uint64_t step) { step_ = step; }
     // Figures to draw and the carrier figure set (CARRIER.BOB).
     // jobs: JOBS.BOB, carriers: CARRIER.BOB (settlers carrying a ware).
     void setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares);
@@ -90,6 +94,9 @@ private:
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigures();
     void drawShips();
+    void drawShots();
+    const std::vector<Game::Shot>* shots_ = nullptr;
+    std::uint64_t step_ = 0;
     SDL_FPoint nearCamera(SDL_FPoint p) const;
     void drawHull(u16 object, SDL_FPoint p);
     const std::vector<Ship>* ships_ = nullptr;
