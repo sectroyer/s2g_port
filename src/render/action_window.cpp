@@ -20,7 +20,7 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     std::vector<int> types;
     if (!game.network().flagAt(node) && flagAllowed(w, node) && (w.object(node) == 0)) types.push_back(-1);
     for (int t = 0; t < kBuildingTypes; ++t)
-        if (t != kBuildingHeadquarters && game.buildingFits(node, t)) types.push_back(t);
+        if (t != kBuildingHeadquarters && game.buildingAllowed(player, t) && game.buildingFits(node, t)) types.push_back(t);  // only what the mission allows
     if (types.empty()) return;
     const int rows = (static_cast<int>(types.size()) + kColumns - 1) / kColumns;
     const int cols = std::min(kColumns, static_cast<int>(types.size()));
