@@ -16,6 +16,9 @@ namespace s2 {
 class ActionWindow {
 public:
     void open(const Game& game, int player, NodePos node, float x, float y);
+    // On an enemy's military building, headquarters or harbour: the attack tab
+    // (how many, strong or weak, attack).
+    void openAttack(const Game& game, int player, NodePos target, float x, float y);
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
 
@@ -35,7 +38,7 @@ public:
     void draw(Ui& ui, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
 
 private:
-    enum class Tab { Build, Flag, CutRoad, Display };
+    enum class Tab { Build, Flag, CutRoad, Display, Attack };
     enum class Size { Hut, House, Castle, Mine };
     struct Choice {
         int type;  // building type; -1 erect the flag, -2 dig up the road, -3 observe, -4 names, -5 home
@@ -56,6 +59,10 @@ private:
     int hovered_ = -1;
     bool open_ = false;
     Display display_ = Display::None;
+    const Game* game_ = nullptr;  // for the attack: the soldiers available
+    int count_ = 1;
+    bool strong_ = true;
+    int available() const;
 };
 
 }  // namespace s2

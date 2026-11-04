@@ -4,6 +4,7 @@
 #include "sim/build_quality.h"
 #include "sim/roads.h"
 
+#include <algorithm>
 #include <array>
 
 namespace s2 {
@@ -14,6 +15,11 @@ namespace {
 // tabs (hut, house, castle, mine) and the big buttons.
 constexpr int kTabBuild = 18, kTabFlag = 45, kTabRoad = 19, kTabDisplay = 36;
 constexpr int kObserveButton = 108, kNamesButton = 179, kHomeButton = 180;
+// The attack: its tab, less, more, strong, weak, the quick counts (204..207), attack.
+constexpr int kTabAttack = 98, kIconLess = 139, kIconMore = 138, kIconStrong = 30, kIconWeak = 31, kIconCount = 204, kIconAttack = 25;
+constexpr int kBackRed = 2;
+// ONGAME.ENG: no attack possible, the number, strong, weak, more, less, attack!, the tab.
+constexpr int kTipNone = 265, kTipCount = 266, kTipStrong = 267, kTipWeak = 268, kTipMore = 269, kTipLess = 270, kTipAttack = 271, kTipAttackTab = 236;
 constexpr std::array<int, 4> kSizeIcon = {67, 68, 69, 76};
 constexpr int kFlagButton = 70, kCutRoadButton = 32;
 // Button textures: the tabs red, the chosen one green; choices grey stone.
@@ -68,6 +74,19 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     layout();
 }
 
+void ActionWindow::openAttack(const Game& game, int player, NodePos target, float x, float y) {
+    open_ = false, tabs_.clear(), sizes_.clear(), buildings_.clear(), choices_.clear();
+    tab_ = size_ = 0, hovered_ = -1;
+    node_ = target, player_ = player, game_ = &game;
+    count_ = 1, strong_ = true;
+    tabs_ = {Tab::Attack, Tab::Display};
+    frame_ = {x, y, 200, 0};
+    open_ = true;
+    layout();
+}
+
+int ActionWindow::available() const { return game_ ? game_->attackersAvailable(player_, node_) : 0; }
+
 // The choices of the tab shown, and the window's height for them.
 void ActionWindow::layout() {
     choices_.clear();
@@ -82,6 +101,25 @@ void ActionWindow::layout() {
         }
         case Tab::Flag: choices_.push_back({-1, {frame_.x + 10, frame_.y + 65, 180, 36}}), bottom += 36; break;
         case Tab::CutRoad: choices_.push_back({-2, {frame_.x + 10, frame_.y + 65, 180, 36}}), bottom += 36; break;
+        case Tab::Attack: {
+            // As the game lays it out (from the tabs' corner): less and more with the
+            // number between, strong and weak, the quick counts, attack.
+            const float x0 = frame_.x + 10, y0 = frame_.y + 20;
+            if (available() == 0) {
+                bottom = y0 + 45 + 36;
+                break;
+            }
+            choices_.push_back({-6, {x0 + 3, y0 + 49, 26, 32}});
+            choices_.push_back({-7, {x0 + 89, y0 + 49, 26, 32}});
+            choices_.push_back({-8, {x0 + 117, y0 + 49, 30, 33}});
+            choices_.push_back({-9, {x0 + 146, y0 + 49, 30, 33}});
+            const int quick = std::min(4, available());
+            const float w = static_cast<float>(112 / quick);
+            for (int i = 0; i < quick; ++i) choices_.push_back({-10 - i, {x0 + 3 + static_cast<float>(i) * w, y0 + 83, w, 32}});
+            choices_.push_back({-14, {x0 + 117, y0 + 83, 59, 32}});
+            bottom = y0 + 83 + 32;
+            break;
+        }
         case Tab::Display:
             for (int k = 0; k < 3; ++k) choices_.push_back({-3 - k, {frame_.x + 10 + 45 * static_cast<float>(k), frame_.y + 65, 45, 36}});
             bottom += 36;
@@ -123,6 +161,20 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
     close();
     if (type == -1) return Command{cmd::PlaceFlag{player_, node_}};
     if (type == -2) return Command{cmd::RemoveRoad{player_, node_}};
+    if (type <= -6) {  // the attack's choices
+        const int n = available();
+        if (type == -6 && count_ > 1) --count_;
+        else if (type == -7 && count_ < n) ++count_;
+        else if (type == -8) strong_ = true;
+        else if (type == -9) strong_ = false;
+        else if (type >= -13 && type <= -10) count_ = n > 4 ? (-9 - type) * n / 4 : -9 - type;
+        else if (type == -14 && n > 0) {
+            close();
+            return Command{cmd::Attack{player_, node_, std::clamp(count_, 1, n), strong_}};
+        }
+        open_ = true;  // (the click closed it)
+        return std::nullopt;
+    }
     if (type <= -3) {
         display_ = type == -3 ? Display::Observe : type == -4 ? Display::Names : Display::Home;
         return std::nullopt;
@@ -144,8 +196,8 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(rect(chosen), kBackTabOn, true), ui.ioIcon(icon(chosen), rect(chosen));
     };
     row(frame_.y + 20, tabs_.size(), tab_,
-        [&](std::size_t i) { return tabs_[i] == Tab::Build ? kTabBuild : tabs_[i] == Tab::Flag ? kTabFlag : tabs_[i] == Tab::CutRoad ? kTabRoad : kTabDisplay; },
-        [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(tabs_[i] == Tab::Build ? kTipBuild : tabs_[i] == Tab::Flag ? kTipFlag : tabs_[i] == Tab::CutRoad ? kTipRoad : kTipDisplay)); });
+        [&](std::size_t i) { return tabs_[i] == Tab::Build ? kTabBuild : tabs_[i] == Tab::Flag ? kTabFlag : tabs_[i] == Tab::CutRoad ? kTabRoad : tabs_[i] == Tab::Attack ? kTabAttack : kTabDisplay; },
+        [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(tabs_[i] == Tab::Build ? kTipBuild : tabs_[i] == Tab::Flag ? kTipFlag : tabs_[i] == Tab::CutRoad ? kTipRoad : tabs_[i] == Tab::Attack ? kTipAttackTab : kTipDisplay)); });
     if (tabs_[tab_] == Tab::Build)
         row(frame_.y + 65, sizes_.size(), size_, [&](std::size_t i) { return kSizeIcon[static_cast<std::size_t>(sizes_[i])]; },
             [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(kSizeTip[static_cast<std::size_t>(sizes_[i])])); });
@@ -153,13 +205,38 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(c.r, kBackStone);
         if (c.type == -1) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
         else if (c.type == -2) ui.ioIcon(kCutRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipRoad));
-        else if (c.type <= -3) {
+        else if (c.type <= -6) {
+            int icon = kIconAttack, tip = kTipAttack;
+            bool on = false;
+            switch (c.type) {
+                case -6: icon = kIconLess, tip = kTipLess; break;
+                case -7: icon = kIconMore, tip = kTipMore; break;
+                case -8: icon = kIconStrong, tip = kTipStrong, on = strong_; break;
+                case -9: icon = kIconWeak, tip = kTipWeak, on = !strong_; break;
+                case -14: break;
+                default: icon = kIconCount + (-10 - c.type), tip = kTipCount; break;
+            }
+            ui.button(c.r, c.type == -14 ? kBackRed : kBackStone, on);
+            ui.ioIcon(icon, c.r), ui.tip(c.r, textOf(texts, static_cast<std::size_t>(tip)));
+        } else if (c.type <= -3) {
             static constexpr int kIcon[3] = {kObserveButton, kNamesButton, kHomeButton}, kTip[3] = {kTipObserve, kTipNames, kTipHome};
             ui.ioIcon(kIcon[-3 - c.type], c.r), ui.tip(c.r, textOf(texts, static_cast<std::size_t>(kTip[-3 - c.type])));
         }
         else {
             ui.buildingIcon(nation, buildingType(c.type).gfx(), c.r);
             ui.tip(c.r, textOf(names, static_cast<std::size_t>(50 + c.type)));
+        }
+    }
+    if (tabs_[tab_] == Tab::Attack) {
+        const int n = available();
+        const float x0 = frame_.x + 10, y0 = frame_.y + 20;
+        if (n == 0) {
+            const std::string t = textOf(texts, kTipNone);
+            ui.text(x0 + (180 - ui.textWidth(t)) / 2, y0 + 56, t);
+        } else {
+            count_ = std::clamp(count_, 1, n);
+            const std::string t = std::to_string(count_);
+            ui.text(x0 + 59 - ui.textWidth(t) / 2, y0 + 59, t);
         }
     }
 }

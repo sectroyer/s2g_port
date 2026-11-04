@@ -736,7 +736,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openWindow == "gameover") app->gameOver.open(0);
     if (opts->openWindow == "attack")
         for (const s2::Building& b : app->game->buildings())
-            if (b.used && b.player != 0 && !app->attackWin.isOpen()) app->attackWin.open({b.pos[0], b.pos[1]});
+            if (b.used && b.player != 0 && !app->action.isOpen() && app->game->attackersAvailable(0, {b.pos[0], b.pos[1]}) > 0)
+                app->action.openAttack(*app->game, 0, {b.pos[0], b.pos[1]}, 40, 40);
     if (opts->openWindow == "inventory") app->inventory.open();
     if (opts->openWindow == "ships") app->shipList.open();
     if (opts->openWindow == "post") app->post.open();
@@ -1722,7 +1723,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b) game.submit(s2::cmd::DestroyBuilding{0, {b->pos[0], b->pos[1]}});
                             break;
                         case s2::InfoWindow::Action::Attack:
-                            if (b) app->attackWin.open({b->pos[0], b->pos[1]});
+                            if (b) app->action.openAttack(game, 0, {b->pos[0], b->pos[1]}, sx / us, sy / us);
                             break;
                         case s2::InfoWindow::Action::NextPage: break;  // handled by the window
                         case s2::InfoWindow::Action::ReserveLess:
@@ -1819,7 +1820,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 app->info.openFlag(*f, sx / us, sy / us);
             } else if ((game.world().object(*node) & 0xC000) == s2::kObjectBuilding) {
                 float us = app->ui->scale();
-                app->info.openBuilding(game.world().object(*node) & 0x3FFF, sx / us, sy / us);
+                const s2::u16 bi = game.world().object(*node) & 0x3FFF;
+                const s2::Building* b = bi < game.buildings().size() ? &game.buildings()[bi] : nullptr;
+                // An enemy's military building, headquarters or harbour in sight: the attack.
+                if (b && b->player != kPlayer && b->finished && game.world().seen(*node, kPlayer) &&
+                    (s2::buildingType(b->type).military() || b->type == s2::kBuildingHeadquarters || b->type == 23))
+                    app->action.openAttack(game, kPlayer, *node, sx / us, sy / us);
+                else app->info.openBuilding(bi, sx / us, sy / us);
             } else {
                 // A free node: the action window (flag, buildings).
                 float us = app->ui->scale();

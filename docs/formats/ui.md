@@ -252,3 +252,14 @@ there (107), a bigger window (109; 108 when it is the biggest). A drag in
 the view moves what it shows. (Sizes and buttons as Return to the Roots
 has them.)
 
+## The attack
+
+On an enemy's military building, headquarters or harbour in sight the
+activity window has the attack tab (98) and the display options. From the
+tabs' corner (10, 20): less (139) at (3, 49) and more (138) at (89, 49),
+26×32, the number between them; strong (30) and weak (31) soldiers at
+(117, 49) and (146, 49), 30×33; up to four quick numbers (204–207, a
+quarter, a half, three quarters and all of those available, or 1–4) side
+by side in 112 pixels from (3, 83); and the attack (25, red) at (117, 83),
+59×32. With none available it says *No attack possible!* (265).
+
