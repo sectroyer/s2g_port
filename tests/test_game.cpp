@@ -1183,4 +1183,16 @@ TEST_CASE("military: the headquarters keeps soldiers in reserve") {
     CHECK(hq.reserveWanted[4] == Building::kReserveMax);
 }
 
+TEST_CASE("geologist: a sign gives way to a flag or a building") {
+    Game g(flatMap(40, 40), 7);
+    const NodePos a{16, 22}, b{22, 22};
+    for (NodePos p : {a, b}) g.worldForTesting().setObject(p, 0xD800 | 0x05);  // signs
+    REQUIRE(g.buildingFits(b, 0));
+    g.submit(cmd::PlaceFlag{0, a});
+    g.submit(cmd::PlaceBuilding{0, b, 0});
+    g.tick();
+    CHECK(g.network().flagAt(a));
+    CHECK((g.world().object(b) & 0xC000) == kObjectBuilding);
+}
+
 TEST_SUITE_END();

@@ -18,7 +18,9 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     const World& w = game.world();
     if (w.owner(node) != player) return;
     std::vector<int> types;
-    if (!game.network().flagAt(node) && flagAllowed(w, node) && (w.object(node) == 0)) types.push_back(-1);
+    // A flag on an empty node, or on a geologist's sign (it gives way, as in the game).
+    const u16 here = w.object(node);
+    if (!game.network().flagAt(node) && flagAllowed(w, node) && (here == 0 || (here & 0xFC00) == 0xD800)) types.push_back(-1);
     for (int t = 0; t < kBuildingTypes; ++t)
         if (t != kBuildingHeadquarters && game.buildingAllowed(player, t) && game.buildingFits(node, t)) types.push_back(t);  // only what the mission allows
     if (types.empty()) return;

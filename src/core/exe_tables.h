@@ -22,6 +22,7 @@ enum class ExeTable : int {
     ShipWares,        // 31 bytes: what a ware weighs for ships
     ShipJobs,         // 30 bytes: what a person weighs for ships
     WalkSpeeds,       // 3 x 4 bytes: walking speed up, level, down
+    BuildingSpots,    // 4 x 32 records of 36 bytes per nation and building: the builder's spots at 18..29
     Count
 };
 

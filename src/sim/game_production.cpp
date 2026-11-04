@@ -192,6 +192,7 @@ void Game::constructionRound(Building& b) {
     }
     b.finished = true;
     b.builderPresent = false;
+    b.animating = false;  // the builder's work is over
     if (b.type == 22) post(b, Notice::StorehouseReady);
     updateBuildQualityNeighbourhood(world_, {b.pos[0], b.pos[1]});
     if (b.builder < figures_.all().size()) {
@@ -210,6 +211,44 @@ void Game::constructionRound(Building& b) {
         figures_.go(f, path);
     }
     b.builder = kNone;
+}
+
+// A builder on his site, every step while the site shows no animation: he
+// walks a pixel at a time to his spot (six per building, in front of it,
+// from the nation's building records); there, with a material being built
+// in, the site plays his work: the hammer from the left at spots 0 and 1,
+// both hands at 2 and 3, the hammer from the right at 4 and 5. Then the next
+// spot: from 0 to 1, from 5 to 4, else one either way at random.
+void Game::builderStep(Figure& f, Building& site) {
+    const std::size_t rec = static_cast<std::size_t>(((nations_[static_cast<std::size_t>(site.player % 8)] & 3) * 32 + site.type % 32) * 36);
+    const u8 spot = std::min<u8>(site.builderSpot, 5);
+    const int tx = static_cast<s8>(exeTableU8(ExeTable::BuildingSpots, rec + 18 + spot));
+    const int ty = static_cast<s8>(exeTableU8(ExeTable::BuildingSpots, rec + 24 + spot));
+    const int dx = tx - f.offX, dy = ty - f.offY;
+    // The way to go, as the game picks it (0 east .. 5 north-east).
+    u8 dir;
+    if (dx < 1) dir = dy < 1 ? (dy < 0 ? 4 : 3) : 2;
+    else dir = dy < 1 ? (dy < 0 ? 5 : 0) : 1;
+    if (spot != f.spot) f.face = dir, f.spot = spot;
+    static constexpr s8 kStepX[6] = {1, 1, -1, -1, -1, 1}, kStepY[6] = {0, 1, 1, 0, -1, -1};
+    f.offX = static_cast<s8>(f.offX + kStepX[dir]), f.offY = static_cast<s8>(f.offY + kStepY[dir]);
+    if (f.offX != tx || f.offY != ty) return;
+    if (site.counter >= 1 && site.counter <= 9 && animations_) {
+        site.animating = true;
+        site.animIndex = static_cast<u16>((spot < 2 ? 3424 : spot < 4 ? 3386 : 3402) - 1);
+    }
+    if (spot == 0) site.builderSpot = 1;
+    else if (spot == 5) site.builderSpot = 4;
+    else site.builderSpot = static_cast<u8>(rng_.below(2) == 0 ? spot + 1 : spot - 1);
+}
+
+void Game::buildersStep() {
+    for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+        const Figure& c = figures_.all()[i];
+        if (!c.used || c.job != FigureJob::Builder || c.state != FigureState::Building || c.building >= buildings_.size()) continue;
+        Building& site = buildings_[c.building];
+        if (site.used && !site.finished && !site.animating) builderStep(figures_.at(static_cast<u16>(i)), site);
+    }
 }
 
 // The game's input request (every 240 steps): each workshop asks for at most

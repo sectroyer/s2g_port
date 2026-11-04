@@ -123,6 +123,8 @@ struct Building {
     // and how many are held.
     static constexpr int kReserveMax = 15;
     std::array<u8, 5> reserveWanted{}, reserveHeld{};
+    // Construction sites: the spot (0..5) the builder goes to next.
+    u8 builderSpot = 5;
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, type), io(a, player), io(a, pos), io(a, flag), io(a, finished), io(a, stock), io(a, ordered), io(a, delivered);
@@ -134,6 +136,7 @@ struct Building {
         if (a.version >= 12) io(a, stopped);
         if (a.version >= 13) io(a, storeWares), io(a, storePeople), io(a, takeOutTurn);
         if (a.version >= 17) io(a, reserveWanted), io(a, reserveHeld);
+        if (a.version >= 18) io(a, builderSpot);
     }
 };
 

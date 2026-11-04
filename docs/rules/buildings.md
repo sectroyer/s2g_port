@@ -37,6 +37,22 @@ building type t is string 50 + t, job ids are strings 120 + id (helper,
 woodcutter, ..., builder 19, planer 20, geologist 21, soldier ranks 22–26,
 scout 27, shipwright 28, donkey 29).
 
+## The builder at work
+
+On his site the builder moves every step while the site shows no
+animation. The nation's building records (36 bytes per nation and type,
+imported from S2.EXE) give six spots in front of the building: x offsets
+at bytes 18–23, y offsets at 24–29 (pixels from the site's node, left to
+right); byte 17 is the spot he goes to first. He walks a pixel at a time
+towards his spot: east, south-east, south-west, west, north-west or
+north-east by the signs of the distance left, as the game picks it, facing
+that way when his spot changes. At the spot, while a material is being
+built in, the site plays his work (the site's animation, every 2 steps):
+the hammer from the left (3424) at spots 0 and 1, both hands (3386) at 2
+and 3, the hammer from the right (3402) at 4 and 5. Then the next spot:
+from 0 to 1, from 5 to 4, otherwise one either way (the game's random
+numbers).
+
 ## Sprites
 
 From the owner's nation archive, at `250 + 5 * gfx`:

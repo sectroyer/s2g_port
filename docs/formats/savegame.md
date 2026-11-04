@@ -6,7 +6,7 @@ class), so every field is written and read in the same order.
 
 ```
 u32 magic   0x53325053
-u32 version 17
+u32 version 18
 the state, little-endian, no padding:
   world:     width, height, landscape, then every layer (u32 length + bytes):
              altitude, terrain up/down, roads, quality, shading, owner,
@@ -24,7 +24,7 @@ the state, little-endian, no padding:
 The version goes up whenever a field is added, always at the end of its
 record. Saves from version 10 on still load: a field added later (11 ships
 and harbours, 12 stopped production, 13 storehouse settings, 14 the
-emergency programme, 15 catapult stones, 16 alliances, 17 the headquarters' reserve) is then left at its default.
+emergency programme, 15 catapult stones, 16 alliances, 17 the headquarters' reserve, 18 the builders' places) is then left at its default.
 Other versions are refused.
 The seas (which water node belongs to which sea) are not saved: they come
 from the terrain and are worked out again after loading.

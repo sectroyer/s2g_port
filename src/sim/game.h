@@ -315,6 +315,7 @@ public:
     const RoadNetwork& network() const { return network_; }
     // Direct access for tests and the demo (bypasses the command queue).
     RoadNetwork& networkForTesting() { return network_; }
+    World& worldForTesting() { return world_; }
     Building& buildingForTesting(u16 id) { return buildings_[id]; }
     // A building placed directly (its land claimed), and a ship launched at a node.
     std::optional<u16> addBuildingForTesting(int player, NodePos pos, int type, bool finished) {
@@ -408,7 +409,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 17;
+    static constexpr u32 kSaveVersion = 18;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -465,6 +466,8 @@ private:
     void figureReady(u16 id);
     void carrierReady(u16 id, Figure& f);
     void builderReady(u16 id, Figure& f);
+    void builderStep(Figure& f, Building& site);
+    void buildersStep();
     void carrierStepToward(Figure& f, const Road& r);
     bool carrierTakeWaiting(u16 id, Figure& f, const Road& r, int end);
     void carrierAfterDrop(u16 id, Figure& f, const Road& r);

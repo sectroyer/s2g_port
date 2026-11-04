@@ -123,6 +123,7 @@ void Game::tick() {
     growTrees();
     burnSweep();
     if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
+    buildersStep();
     if (mission_.active && (tick_ + 6) % 20 == 0) checkMission();
     if (!over_ && tick_ % 100 == 50) checkObjective();
     // The game's computer players: the map view (4 cells a step), each player every 10 steps.

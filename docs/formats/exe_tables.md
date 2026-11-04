@@ -29,6 +29,7 @@ tables could not be found.
 | ship wares | 31 | u8 weight per ware ([../rules/ships.md](../rules/ships.md)) |
 | ship people | 30 | u8 weight per job |
 | walking speeds | 12 | u8 × 4 each: uphill, level, downhill ([../rules/figures.md](../rules/figures.md)) |
+| building places | 4608 | [nation 4][building type 32] records of 36 bytes; the builder's six spots at 18–29 ([../rules/buildings.md](../rules/buildings.md)) |
 
 ## The cache
 
@@ -40,7 +41,7 @@ rewritten.
 | bytes | field |
 |---|---|
 | 4 | magic `S2GT` |
-| u32 | version (1) |
+| u32 | version (2) |
 | u64 | size of the S2.EXE it came from |
 | u64 | FNV-1a of that S2.EXE |
 | per table, in the order above | u32 size, then the bytes |

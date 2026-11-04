@@ -71,11 +71,16 @@ struct Figure {
     bool animating = false;      // playing a work animation
     u16 animIndex = 0, animBack = 0;
     int target = 0;              // carriers: road index it heads for; interceptors: the attacker they chase (-1 none)
+    // Builders on their site: where they stand (pixels from the site's
+    // node), the spot they head for (0..5) and the way they face.
+    s8 offX = 0, offY = 0;
+    u8 spot = 0xFF, face = 1;
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, player), io(a, job), io(a, state), io(a, pos), io(a, walkDir), io(a, distance), io(a, speed), io(a, path);
         io(a, road), io(a, roadIndex), io(a, ware), io(a, building), io(a, workTimer), io(a, task), io(a, carryItem), io(a, workPos);
         io(a, species), io(a, hunter), io(a, hp), io(a, animating), io(a, animIndex), io(a, animBack), io(a, target);
+        if (a.version >= 18) io(a, offX), io(a, offY), io(a, spot), io(a, face);
     }
 };
 

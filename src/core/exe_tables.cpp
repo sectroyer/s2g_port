@@ -32,6 +32,7 @@ constexpr std::array<Recipe, static_cast<std::size_t>(ExeTable::Count)> kRecipes
     {"ship wares", 31, 0xd7b5cc668ce239f4ull, 0x3bd8f56cbd74b325ull},
     {"ship people", 30, 0xe538b52a5df381e1ull, 0x7d466492817854deull},
     {"walking speeds", 12, 0xbeeabc60523f2a0aull, 0x10e337186a757a39ull},
+    {"building places", 4608, 0x03540f05f4c3b4bbull, 0xda470f91b7df62e0ull},
 }};
 
 std::array<Bytes, static_cast<std::size_t>(ExeTable::Count)> gTables;
@@ -57,7 +58,7 @@ std::optional<std::size_t> find(ByteSpan data, const Recipe& r) {
 }
 
 constexpr u32 kCacheMagic = 0x54473253;  // "S2GT"
-constexpr u32 kCacheVersion = 1;
+constexpr u32 kCacheVersion = 2;
 
 void put32(Bytes& b, u32 v) {
     for (int k = 0; k < 4; ++k) b.push_back(static_cast<u8>(v >> (8 * k)));

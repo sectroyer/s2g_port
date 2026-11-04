@@ -2,6 +2,8 @@
 // Wares, carriers and construction. See docs/rules/economy.md.
 #include "sim/game.h"
 
+#include "core/exe_tables.h"
+
 #include "sim/build_quality.h"
 
 #include <algorithm>
@@ -509,10 +511,16 @@ void Game::carrierReady(u16 id, Figure& f) {
 void Game::builderReady(u16 id, Figure& f) {
     (void)id;
     switch (f.state) {
-        case FigureState::GoingToSite:
+        case FigureState::GoingToSite: {
             f.state = FigureState::Building;
-            buildings_[f.building].builderPresent = true;
+            Building& site = buildings_[f.building];
+            site.builderPresent = true;
+            // From the door to the type's first spot (byte 17 of its record).
+            const std::size_t rec = static_cast<std::size_t>(((nations_[static_cast<std::size_t>(site.player % 8)] & 3) * 32 + site.type % 32) * 36);
+            site.builderSpot = static_cast<u8>(std::min<int>(5, exeTableU8(ExeTable::BuildingSpots, rec + 17)));
+            f.offX = f.offY = 0, f.spot = 0xFF;
             return;
+        }
         case FigureState::Building: return;  // the site's 48-step round does the work
         case FigureState::GoingHome:
             if (f.building < buildings_.size() && isStorehouse(buildings_[f.building])) ++buildings_[f.building].stock.people[kJobBuilder];
