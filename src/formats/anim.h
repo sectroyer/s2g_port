@@ -17,6 +17,9 @@ struct AnimRecord {
     u8 command = Frame;
 };
 
+// records[n] is the game's record n: the first kAnimHeaderRecords are
+// placeholders for the header (the game counts records from byte 4).
+constexpr std::size_t kAnimHeaderRecords = 3;
 struct Animations {
     std::vector<AnimRecord> records;
 };

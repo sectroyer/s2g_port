@@ -335,7 +335,7 @@ TEST_CASE("game: music converts to standard MIDI") {
 TEST_CASE("game: the woodcutter's work animation") {
     REQUIRE_GAME_DIR(vfs);
     Animations a = parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
-    CHECK(a.records.size() == 6397);
+    CHECK(a.records.size() == 6397 + kAnimHeaderRecords);  // (and the header's three)
     u16 index = 89 - 1, back = 0;
     int frames = 0, chops = 0, falling = 0;
     bool stump = false;
@@ -349,7 +349,7 @@ TEST_CASE("game: the woodcutter's work animation") {
         REQUIRE(frames < 1000);
     }
     CHECK(chops == 9);     // nine blows of the axe
-    CHECK(falling == 3);   // falling stages 1..3 (stage 0 is skipped by the jump into them)
+    CHECK(falling == 4);   // the tree's falling stages 0..3
     CHECK(stump);
     MESSAGE("felling takes " << frames << " steps");
 }

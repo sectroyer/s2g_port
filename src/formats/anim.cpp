@@ -8,6 +8,10 @@ namespace s2 {
 Animations parseAnimations(ByteSpan d) {
     if (d.size() < 22 || d[0] != 0x77 || d[1] != 0x52) throw std::runtime_error("not an animation file");
     Animations a;
+    // The game numbers the records from byte 4, so its numbers (start
+    // records, jump targets) are 3 more than the records' places after the
+    // 22-byte header: three placeholders (ends) make them the same here.
+    a.records.resize(kAnimHeaderRecords, AnimRecord{0, 0xFFFF, 0, 0, AnimRecord::End});
     for (std::size_t p = 22; p + 6 <= d.size(); p += 6) {
         AnimRecord r;
         r.walking = d[p];

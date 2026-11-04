@@ -9,6 +9,12 @@ u16 ×10    header values (big-endian: 25, 25, 0, 0, 25, 0, 0, 48, 0, 0)
 record[n]  6 bytes each, n = (size − 22) / 6 = 6397
 ```
 
+The game numbers the records from byte 4 of the file (as if the header
+were three records): its record numbers — the start records below and in
+its tables, and the jump targets — are each record's place after the
+header plus 3. Read that way every animation starts right after an end
+record, and its last jump lands on its end.
+
 A record:
 
 | byte | meaning |
@@ -64,8 +70,8 @@ offset. The table is imported from the player's S2.EXE
 
 **Woodcutter** (89): steps up to the tree (walking frames), swings nine times
 (pictures 27–31, sound 3 each time), the tree falls (sound 35, object
-changes 1–3 = falling stages), the woodcutter steps back, and object change
-4 turns the tree into a stump. 65 steps in all.
+changes 0–3 = falling stages), the woodcutter steps back, and object change
+4 turns the tree into a stump. 96 steps in all.
 
 ## Object changes on trees
 
