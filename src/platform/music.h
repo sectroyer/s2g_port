@@ -22,6 +22,21 @@ public:
     virtual void update() = 0;
     // Volume 0..100.
     virtual void setVolume(int) {}
+    // What comes after a song or track: it again, the next one (after the
+    // last the first), one at random.
+    enum class Order { Repeat, Next, Random };
+    void setOrder(Order o) { order_ = o; }
+    Order order() const { return order_; }
+    // Plays song (or track) `index` of the list now.
+    virtual void play(std::size_t index) = 0;
+    // What plays now (its place in the list), -1 if nothing.
+    virtual int current() const { return -1; }
+
+protected:
+    // The song after `current` of `count`, by the order.
+    std::size_t after(std::size_t current, std::size_t count);
+    Order order_ = Order::Next;
+    unsigned random_ = 1;
 };
 
 std::unique_ptr<MusicPlayer> createMusicPlayer();

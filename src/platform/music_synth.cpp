@@ -188,6 +188,16 @@ public:
         for (Voice& v : voices_) v.on = false;
     }
     void update() override {}  // the audio thread moves on by itself
+    int current() const override { return playing_ && !songs_.empty() ? static_cast<int>(song_ % songs_.size()) : -1; }
+    void play(std::size_t index) override {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (songs_.empty()) return;
+            song_ = index % songs_.size();
+            restart();
+        }
+        start();
+    }
     // Without a device: the next `frames` stereo frames of the songs.
     std::vector<float> renderOffline(int frames) {
         playing_ = true;
@@ -372,7 +382,7 @@ private:
                 bool sounding = false;
                 for (const Voice& v : voices_) sounding |= v.on;
                 if (!sounding) {  // the next song
-                    song_ = (song_ + 1) % songs_.size();
+                    song_ = after(song_ % songs_.size(), songs_.size());
                     restart();
                 }
             }

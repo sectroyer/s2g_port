@@ -682,4 +682,70 @@ void TextFileWindow::click(float x, float y, float sw, float sh, bool* inside) {
     else if (*inside && y > f.y + Ui::kTitleHeight) page(y < f.y + f.h / 2 ? -1 : 1);
 }
 
+float MusicWindow::height() const {
+    if (!cd_) return 152;
+    const float rows = static_cast<float>((tracks_.size() + 4) / 5);
+    return 30 * rows + 62 + (tracks_.empty() ? 0 : 84);
+}
+
+SDL_FRect MusicWindow::modeButton(SDL_FRect f, int i) const {
+    if (!cd_) return {f.x + 31, f.y + f.h - 35, 160, 20};  // the MIDI player: stop only
+    static constexpr float kAt[4] = {0, 20, 48, 76};
+    return {f.x + 31, f.y + f.h - 112 + kAt[i], 160, 20};
+}
+
+void MusicWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    const SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, cd_ ? 181 : 188), this);
+    for (std::size_t i = 0; i < count(); ++i) {
+        const SDL_FRect r = entry(f, i);
+        const bool on = static_cast<int>(i) == playing_;
+        ui.button(r, on ? kBackGreen : kBackStone, on);
+        const std::string label = std::to_string(cd_ ? tracks_[i] : static_cast<int>(i) + 1);
+        ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + 8, label);
+    }
+    auto labelled = [&](SDL_FRect r, int text, bool on) {
+        ui.button(r, on ? kBackGreen : kBackStone, on);
+        const std::string label = gameText(texts, static_cast<std::size_t>(text));
+        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 6, label, Ui::FontSize::Small);
+    };
+    if (cd_ && tracks_.empty()) {
+        const std::string t = gameText(texts, 315);
+        ui.text(f.x + (f.w - ui.textWidth(t)) / 2, f.y + f.h - 32, t);
+        return;
+    }
+    if (cd_) {
+        labelled(modeButton(f, 0), 320, order_ == Order::Single);
+        labelled(modeButton(f, 1), 322, order_ == Order::Normal);
+        labelled(modeButton(f, 2), 321, order_ == Order::Random);
+        labelled(modeButton(f, 3), 314, false);
+    } else {
+        labelled(modeButton(f, 3), 314, false);
+    }
+}
+
+std::optional<MusicWindow::Action> MusicWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    const SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (!*inside) return std::nullopt;
+    if (closeHit(f, x, y)) {
+        close();
+        return std::nullopt;
+    }
+    for (std::size_t i = 0; i < count(); ++i)
+        if (hit(entry(f, i), x, y)) return Action{Action::Kind::Play, static_cast<int>(i)};
+    if (cd_ && tracks_.empty()) return std::nullopt;
+    if (hit(modeButton(f, 3), x, y)) return Action{Action::Kind::Stop};
+    if (cd_)
+        for (int m = 0; m < 3; ++m)
+            if (hit(modeButton(f, m), x, y)) {
+                static constexpr Order kOrder[3] = {Order::Single, Order::Normal, Order::Random};
+                return Action{Action::Kind::Order, 0, kOrder[m]};
+            }
+    return std::nullopt;
+}
+
 }  // namespace s2

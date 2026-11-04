@@ -143,11 +143,15 @@ struct App {
     int currentMission = -1;
     bool wonNoted = false;
     s2::TextArchive missionTexts;
-    std::unique_ptr<s2::MusicPlayer> music;
-    // The CD's music: imported into MP3s on a thread of its own (once), then played instead of the songs.
+    // The music: the game's songs (MIDI) and the CD's tracks (imported into
+    // MP3s on a thread of its own, once); `music` is the one that plays.
+    std::unique_ptr<s2::MusicPlayer> midi, cd;
+    s2::MusicPlayer* music = nullptr;
+    std::vector<int> cdTracks;  // the CD's track numbers, as the CD player shows them
     std::thread cdImport;
     std::atomic<bool> cdImported{false};
-    bool cdMusicOn = false;
+    bool preferMidi = false;    // --midi-music: the songs even when the CD's music is there
+    s2::MusicWindow musicWindow;  // F10 the CD player, F11 the MIDI player
     s2::Animations anims;          // ROM_ANIM.DAT
     s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
     s2::ItemArchive shipSprites;   // BOOT_Z.LST
@@ -382,7 +386,7 @@ std::string quickSavePath();
 std::string userFile(const char* name);
 std::string ongameText(const struct App& app, std::size_t i);
 std::filesystem::path cdMusicDir();
-bool startCdMusic(App& app);
+bool loadCdPlayer(App& app);
 bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
 std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
@@ -624,11 +628,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             } catch (const std::exception&) {
             }
         }
-        app->music = opts->softSynth ? s2::createSynthMusicPlayer() : s2::createMusicPlayer();
-        app->music->setSongs(std::move(songs));
+        app->midi = opts->softSynth ? s2::createSynthMusicPlayer() : s2::createMusicPlayer();
+        app->midi->setSongs(std::move(songs));
+        app->music = app->midi.get();
+        app->preferMidi = opts->midiMusic;
         // The CD's music, if the game folder has the CD (imported the first time).
-        if (!opts->midiMusic && !startCdMusic(*app) && s2::findCdImage(*dir))
+        if (loadCdPlayer(*app)) {
+            if (!app->preferMidi) app->music = app->cd.get();
+        } else if (s2::findCdImage(*dir)) {
             app->cdImport = std::thread([a = app.get(), gameDir = *dir] { a->cdImported = s2::importCdMusic(gameDir, cdMusicDir()); });
+        }
         app->music->start();
     }
     if (opts->fightDemo) {
@@ -689,6 +698,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openWindow == "options") app->options.open();
     if (opts->openWindow == "keys")
         if (auto d = app->vfs->tryRead("DATA/TXT2/KEYS.ENG")) app->textFile.open(ongameText(*app, 182), *d);
+    if (opts->openWindow == "cd") {
+        if (app->cdTracks.empty()) loadCdPlayer(*app);  // (a screenshot has no music: only the track list)
+        app->musicWindow.open(true, app->cdTracks);
+    }
+    if (opts->openWindow == "midi") app->musicWindow.open(false, {});
     if (opts->openWindow == "labels") app->showNames = app->showStatus = true;
     if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app, true));
     if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
@@ -749,18 +763,29 @@ std::string userFile(const char* name) {
 // Where the CD's music is kept once imported.
 std::filesystem::path cdMusicDir() { return std::filesystem::path(userFile("music")); }
 
-// The imported CD tracks replace the songs (false if there are none).
-bool startCdMusic(App& app) {
+// The CD player with the imported tracks (false if there are none). It
+// plays them one after another (the game's "normal CD player").
+bool loadCdPlayer(App& app) {
     std::vector<std::string> files;
-    for (const auto& f : s2::importedCdTracks(cdMusicDir())) files.push_back(f.string());
+    app.cdTracks.clear();
+    for (const auto& f : s2::importedCdTracks(cdMusicDir())) {
+        files.push_back(f.string());
+        app.cdTracks.push_back(std::atoi(f.stem().string().c_str() + 5));  // "trackNN"
+    }
     if (files.empty()) return false;
-    const bool playing = app.music && app.musicOn && !app.intro;
-    if (app.music) app.music->stop();
-    app.music = s2::createMp3MusicPlayer(std::move(files));
-    app.music->setVolume(app.musicVolume);
-    if (playing) app.music->start();
-    app.cdMusicOn = true;
+    app.cd = s2::createMp3MusicPlayer(std::move(files));
+    app.cd->setOrder(s2::MusicPlayer::Order::Next);
+    app.cd->setVolume(app.musicVolume);
     return true;
+}
+
+// Plays song or track `index` of `player`, which becomes the music.
+void playMusic(App& app, s2::MusicPlayer* player, std::size_t index) {
+    if (!player) return;
+    if (app.music && app.music != player) app.music->stop();
+    app.music = player;
+    player->setVolume(app.musicVolume);
+    if (app.musicOn && !app.intro) player->play(index);
 }
 
 // The campaign window: the Roman campaign's missions (0..9), by their maps' titles.
@@ -1164,6 +1189,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     } else if (app->roadPlan) {
                         app->roadPlan.reset();
                     } else if (app->textFile.isOpen()) app->textFile.close();
+                    else if (app->musicWindow.isOpen()) app->musicWindow.close();
                     else if (app->post.isOpen()) app->post.close();
                     else if (app->expedition.isOpen()) app->expedition.close();
                     else if (app->shipList.isOpen()) app->shipList.close();
@@ -1226,6 +1252,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     break;
                 case SDLK_F9:
                     if (auto d = app->vfs->tryRead("README.TXT")) app->textFile.open(ongameText(*app, 172), *d);
+                    break;
+                case SDLK_F10:
+                case SDLK_F11:
+                    if (app->musicWindow.isOpen() && app->musicWindow.cd() == (ev->key.key == SDLK_F10)) app->musicWindow.close();
+                    else app->musicWindow.open(ev->key.key == SDLK_F10, app->cdTracks);
                     break;
                 case SDLK_F12:
                     if (app->options.isOpen()) app->options.close();
@@ -1471,6 +1502,28 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     app->textFile.click(ux, uy, uw, uh, &inside);
                     if (inside) break;
                 }
+                if (app->musicWindow.isOpen()) {
+                    using MA = s2::MusicWindow::Action;
+                    if (auto a = app->musicWindow.click(ux, uy, uw, uh, &inside)) {
+                        s2::MusicPlayer* player = app->musicWindow.cd() ? app->cd.get() : app->midi.get();
+                        switch (a->kind) {
+                            case MA::Kind::Play: playMusic(*app, player, static_cast<std::size_t>(a->index)); break;
+                            case MA::Kind::Stop:
+                                if (app->music) app->music->stop();
+                                break;
+                            case MA::Kind::Order:
+                                if (!app->cd) break;
+                                app->cd->setOrder(a->order == s2::MusicWindow::Order::Single   ? s2::MusicPlayer::Order::Repeat
+                                                  : a->order == s2::MusicWindow::Order::Normal ? s2::MusicPlayer::Order::Next
+                                                                                               : s2::MusicPlayer::Order::Random);
+                                // The random mode starts a track at once, as the game's does.
+                                if (a->order == s2::MusicWindow::Order::Random)
+                                    playMusic(*app, app->cd.get(), static_cast<std::size_t>(SDL_GetTicks() % app->cdTracks.size()));
+                                break;
+                        }
+                    }
+                    if (inside) break;
+                }
                 if (app->post.isOpen()) {
                     if (auto p = app->post.click(ux, uy, uw, uh, &inside)) jumpTo(*app, static_cast<float>(p->x), static_cast<float>(p->y), sw, sh);
                     if (inside) break;
@@ -1703,7 +1756,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
     if (app->cdImported.exchange(false)) {
         if (app->cdImport.joinable()) app->cdImport.join();
-        startCdMusic(*app);
+        if (loadCdPlayer(*app) && !app->preferMidi) playMusic(*app, app->cd.get(), 0);
     }
     if (app->music) app->music->update();
     // The autosave, every so many minutes of play (about 8 steps a second).
@@ -1747,6 +1800,15 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->textFile.draw(*app->ui, uw, uh);
+        if (app->musicWindow.isOpen()) {
+            s2::MusicPlayer* player = app->musicWindow.cd() ? app->cd.get() : app->midi.get();
+            const auto order = app->cd ? app->cd->order() : s2::MusicPlayer::Order::Next;
+            app->musicWindow.setState(order == s2::MusicPlayer::Order::Repeat ? s2::MusicWindow::Order::Single
+                                      : order == s2::MusicPlayer::Order::Next ? s2::MusicWindow::Order::Normal
+                                                                              : s2::MusicWindow::Order::Random,
+                                      player && player == app->music ? player->current() : -1);
+            app->musicWindow.draw(*app->ui, &app->texts, uw, uh);
+        }
         app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->shipList.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->expedition.draw(*app->ui, *app->game, &app->texts, uw, uh);

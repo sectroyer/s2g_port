@@ -21,7 +21,7 @@ public:
     void start() override {
         if (songs_.empty() || !player_) return;
         playing_ = true;
-        play(current_);
+        playSong(current_);
     }
     void stop() override {
         if (player_) MusicPlayerStop(player_);
@@ -36,9 +36,16 @@ public:
         MusicTimeStamp now = 0;
         MusicPlayerGetTime(player_, &now);
         if (now >= length_) {
-            current_ = (current_ + 1) % songs_.size();
-            play(current_);
+            current_ = after(current_, songs_.size());
+            playSong(current_);
         }
+    }
+    int current() const override { return playing_ ? static_cast<int>(current_) : -1; }
+    void play(std::size_t index) override {
+        if (songs_.empty() || !player_) return;
+        current_ = index % songs_.size();
+        playing_ = true;
+        playSong(current_);
     }
 
 private:
@@ -57,7 +64,7 @@ private:
                 AudioUnitSetParameter(unit, kHALOutputParam_Volume, kAudioUnitScope_Global, 0, static_cast<float>(volume_) / 100.0f, 0);
         }
     }
-    void play(std::size_t i) {
+    void playSong(std::size_t i) {
         MusicPlayerStop(player_);
         if (sequence_) DisposeMusicSequence(sequence_);
         sequence_ = nullptr;

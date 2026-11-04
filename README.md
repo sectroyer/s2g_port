@@ -95,6 +95,7 @@ The keys are the original game's (its own list: F8 in the game):
 | Alt-Q | quit |
 | F1 / F2 | load / save a game |
 | F8 / F9 | the keyboard layout / the ReadMe |
+| F10 / F11 | the CD player / the MIDI player |
 | F12 | the options |
 | arrows, + / - | scroll, zoom |
 
@@ -110,7 +111,7 @@ S2G_Port's own:
 | Page Up / Down | scroll a text window |
 
 Still to come: Z (zoom the window), V (acceleration), I (the game's info
-window), F10 / F11 (the CD and MIDI players).
+window).
 
 ## Tools
 

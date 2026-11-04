@@ -31,15 +31,27 @@ public:
             if (!stream_) return;
         }
         SDL_SetAudioStreamGain(stream_, volume_);
+        if (playing_ < 0) playing_ = static_cast<int>(next_ % files_.size());
         SDL_ResumeAudioStreamDevice(stream_);
     }
     void stop() override {
         if (stream_) SDL_PauseAudioStreamDevice(stream_);
+        playing_ = -1;
     }
+    int current() const override { return playing_; }
     void update() override {}  // the audio thread moves on by itself
     void setVolume(int v) override {
         volume_ = std::clamp(v, 0, 100) / 100.0f;
         if (stream_) SDL_SetAudioStreamGain(stream_, volume_);
+    }
+    void play(std::size_t index) override {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            close();
+            next_ = index % std::max<std::size_t>(files_.size(), 1);
+            if (stream_) SDL_ClearAudioStream(stream_);
+        }
+        start();
     }
 
 private:
@@ -61,7 +73,10 @@ private:
     }
     bool openNext() {
         for (std::size_t k = 0; k < files_.size(); ++k) {
-            const std::string& f = files_[next_++ % files_.size()];
+            const std::size_t i = next_ % files_.size();
+            next_ = after(i, files_.size());
+            const std::string& f = files_[i];
+            playing_ = static_cast<int>(i);
             std::size_t size = 0;
             void* d = SDL_LoadFile(f.c_str(), &size);
             if (!d) continue;
@@ -87,9 +102,22 @@ private:
     Bytes data_;
     std::vector<mp3d_sample_t> buffer_;
     float volume_ = 1.0f;
+    std::atomic<int> playing_{-1};
 };
 
 }  // namespace
+
+std::size_t MusicPlayer::after(std::size_t current, std::size_t count) {
+    if (count == 0) return 0;
+    switch (order_) {
+        case Order::Repeat: return current;
+        case Order::Random:
+            random_ = random_ * 1103515245u + 12345u;
+            return (random_ >> 16) % count;
+        case Order::Next: break;
+    }
+    return (current + 1) % count;
+}
 
 std::unique_ptr<MusicPlayer> createMp3MusicPlayer(std::vector<std::string> files) {
     return std::make_unique<Mp3MusicPlayer>(std::move(files));

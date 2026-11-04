@@ -206,6 +206,39 @@ private:
     int winner_ = -1, message_ = -1;
 };
 
+// The game's CD player (F10) and MIDI player (F11): a button per audio track
+// of the CD (up to 50) or per song (14), and for the CD the order to play
+// them in; stop.
+class MusicWindow : public Movable {
+public:
+    enum class Order { Single, Normal, Random };  // as the CD player names them
+    struct Action {
+        enum class Kind { Play, Order, Stop } kind = Kind::Stop;
+        int index = 0;  // Play: the track's or song's place in the list
+        Order order = Order::Single;
+    };
+    // `cd`: the CD player with the CD's track numbers; else the MIDI player.
+    void open(bool cd, std::vector<int> tracks) { open_ = true, cd_ = cd, tracks_ = std::move(tracks); }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    bool cd() const { return cd_; }
+    void setState(Order order, int playing) { order_ = order, playing_ = playing; }
+    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    std::optional<Action> click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 222;
+    float height() const;
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - height()) / 2), kW, height()}); }
+    std::size_t count() const { return cd_ ? tracks_.size() : 14; }
+    static SDL_FRect entry(SDL_FRect f, std::size_t i) { return {f.x + 11 + static_cast<float>(i % 5) * 40, f.y + 21 + static_cast<float>(i / 5) * 30, 40, 30}; }
+    SDL_FRect modeButton(SDL_FRect f, int i) const;  // 0 single, 1 normal, 2 random, 3 stop
+    bool open_ = false, cd_ = false;
+    std::vector<int> tracks_;
+    Order order_ = Order::Single;
+    int playing_ = -1;  // the place in the list of what plays (-1 nothing)
+};
+
 // A text file of the game in a window (the keyboard layout, DATA/TXT2/KEYS.ENG,
 // and the ReadMe), scrolled by the wheel or Page Up/Down.
 class TextFileWindow : public Movable {

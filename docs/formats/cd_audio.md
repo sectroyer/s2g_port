@@ -37,5 +37,26 @@ minimp3 decoder (plain C, the same on every platform). The import itself is
 for computers (macOS and Linux, x86_64 and arm64); a release build takes
 about 6 seconds for the whole CD.
 
+## The CD player and the MIDI player
+
+The game's two music windows (F10, F11; texts 181 and 188):
+
+- **CD player**: 222 pixels wide, a button (40×30, five in a row) for each
+  audio track of the CD, numbered as on the CD (up to 50; the GOG CD 2–9),
+  and below them, 160×20 each: *single track mode* (320), *normal CD
+  player* (322), *random mode* (321) and *stop playback* (314). Without
+  audio tracks it says *No audio tracks!* (315).
+- **MIDI player**: 222×152, a button for each of the 14 songs and *stop
+  playback*.
+- A track or song button plays it (the other kind of music stops). When a
+  track ends, the mode picks the next: single track mode plays it again
+  (the game's default), the normal CD player the next one (after the last
+  the first), the random mode one at random; choosing the random mode
+  starts a random track at once.
+- The game keeps which kind of music plays and the track with its saved
+  games. *In the port* neither is saved, and the CD's music (where there is
+  one) starts in the normal CD player's order; after a MIDI song the next
+  one plays, as before.
+
 `s2cdmusic GAME_DIR OUT_DIR` (in `tools/`) does the same import from the
 command line.
