@@ -18,6 +18,7 @@ add_library(s2formats STATIC
   formats/xmidi.cpp
   formats/anim.cpp
   formats/rtx.cpp
+  formats/cd_image.cpp
 )
 target_include_directories(s2formats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2formats PUBLIC s2core PRIVATE s2_warnings)
@@ -31,6 +32,14 @@ add_library(s2world STATIC
 )
 target_include_directories(s2world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2world PUBLIC s2formats PRIVATE s2_warnings)
+
+# The CD music import (MP3 through the shine encoder); no SDL.
+file(GLOB S2_SHINE_SOURCES ${PROJECT_SOURCE_DIR}/third_party/shine/*.c)
+add_library(s2shine STATIC ${S2_SHINE_SOURCES})
+target_include_directories(s2shine PUBLIC ${PROJECT_SOURCE_DIR}/third_party/shine)
+add_library(s2audio STATIC audio/cd_music.cpp)
+target_include_directories(s2audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(s2audio PUBLIC s2formats PRIVATE s2shine s2_warnings)
 
 # Deterministic game simulation; no SDL.
 add_library(s2sim STATIC
@@ -84,22 +93,23 @@ if(S2_BUILD_GAME)
   # Music: the system synthesizer where there is one, else the port's own
   # (which Apple builds have too, for --soft-synth).
   if(APPLE)
-    add_library(s2platform STATIC platform/music_apple.cpp platform/music_synth.cpp)
+    add_library(s2platform STATIC platform/music_apple.cpp platform/music_synth.cpp platform/music_mp3.cpp)
     target_link_libraries(s2platform PUBLIC s2core SDL3::SDL3 PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")
   else()
-    add_library(s2platform STATIC platform/music_none.cpp platform/music_synth.cpp)
+    add_library(s2platform STATIC platform/music_none.cpp platform/music_synth.cpp platform/music_mp3.cpp)
     target_link_libraries(s2platform PUBLIC s2core SDL3::SDL3)
   endif()
-  target_include_directories(s2platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+  target_include_directories(s2platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/third_party/minimp3)
+  target_compile_definitions(s2platform PRIVATE MINIMP3_NO_SIMD=1)
 
   add_executable(s2g app/main.cpp)
-  target_link_libraries(s2g PRIVATE s2render s2platform s2_warnings)
+  target_link_libraries(s2g PRIVATE s2render s2platform s2audio s2_warnings)
 
   # On macOS also an application bundle to start from the Finder, with SDL3
   # inside it (the game folder is asked for on the first start).
   if(APPLE)
     add_executable(s2g_app MACOSX_BUNDLE app/main.cpp)
-    target_link_libraries(s2g_app PRIVATE s2render s2platform s2_warnings)
+    target_link_libraries(s2g_app PRIVATE s2render s2platform s2audio s2_warnings)
     set_target_properties(s2g_app PROPERTIES
       OUTPUT_NAME S2G_Port
       MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in

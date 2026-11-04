@@ -1,0 +1,6 @@
+shine MP3 encoder (https://github.com/toots/shine, commit ab5e352, LGPL 2.0
+or later, see COPYING): the library sources from src/lib. Changed for
+S2G_Port: types.h always uses the generic C arithmetic (mult_noarch_gcc.h);
+the assembly versions for 32-bit MIPS and ARM are not included.
+Also (marked "S2G_Port"): bitstream.c skips a shift by 32 of a zero value,
+and l3subband.c shifts the samples as unsigned (both undefined in C).

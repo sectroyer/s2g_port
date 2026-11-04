@@ -19,6 +19,7 @@ big-endian). `u8/u16/u32` are unsigned, `s16` signed.
 | [terrain.md](terrain.md) | terrain atlas layout, terrain ids, lighting, colour cycling, map objects |
 | [text.md](text.md) | `*.ENG` text archives, plain text files, character encoding |
 | [sound.md](sound.md) | `SOUND.LST` effects, `SNG_*.DAT` music |
+| [cd_audio.md](cd_audio.md) | the CD's music: cue sheets, CD images, the import into MP3 |
 | [exe_tables.md](exe_tables.md) | the tables imported from `S2.EXE`, and their cache |
 
 Status legend used in the documents: **verified** = all shipped files parse

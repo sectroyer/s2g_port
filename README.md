@@ -59,6 +59,13 @@ innoextract -d ~/Games/settlers2 setup_the_settlers_2_gold_*.exe
 and choose `~/Games/settlers2` as the game folder. The GOG edition has no
 `WORLDS` folder of extra maps; everything else is the same.
 
+The GOG edition also has an image of the game's CD with its music as CD
+audio. S2G_Port converts those tracks into MP3 files once, on its first
+start (a few seconds, in the background), and plays them instead of the
+MIDI songs (`--midi-music` to keep the songs). A rip of your own CD (`.cue`
+and `.bin`) in the game folder works the same way. See
+[docs/formats/cd_audio.md](docs/formats/cd_audio.md).
+
 ## The macOS application
 
 On macOS the build also makes `S2G_Port.app` (in `build-release/src/`), with
@@ -96,6 +103,7 @@ build/tools/s2dump verify                    # parse every asset file
 build/tools/s2dump info DATA/MAPBOBS.LST     # describe one file
 build/tools/s2dump export DATA/IO/IO.IDX out # export to PNG/WAV/TXT
 build/tools/s2dump export-all out
+build/tools/s2cdmusic /path/to/game music   # the CD's music into MP3 files
 ```
 
 ## Tests
@@ -113,3 +121,8 @@ Foundation, either version 3 of the License, or (at your option) any later
 version (see [LICENSE](LICENSE)). It contains no data of the original game;
 The Settlers II™ data stays the property of its owners and is only read from
 the player's own copy.
+
+Included libraries, under their own licences (each in its folder in
+`third_party/`): doctest (MIT), stb_image_write (public domain / MIT),
+shine, the MP3 encoder (LGPL 2.0 or later), and minimp3, the MP3 decoder
+(CC0).

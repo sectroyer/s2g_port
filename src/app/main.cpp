@@ -48,9 +48,13 @@
 #include "render/sound.h"
 #include "formats/anim.h"
 #include "platform/music.h"
+#include "audio/cd_music.h"
+#include "formats/cd_image.h"
 #include "formats/xmidi.h"
 #include "render/ui.h"
 
+#include <atomic>
+#include <thread>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -137,6 +141,10 @@ struct App {
     bool wonNoted = false;
     s2::TextArchive missionTexts;
     std::unique_ptr<s2::MusicPlayer> music;
+    // The CD's music: imported into MP3s on a thread of its own (once), then played instead of the songs.
+    std::thread cdImport;
+    std::atomic<bool> cdImported{false};
+    bool cdMusicOn = false;
     s2::Animations anims;          // ROM_ANIM.DAT
     s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
     s2::ItemArchive shipSprites;   // BOOT_Z.LST
@@ -185,6 +193,7 @@ struct Options {
     int openSettings = -1;     // open the settings window at page N (for screenshots)
     int openStats = -1;        // open the statistics window at statistic N (for screenshots)
     bool softSynth = false;       // music through the port's own synthesizer (as on Linux)
+    bool midiMusic = false;       // the songs even when the CD's music is there
     int world = -1;               // start the world campaign's continent N (0 Europe .. 8 Japan)
     std::string openWindow;    // open a window by name (for screenshots): menu, inventory, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
@@ -232,6 +241,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--menu") {
             o.menu = true;
+            continue;
+        }
+        if (a == "--midi-music") {
+            o.midiMusic = true;
             continue;
         }
         if (a == "--no-music") {
@@ -364,6 +377,8 @@ void openStartMenu(App& app);
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
 std::string quickSavePath();
 std::string userFile(const char* name);
+std::filesystem::path cdMusicDir();
+bool startCdMusic(App& app);
 bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
 std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
@@ -373,7 +388,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -607,6 +622,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         }
         app->music = opts->softSynth ? s2::createSynthMusicPlayer() : s2::createMusicPlayer();
         app->music->setSongs(std::move(songs));
+        // The CD's music, if the game folder has the CD (imported the first time).
+        if (!opts->midiMusic && !startCdMusic(*app) && s2::findCdImage(*dir))
+            app->cdImport = std::thread([a = app.get(), gameDir = *dir] { a->cdImported = s2::importCdMusic(gameDir, cdMusicDir()); });
         app->music->start();
     }
     if (opts->fightDemo) {
@@ -719,6 +737,23 @@ std::string userFile(const char* name) {
     std::string path = dir ? std::string(dir) + name : name;
     SDL_free(dir);
     return path;
+}
+
+// Where the CD's music is kept once imported.
+std::filesystem::path cdMusicDir() { return std::filesystem::path(userFile("music")); }
+
+// The imported CD tracks replace the songs (false if there are none).
+bool startCdMusic(App& app) {
+    std::vector<std::string> files;
+    for (const auto& f : s2::importedCdTracks(cdMusicDir())) files.push_back(f.string());
+    if (files.empty()) return false;
+    const bool playing = app.music && app.musicOn && !app.intro;
+    if (app.music) app.music->stop();
+    app.music = s2::createMp3MusicPlayer(std::move(files));
+    app.music->setVolume(app.musicVolume);
+    if (playing) app.music->start();
+    app.cdMusicOn = true;
+    return true;
 }
 
 // The campaign window: the Roman campaign's missions (0..9), by their maps' titles.
@@ -1553,6 +1588,10 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->sound->ambient(v.trees, v.ducks, v.sheep, v.water, v.pigs);
         }
     }
+    if (app->cdImported.exchange(false)) {
+        if (app->cdImport.joinable()) app->cdImport.join();
+        startCdMusic(*app);
+    }
     if (app->music) app->music->update();
     // The autosave, every so many minutes of play (about 8 steps a second).
     if (app->autosaveMinutes > 0 && app->game && !app->game->over()) {
@@ -1700,6 +1739,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
 void SDL_AppQuit(void* appstate, SDL_AppResult) {
     auto* app = static_cast<App*>(appstate);
     if (!app) return;
+    if (app->cdImport.joinable()) app->cdImport.join();  // an unfinished import is done again next time
     app->minimap.reset();
     app->view.reset();
     if (app->renderer) SDL_DestroyRenderer(app->renderer);

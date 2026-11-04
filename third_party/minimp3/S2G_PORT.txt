@@ -1,0 +1,5 @@
+minimp3 MP3 decoder (https://github.com/lieff/minimp3, commit ea99364, CC0,
+see LICENSE): minimp3.h and minimp3_ex.h, unchanged. S2G_Port builds it with
+MINIMP3_NO_SIMD, so it is plain C on every platform.
+Its one other assembly line is for 32-bit ARM only and is not used on the
+platforms S2G_Port builds for (64-bit ARM and x86, WebAssembly).
