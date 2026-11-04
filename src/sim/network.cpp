@@ -24,6 +24,51 @@ std::optional<u16> RoadNetwork::addFlag(NodePos p, int player) {
     f.player = player;
     f.pos = p;
     flags_.push_back(f);
+    // On a road: it becomes two roads joined at the new flag.
+    for (std::size_t ri = 0; ri < roads_.size(); ++ri) {
+        Road& r = roads_[ri];
+        if (!r.used) continue;
+        auto it = std::find(r.nodes.begin(), r.nodes.end(), p);
+        if (it == r.nodes.end()) continue;
+        const std::size_t k = static_cast<std::size_t>(it - r.nodes.begin());
+        const u16 oldEnd = r.endFlag;
+        // Directions at the new flag: back towards the start, on towards the end.
+        const NodePos before = k == 0 ? flags_[r.startFlag].pos : r.nodes[k - 1];
+        const NodePos after = k + 1 < r.nodes.size() ? r.nodes[k + 1] : flags_[oldEnd].pos;
+        int dirBack = -1, dirOn = -1;
+        for (int d = 0; d < kDirections; ++d) {
+            if (world_.neighbour(p, static_cast<Dir>(d)) == before) dirBack = d;
+            if (world_.neighbour(p, static_cast<Dir>(d)) == after) dirOn = d;
+        }
+        if (dirBack < 0 || dirOn < 0) break;
+        const u16 second = allocRoad();
+        Road& a = roads_[ri];  // allocRoad may have moved the table
+        Road b;
+        b.used = true;
+        b.type = a.type;
+        b.traffic = a.traffic;
+        b.startFlag = id;
+        b.endFlag = oldEnd;
+        b.nodes.assign(a.nodes.begin() + static_cast<std::ptrdiff_t>(k + 1), a.nodes.end());
+        a.nodes.resize(k);
+        a.endFlag = id;
+        // The old end flag's slot now leads to the new flag by the second road.
+        for (int d = 0; d < kDirections; ++d)
+            if (flags_[oldEnd].road[static_cast<std::size_t>(d)] == ri) {
+                flags_[oldEnd].road[static_cast<std::size_t>(d)] = second;
+                flags_[oldEnd].neighbourFlag[static_cast<std::size_t>(d)] = id;
+            }
+        for (int d = 0; d < kDirections; ++d)
+            if (flags_[a.startFlag].road[static_cast<std::size_t>(d)] == ri) flags_[a.startFlag].neighbourFlag[static_cast<std::size_t>(d)] = id;
+        Flag& nf = flags_[id];
+        nf.road[static_cast<std::size_t>(dirBack)] = static_cast<u16>(ri);
+        nf.neighbourFlag[static_cast<std::size_t>(dirBack)] = a.startFlag;
+        nf.road[static_cast<std::size_t>(dirOn)] = second;
+        nf.neighbourFlag[static_cast<std::size_t>(dirOn)] = oldEnd;
+        roads_[second] = b;
+        splits_.push_back({static_cast<u16>(ri), second, k});
+        break;
+    }
     return id;
 }
 

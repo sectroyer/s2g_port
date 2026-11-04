@@ -485,6 +485,43 @@ TEST_CASE("roads: a click on a flag 2 or 3 nodes away builds the short road") {
     }
 }
 
+TEST_CASE("roads: a flag on a road splits it, and a road may end on a road") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos far{hqFlag.x - 6, hqFlag.y};
+    g.submit(cmd::BuildRoad{0, hqFlag, far});
+    for (int t = 0; t < 300; ++t) g.tick();  // its carrier arrives
+    REQUIRE(g.network().roadCount() == 1);
+    // A flag in the middle: two roads.
+    NodePos mid{hqFlag.x - 2, hqFlag.y};
+    g.submit(cmd::PlaceFlag{0, mid});
+    g.tick();
+    int roads = 0;
+    for (std::size_t i = 0; i < g.network().roadCount(); ++i) roads += g.network().road(static_cast<u16>(i)) != nullptr;
+    CHECK(roads == 2);
+    const auto midFlag = g.network().flagAt(mid);
+    REQUIRE(midFlag.has_value());
+    int links = 0;
+    for (u16 n : g.network().flag(*midFlag)->neighbourFlag) links += n != kNone;
+    CHECK(links == 2);
+    // Both parts get a carrier, and wares still reach the headquarters.
+    for (int t = 0; t < 600; ++t) g.tick();
+    int carriers = 0;
+    for (const Figure& f : g.figures().all()) carriers += f.used && f.job == FigureJob::Carrier;
+    CHECK(carriers == 2);
+    // A new road ending on the middle of the western part (2 from both its flags).
+    NodePos south{hqFlag.x - 4, hqFlag.y + 4};
+    g.submit(cmd::PlaceFlag{0, south});
+    g.tick();
+    RoadPlan plan(g.world(), g.network(), 0, south);
+    CHECK(plan.extendTo({hqFlag.x - 4, hqFlag.y}));  // a node of the road
+    g.submit(cmd::BuildRoad{0, plan.start(), plan.end(), plan.type(), plan.steps()});
+    g.tick();
+    roads = 0;
+    for (std::size_t i = 0; i < g.network().roadCount(); ++i) roads += g.network().road(static_cast<u16>(i)) != nullptr;
+    CHECK(roads == 4);
+}
+
 TEST_CASE("economy: a road without a carrier gets one once a helper is there") {
     Game g(flatMap(40, 40), 7);
     g.buildingForTesting(0).stock.people[0] = 0;  // no helpers at all

@@ -101,7 +101,13 @@ struct ClassicAccess {
         const u16 o = w.object(q);
         return nodePassable(w, q) && (o & 0xC000) != 0xC000 && (o & 0xC000) != 0x4000;
     }
-    bool roadFree(NodePos p) const { return roadMayPass(w, w.wrap(p.x, p.y)); }
+    // The computer player keeps its roads off every object, decorations too:
+    // the game's own test (the quality layer's impassable bit) is not kept
+    // up to date in the port, and allowing decorations made it play worse.
+    bool roadFree(NodePos p) const {
+        NodePos q = w.wrap(p.x, p.y);
+        return nodePassable(w, q) && !nodeHasRoad(w, q) && w.roads(q) == 0 && !(w.object(q) & 0x8000) && (w.object(q) & 0xC000) != 0x4000;
+    }
 
     // The hex rings 1..r around c, each node once (the game's ring walk).
     template <typename F>
@@ -233,6 +239,7 @@ struct ClassicAccess {
     u16 placeFlag(NodePos p) {
         if (owner(p) != me()) return kNo;
         auto id = net.addFlag(w.wrap(p.x, p.y), me());
+        g.applyRoadSplits();
         return id ? *id : kNo;
     }
     // A road from flag `from` along `nodes` to flag `to` (nothing to do if they are neighbours).

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace s2 {
@@ -55,7 +56,16 @@ public:
     explicit RoadNetwork(World& world) : world_(world) {}
 
     // Places a flag; nullopt if no flag is allowed there.
+    // A flag at `p`; on a node of a road the road is split there into two
+    // (see takeSplits).
     std::optional<u16> addFlag(NodePos p, int player);
+    // Roads split since the last call: the old road now ends at the new flag
+    // (its node `at`), `second` runs from there to the old end.
+    struct Split {
+        u16 road, second;
+        std::size_t at;  // index of the new flag's node in the old road's nodes
+    };
+    std::vector<Split> takeSplits() { return std::exchange(splits_, {}); }
 
     // Creates a road from `startFlag` along `steps` that must end on `endFlag`.
     RoadError addRoad(u16 startFlag, u16 endFlag, const std::vector<Dir>& steps, RoadType type, u16* outRoad = nullptr);
@@ -110,6 +120,7 @@ private:
     World& world_;
     std::vector<Flag> flags_;
     std::vector<Road> roads_;
+    std::vector<Split> splits_;  // not saved: taken right away
 
     u16 allocRoad();
     std::vector<Dir> stepsOf(const Road& r) const;

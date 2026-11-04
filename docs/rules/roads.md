@@ -103,6 +103,18 @@ route's carrier also takes a boat (ware 30) from that storehouse. A road
 that could not get one (no helper, or no boat) asks again in every 16-step
 dispatch until one comes. Boat carriers are drawn like other carriers.
 
+**Flags on roads.** A flag placed on a node of a road splits it into two
+roads joined at the new flag; the carrier keeps the part it is on, the
+other part gets one of its own. A road being built may also end on a node
+of another road (if a flag is allowed there): a flag is placed, splitting
+that road, and the new road ends at it. Clicking a node further away lays
+the shortest route there (at most 20 steps), as the game does; reaching one
+of the player's flags finishes the road.
+
+*In the port* a click on a flag's picture (which stands above its node)
+while a road is being built counts as a click on the flag; the game itself
+takes the node nearest to the pointer.
+
 **While building**, the road so far is drawn like a finished road (the game
 writes it as a temporary road). Around its end the game shows, on each
 neighbour the road can step to, a slope marker by the altitude change (map

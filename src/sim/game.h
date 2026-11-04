@@ -403,6 +403,8 @@ private:
     // A helper from the nearest storehouse becomes a road's carrier (with a
     // boat for a sea route); false if none can come.
     bool sendRoadCarrier(u16 road);
+    // After a flag split a road: carriers and wares move to the part they are on.
+    void applyRoadSplits();
     void interceptAttackers();
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);

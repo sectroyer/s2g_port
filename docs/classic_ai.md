@@ -121,6 +121,8 @@ in (or working for) its building.
   with trees or stones are avoided by the searches (the game keeps them in
   the quality layer).
 - Enemy strength counts buildings by distance rather than by a walk.
+- Its road searches avoid every object, decorations too (allowing removable
+  decorations, as players' roads do, made it play clearly worse).
 - Attacks use the port's count of available soldiers; the bonus for a
   building the attacker once owned is not used; there are no alliances.
 

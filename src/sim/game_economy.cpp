@@ -98,6 +98,46 @@ std::optional<u16> Game::newWare(int player, int type, u16 flagId, u16 destinati
 // all of the site's materials are requested at once (they then come through
 // the 80-step request queue). Also workers, donkeys, and wares that lost
 // their way look for a new one.
+void Game::applyRoadSplits() {
+    for (const RoadNetwork::Split& s : network_.takeSplits()) {
+        const int cut = static_cast<int>(s.at) + 1;  // the new flag's index along the old road
+        for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+            Figure& f = figures_.at(static_cast<u16>(i));
+            if (!f.used || f.road != s.road || (f.job != FigureJob::Carrier && f.job != FigureJob::Donkey)) continue;
+            if (f.state != FigureState::OnRoad) {
+                // Still walking to the road: it serves the part with its target.
+                if (f.roadIndex > cut) f.road = s.second, f.roadIndex -= cut;
+                else f.roadIndex = std::min(f.roadIndex, cut);
+                continue;
+            }
+            if (f.roadIndex > cut || (f.roadIndex == cut && f.target > cut)) {
+                f.road = s.second;
+                f.roadIndex -= cut;
+                f.target = std::max(0, f.target - cut);
+            } else {
+                f.target = std::min(f.target, cut);
+            }
+        }
+        // Wares waiting at the old end for the old road now take the second one.
+        const Road* second = network_.road(s.second);
+        if (!second) continue;
+        for (Ware& w : wares_)
+            if (w.used && w.flag == second->endFlag && w.nextRoad == s.road) w.nextRoad = s.second;
+        // Wares carried towards the cut find their way again at the new flag.
+        for (Ware& w : wares_)
+            if (w.used && w.flag == kNone && w.nextRoad == s.road) w.nextRoad = kNone;
+        // A ware waiting for a carrier that now serves the other part is free again.
+        for (Ware& w : wares_) {
+            if (!w.used || w.flag == kNone || w.carrier == kNone || w.carrier >= figures_.all().size()) continue;
+            Figure& c = figures_.at(w.carrier);
+            const Road* r = network_.road(c.road);
+            if (c.used && r && (r->startFlag == w.flag || r->endFlag == w.flag)) continue;
+            if (c.used && c.task == kFetch) c.task = kIdle;
+            w.carrier = kNone;
+        }
+    }
+}
+
 bool Game::sendRoadCarrier(u16 roadId) {
     const Road* r = network_.road(roadId);
     if (!r) return false;

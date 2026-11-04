@@ -145,6 +145,7 @@ void Game::execute(const Command& c) {
         void operator()(const cmd::PlaceFlag& f) {
             if (g.world_.owner(f.pos) != f.player) return;
             g.network_.addFlag(f.pos, f.player);
+            g.applyRoadSplits();
         }
         void operator()(const cmd::BuildRoad& r) {
             auto from = g.network_.flagAt(r.from);
@@ -161,6 +162,7 @@ void Game::execute(const Command& c) {
             u16 road = kNone;
             RoadError err = r.steps.empty() ? g.network_.connect(*from, r.to, r.type, &road)
                                             : g.network_.buildAlong(*from, r.steps, r.type, &road);
+            g.applyRoadSplits();  // a road ending on another road splits it
             if (err != RoadError::None) return;
             g.sendRoadCarrier(road);
         }
