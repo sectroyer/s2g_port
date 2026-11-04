@@ -202,6 +202,7 @@ struct Options {
     int openStats = -1;        // open the statistics window at statistic N (for screenshots)
     bool softSynth = false;       // music through the port's own synthesizer (as on Linux)
     bool midiMusic = false;       // the songs even when the CD's music is there
+    std::optional<SDL_FPoint> pointer;  // --pointer X,Y
     int world = -1;               // start the world campaign's continent N (0 Europe .. 8 Japan)
     std::string openWindow;    // open a window by name (for screenshots): menu, inventory, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
@@ -297,6 +298,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         if (a == "--game-dir") o.gameDir = *v;
         else if (a == "--map") o.map = *v;
         else if (a == "--zoom") o.zoom = std::stof(*v);
+        else if (a == "--pointer") {  // the pointer for a screenshot, in UI pixels
+            float x = 0, y = 0;
+            if (std::sscanf(v->c_str(), "%f,%f", &x, &y) == 2) o.pointer = SDL_FPoint{x, y};
+        }
         else if (a == "--screenshot") o.screenshot = *v;
         else if (a == "--ticks") o.demoTicks = std::stoi(*v);
         else if (a == "--load") o.load = *v;
@@ -574,6 +579,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             app->game->tick();
         }
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
+    app->ui->setPointer(opts->pointer);
     // The window's (and the Dock's) icon: the Roman headquarters (nation sprite 250 + 5 * gfx).
     if (SDL_Surface* icon = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 4)) {
         SDL_SetWindowIcon(app->window, icon);
@@ -1471,6 +1477,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 break;
                             case O::MainMenu: app->options.close(); openStartMenu(*app); break;
                             case O::Quit: return SDL_APP_SUCCESS;
+                            case O::CdPlayer:
+                            case O::MidiPlayer:
+                                app->options.close();
+                                app->musicWindow.open(*it == O::CdPlayer, app->cdTracks);
+                                break;
                             case O::EffectsVolume:
                                 app->effectsVolume = app->options.clickedVolume();
                                 if (app->sound) app->sound->setVolume(app->effectsVolume);

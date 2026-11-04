@@ -83,7 +83,9 @@ SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable) {
     blit(left, o.x, o.y);
     blit(right, o.x + o.w - rw, o.y);
     SDL_FRect c = closeButton(o);
-    blit(resource("closicup"), c.x, c.y);
+    // The close button: lit under the pointer, pressed while held.
+    const bool over = under(c);
+    blit(resource(!over ? "closicup" : (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK) ? "closicdn" : "closicsl"), c.x, c.y);
     if (!title.empty()) {
         float tw = textWidth(title);
         text(o.x + (o.w - tw) / 2, o.y + 4, title);
@@ -91,8 +93,26 @@ SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable) {
     return client;
 }
 
+SDL_FPoint Ui::pointer() const {
+    if (fixedPointer_) return *fixedPointer_;
+    float mx = 0, my = 0;
+    SDL_GetMouseState(&mx, &my);
+    SDL_Window* w = SDL_GetRenderWindow(renderer_);
+    const float density = w ? SDL_GetWindowPixelDensity(w) : 1.0f;
+    return {mx * density / scale_, my * density / scale_};
+}
+
+bool Ui::under(SDL_FRect r) const {
+    const SDL_FPoint p = pointer();
+    return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+}
+
 void Ui::button(SDL_FRect r, int back, bool pressed) {
-    tile(tex(assets_.io, static_cast<std::size_t>(back)), r);
+    // The backgrounds come in pairs (IO.DAT 0..11): the even one lit, for a
+    // button under the pointer, the odd one as usual. A pressed (chosen)
+    // button does not light up.
+    const int lit = back & ~1;
+    tile(tex(assets_.io, static_cast<std::size_t>(!pressed && under(r) ? lit : lit + 1)), r);
     // Bevel: light top and left, dark bottom and right (swapped when pressed).
     auto line = [&](float x0, float y0, float x1, float y1, bool light) {
         SDL_SetRenderDrawColor(renderer_, light ? 230 : 40, light ? 220 : 35, light ? 180 : 30, 255);
@@ -250,11 +270,8 @@ SDL_FPoint Ui::pictureSize(const ItemArchive& a, int index, const Palette* pal) 
 
 void Ui::tip(SDL_FRect r, std::string_view gameText) {
     if (gameText.empty()) return;
-    float mx = 0, my = 0;
-    SDL_GetMouseState(&mx, &my);
-    SDL_Window* w = SDL_GetRenderWindow(renderer_);
-    const float density = w ? SDL_GetWindowPixelDensity(w) : 1.0f;
-    const float ux = mx * density / scale_, uy = my * density / scale_;
+    const SDL_FPoint p = pointer();
+    const float ux = p.x, uy = p.y;
     if (ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h) tip_ = gameText, tipX_ = ux, tipY_ = uy;
 }
 

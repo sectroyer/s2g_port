@@ -160,6 +160,13 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
         const std::string label = gameText(texts, 555) + ": " + gameText(texts, static_cast<std::size_t>(556 + k));
         ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
     }
+    // The CD player and the MIDI player (also F10, F11), side by side.
+    for (int k = 0; k < 2; ++k) {
+        const SDL_FRect r = playerButton(f, k);
+        ui.button(r, kBackGreen);
+        const std::string label = gameText(texts, k == 0 ? 181 : 188);
+        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
+    }
     for (int i = 0; i < 7; ++i) {
         SDL_FRect r = button(f, i);
         // The switches show their state: green on, stone off.
@@ -180,6 +187,8 @@ std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float 
         close();
         return std::nullopt;
     }
+    for (int k = 0; k < 2; ++k)
+        if (hit(playerButton(f, k), x, y)) return k == 0 ? Item::CdPlayer : Item::MidiPlayer;
     for (int i = 0; i < 10; ++i)
         if (hit(button(f, i), x, y)) {
             if (i >= 7) {

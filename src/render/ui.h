@@ -5,6 +5,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <optional>
+
 #include <array>
 #include <vector>
 #include <string>
@@ -68,8 +70,14 @@ public:
     // Where the close button is, for a window at `outer`.
     static SDL_FRect closeButton(SDL_FRect outer) { return {outer.x + 10, outer.y + 2, 16, 16}; }
 
-    // A raised button filled with background texture `back` (IO back_00..11).
+    // A raised button filled with background texture `back` (IO back_00..11,
+    // in pairs: see button()); lit while the pointer is over it.
     void button(SDL_FRect r, int back, bool pressed = false);
+    // The pointer in UI pixels, and whether it is over `r`.
+    SDL_FPoint pointer() const;
+    // A fixed pointer instead of the mouse's (for screenshots).
+    void setPointer(std::optional<SDL_FPoint> p) { fixedPointer_ = p; }
+    bool under(SDL_FRect r) const;
     // A picture centred in `r`.
     void ioIcon(int index, SDL_FRect r);
     void buildingIcon(int nation, int gfx, SDL_FRect r);
@@ -116,6 +124,7 @@ private:
     SDL_Renderer* renderer_;
     const UiAssets& assets_;
     float scale_ = 1;
+    std::optional<SDL_FPoint> fixedPointer_;
     const ItemArchive* map_ = nullptr;
     const Palette* mapPalette_ = nullptr;
     std::unordered_map<std::uint64_t, Tex> cache_;

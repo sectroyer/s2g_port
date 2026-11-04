@@ -36,7 +36,7 @@ private:
 // screen, back to the main menu, quit.
 class OptionsWindow : public Movable {
 public:
-    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume, Autosave };
+    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume, Autosave, CdPlayer, MidiPlayer };
     void open() { open_ = true; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
@@ -52,9 +52,13 @@ public:
     std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 260, kH = 10 * 30 + 46;
+    static constexpr float kW = 260, kH = 11 * 30 + 46;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
+    static SDL_FRect playerButton(SDL_FRect f, int k) {
+        const SDL_FRect r = button(f, 10);
+        return {r.x + static_cast<float>(k) * (r.w / 2 + 2), r.y, r.w / 2 - 2, r.h};
+    }
     bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
     int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100, autosave_ = 0;
 };

@@ -98,7 +98,7 @@ The keys are the original game's (its own list: F8 in the game):
 | Alt-Q | quit |
 | F1 / F2 | load / save a game |
 | F8 / F9 | the keyboard layout / the ReadMe |
-| F10 / F11 | the CD player / the MIDI player |
+| F10 / F11 | the CD player / the MIDI player (also in the options; on a Mac F11 may show the desktop: Fn-F11, or the options) |
 | F12 | the options |
 | arrows, + / - | scroll, zoom |
 

@@ -15,13 +15,13 @@ of the game screen:
 | `leftbord` (35×20), `titleact`/`titlepas`/`titleslc` (64×20), `rghtbord` (34×20) | a window's title bar: left end with the close button, middle (active, passive, selected), right end |
 | `leftfram`, `rghtfram` (10×64), `bottfram` (64×11) | a window's sides and bottom |
 | `patter01` (32×32) | window background |
-| `closicup/dn/sl`, `zoomic*`, `iconic*`, `dmmyic*` (16×16) | title-bar buttons, up/down/selected |
+| `closicup/dn/sl`, `zoomic*`, `iconic*`, `dmmyic*` (16×16) | title-bar buttons: up, down (pressed), selected (under the pointer) |
 
 ## IO.DAT / IO.IDX
 
 | names | content |
 |---|---|
-| `back_00`…`back_11` (64×64) | textures for buttons and panels (stone, red, green, sand, wood, brick) |
+| `back_00`…`back_11` (64×64) | textures for buttons and panels, in pairs per colour (stone, red, green, green, red, brick): the even one lit (a button under the pointer), the odd one as usual |
 | `rahm_00`…`rahm_05` (32×32) | frame textures |
 | `iocon_000`… | menu icons (tools, wares, soldiers, arrows, flags, settings...) |
 | `iobob_*`, `cast_*` | pictures (portraits of the opponents, mission banners...) |

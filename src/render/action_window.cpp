@@ -69,7 +69,7 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names) {
     ui.window(frame_, title);
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry& e = entries_[i];
-        ui.button(e.r, kButtonBack, static_cast<int>(i) == hovered_);
+        ui.button(e.r, kButtonBack);
         if (e.type < 0) ui.ioIcon(kFlagIcon, e.r);
         else ui.buildingIcon(nation, buildingType(e.type).gfx(), e.r);
     }
