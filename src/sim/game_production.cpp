@@ -140,7 +140,10 @@ void Game::requestWorkers() {
             bool hasTool = tool == 0xFF || (tool < kWareTypes && st.stock.wares[static_cast<std::size_t>(tool)] > 0);
             return hasTool && st.stock.people[kJobHelper] > 0;
         });
-        if (storeId == kNone) continue;
+        if (storeId == kNone) {
+            notePersonOverseas(b.player, b.flag, job);
+            continue;
+        }
         Building* store = &buildings_[storeId];
         Inventory& stock = store->stock;
         if (stock.people[static_cast<std::size_t>(job)] <= 0) {
@@ -353,7 +356,14 @@ void Game::serveRequests() {
             served[i] = true;
             continue;
         }
-        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0; });
+        // A harbour's own request for what another island waits for: done
+        // when a harbour other than the one it was made for has the ware.
+        const bool own = r.origin != kNone;
+        if (own && b.harbour != r.origin && b.stock.wares[r.ware] > 0) {
+            served[i] = true;
+            continue;
+        }
+        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0 && (!own || &st != &b); });
         Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
         if (store && newWare(b.player, r.ware, store->flag, r.building)) {
             --store->stock.wares[r.ware];
@@ -361,6 +371,15 @@ void Game::serveRequests() {
             continue;
         }
         r.priority = static_cast<u8>(r.priority > 40 ? r.priority - 40 : 0);
+        if (harbours_.empty()) continue;
+        if (own) {
+            // It moves on to the next harbour (by record) that shares a sea.
+            if (b.harbour < harbours_.size()) r.building = nextHarbour(b.harbour);
+        } else if (r.harbour == kNone && b.type != 23) {
+            // Nobody on the island has it: its harbour waits for it from overseas.
+            const u16 h = harbourFrom(b.player, b.flag);
+            r.harbour = h == kNone ? kNoHarbour : h;
+        }
     }
     std::vector<WareRequest> waiting;
     for (std::size_t i = 0; i < requests_.size(); ++i)
@@ -406,7 +425,10 @@ void Game::endCycle(Building& b) {
             product = b.alternate ? 28 : 29;
             b.alternate = !b.alternate;
             break;
-        case 16: product = 30; break;  // shipyard: boats
+        case 16:  // shipyard: boats (in ship mode the work is at the hull)
+            if (b.shipMode) return;
+            product = 30;
+            break;
         case 8:  // donkey breeder: a donkey (job 29) for a busy road, else for the storehouse
             if (u16 st = nearestStorehouse(b.player, b.flag); st != kNone) ++buildings_[st].stock.people[29];
             return;
@@ -462,9 +484,11 @@ void Game::productionRound() {
 
 namespace {
 
-enum class Work : u8 { None, Fell, Plant, Quarry, Fish, Harvest, Sow, Hunt };
+enum class Work : u8 { None, Fell, Plant, Quarry, Fish, Harvest, Sow, Hunt, Ship };
 
 constexpr u16 kFieldTypeMask = 0xFC00, kFieldType = 0xD000;
+// A ship being built: low nibble a (0..2), bits 4..7 b (0..3).
+constexpr u16 kHullType = 0xE400;
 
 bool isGrownTree(u16 o) { return (o & kTreeTypeMask) == kTreeType && treeStage(o) == 3 && !(o & kTreeFalling); }
 bool isGranite(u16 o) { return (o & 0xFC00) == 0xCC00; }
@@ -489,6 +513,7 @@ bool workValid(const World& w, Work work, NodePos p, int player) {
         case Work::Quarry: return isGranite(w.object(p));
         case Work::Fish: return fishable(w, p);
         case Work::Harvest: return isRipeField(w.object(p));
+        case Work::Ship: return w.object(p) == 0 || (w.object(p) & 0xFC00) == kHullType;
         default: return false;
     }
 }
@@ -604,6 +629,12 @@ bool Game::startWork(u16 buildingId) {
             startBuildingAnimation(b);
             return true;
         }
+        case 16:  // shipyard: ships in ship mode, else boats like a workshop
+            if (b.shipMode) {
+                if (shipyardWork(buildingId)) return true;
+                if (b.shipMode) return false;
+            }
+            [[fallthrough]];
         default: {
             // Workshops (and the well): every input must be in store; one of
             // each is used up and the cycle starts. The worker stays inside.
@@ -675,6 +706,7 @@ void Game::workerReady(u16 id, Figure& f) {
     switch (f.state) {
         case FigureState::GoingToWork:
             if (buildingType(b.type).military()) soldierArrived(b, static_cast<int>(f.job));
+            else if (isStorehouse(b)) ++b.stock.people[static_cast<std::size_t>(f.job)];  // sent to a harbour
             else b.workerHome = true;
             f = Figure{};
             return;
@@ -751,9 +783,10 @@ void Game::workerReady(u16 id, Figure& f) {
                 }
                 case Work::Fish: world_.setResources(f.workPos, static_cast<u8>(world_.resources(f.workPos) - 1)); break;
                 case Work::Hunt: figures_.at(f.hunter) = Figure{}; break;  // the animal is taken
+                case Work::Ship: shipwrightWorked(f); break;
                 default: break;
             }
-            if (work != Work::None && work != Work::Hunt) updateBuildQualityNeighbourhood(world_, f.workPos);
+            if (work != Work::None && work != Work::Hunt && work != Work::Ship) updateBuildQualityNeighbourhood(world_, f.workPos);
             int product = workProduct(work);
             if (product != 0xFF) f.carryItem = static_cast<u8>(wareGraphic(product));
             // Back home: off-road to the flag, then into the building.
@@ -781,6 +814,77 @@ void Game::workerReady(u16 id, Figure& f) {
         }
         default: return;
     }
+}
+
+// A shipyard in ship mode: it picks a shore node within 8 (5 candidates,
+// at random) and the shipwright takes a board there each cycle. Without a
+// shore in reach it goes back to boats.
+bool Game::shipyardWork(u16 buildingId) {
+    Building& b = buildings_[buildingId];
+    const NodePos home{b.pos[0], b.pos[1]};
+    auto siteOk = [&](NodePos p) {
+        const u16 o = world_.object(p);
+        if ((o & 0xFC00) == kHullType) return true;
+        if (o != 0 || world_.roads(p) != 0 || !nodePassable(world_, p) || network_.flagAt(p)) return false;
+        if (terrainMaskAround(world_, p) & terrain_mask::kAllWater) return false;
+        for (int d = 0; d < kDirections; ++d)
+            if (seaAt(world_.neighbour(p, static_cast<Dir>(d))) != 0xFF) return true;
+        return false;
+    };
+    if (b.shipSite[0] >= 0 && !siteOk({b.shipSite[0], b.shipSite[1]})) b.shipSite[0] = b.shipSite[1] = -1;
+    if (b.shipSite[0] < 0) {
+        auto found = spiralSearch(world_, home, 8, 5, siteOk);
+        if (found.empty()) {
+            b.shipMode = false;
+            if (b.player < 2) notices_.push_back({b.player, Notice::NoShipSite, -1, home});
+            return false;
+        }
+        const NodePos p = found[rng_.below(static_cast<std::uint32_t>(found.size()))];
+        b.shipSite[0] = p.x, b.shipSite[1] = p.y;
+    }
+    if (b.inputs[0] < 1) return false;
+    const Flag* flag = network_.flag(b.flag);
+    const NodePos site{b.shipSite[0], b.shipSite[1]};
+    auto path = flag ? offRoadPath(flag->pos, site, 60) : std::nullopt;
+    if (!path) {
+        b.shipSite[0] = b.shipSite[1] = -1;
+        return false;
+    }
+    std::vector<Dir> steps{Dir::SouthEast};
+    steps.insert(steps.end(), path->begin(), path->end());
+    u16 id = figures_.spawn(b.player, static_cast<FigureJob>(buildingType(b.type).workerJob()), FigureState::GoingOut, home, steps);
+    Figure& f = figures_.at(id);
+    f.building = buildingId;
+    f.workPos = site;
+    f.task = static_cast<u8>(Work::Ship);
+    --b.inputs[0];
+    b.workerHome = false;
+    b.waiting = true;
+    b.waitCount = 0;
+    return true;
+}
+
+// One trip of the shipwright: the hull is laid down, then built up
+// (3 stages of 4 trips); after the last the ship is there.
+void Game::shipwrightWorked(Figure& f) {
+    const NodePos p = f.workPos;
+    const u16 o = world_.object(p);
+    if ((o & 0xFC00) != kHullType) {
+        world_.setObject(p, kHullType);
+        updateBuildQualityNeighbourhood(world_, p);
+        return;
+    }
+    int a = o & 0x0F, stage = (o >> 4) & 0x0F;
+    if (++stage == 4) stage = 0, ++a;
+    if (a < 3) {
+        world_.setObject(p, static_cast<u16>(kHullType | stage << 4 | a));
+        return;
+    }
+    world_.setObject(p, 0);
+    updateBuildQualityNeighbourhood(world_, p);
+    const std::size_t ship = createShip(f.player, p);
+    if (f.building < buildings_.size()) buildings_[f.building].shipSite[0] = buildings_[f.building].shipSite[1] = -1;
+    if (f.player < 2) notices_.push_back({f.player, Notice::ShipBuilt, static_cast<int>(ship), p});
 }
 
 }  // namespace s2

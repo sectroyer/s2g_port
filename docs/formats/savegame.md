@@ -6,7 +6,7 @@ class), so every field is written and read in the same order.
 
 ```
 u32 magic   0x53325053
-u32 version 5
+u32 version 11
 the state, little-endian, no padding:
   world:     width, height, landscape, then every layer (u32 length + bytes):
              altitude, terrain up/down, roads, quality, shading, owner,
@@ -16,8 +16,14 @@ the state, little-endian, no padding:
   rng, step counter, pending commands (step, kind, fields),
   headquarters, buildings, wares, ware requests, the players' nations,
   the world sweep and spawner counters, the mission state, the allowed
-  buildings, the geologists' finds, the players' economy settings
+  buildings, the geologists' finds, the players' economy settings, the
+  statistics, the objective and winner, the classic computer players,
+  harbours, ships, the ships built per player, the people harbours sent for
 ```
+
+The version goes up whenever a field is added; other versions are refused.
+The seas (which water node belongs to which sea) are not saved: they come
+from the terrain and are worked out again after loading.
 
 Containers are written as a u32 count followed by the elements; optional
 values as a bool followed by the value.
@@ -36,6 +42,6 @@ second). `--save FILE` writes the game after `--ticks`, `--load FILE` starts fro
 a saved game.
 
 What is not saved:
-- the computer players' timers, which start afresh;
+- the port's own simple computer players' timers, which start afresh;
 - the camera;
 - open windows.

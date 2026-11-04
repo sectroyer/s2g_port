@@ -75,6 +75,25 @@ private:
     int count_ = 1;
 };
 
+// An expedition ship waiting for orders: sail one of six ways (where a
+// harbour site lies), found a colony, or call it off.
+class ExpeditionWindow {
+public:
+    void open(int ship) { open_ = true, ship_ = ship; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    int ship() const { return ship_; }
+    void draw(Ui& ui, const Game& game, const TextArchive* texts, float sw, float sh);
+    std::optional<cmd::ShipCommand> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
+
+private:
+    static constexpr float kW = 200, kH = 200;
+    static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, sw - kW - 12), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
+    static SDL_FRect button(SDL_FRect f, int i);  // 0..5 the ways (N, NE, SE, S, SW, NW), 6 found, 7 cancel, 8 the ship
+    bool open_ = false;
+    int ship_ = -1;
+};
+
 // Saving and loading: ten slots, each with the map and the game time it
 // was saved at.
 class SaveLoadWindow {

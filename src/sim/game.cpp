@@ -49,10 +49,12 @@ Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world
     updateBuildQualityAll(world_);
     for (const auto& hq : headquarters_) reveal(hq.pos, buildingType(kBuildingHeadquarters).viewRadius(), hq.player);
     placeMapAnimals(map);
+    computeSeas();
 }
 
 bool Game::buildingFits(NodePos pos, int type) const {
     BuildQuality q = qualityOf(world_.quality(pos));
+    if (type == 23 && !harbourSite(pos)) return false;
     switch (buildingType(type).size()) {
         case 1: return q >= BuildQuality::Hut && q != BuildQuality::Mine;
         case 2: return q >= BuildQuality::House && q != BuildQuality::Mine;
@@ -107,6 +109,8 @@ void Game::tick() {
         dispatch();
         serveRequests();
     }
+    if ((tick_ + 1) % 100 == 0) harbourRound();
+    if (!ships_.empty()) shipsStep();
     if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
     burnSweep();
@@ -196,6 +200,15 @@ void Game::execute(const Command& c) {
                 g.resolveLandLoss();
             }
         }
+        void operator()(const cmd::SetShipyardMode& c) {
+            u16 word = g.world_.object(g.world_.wrap(c.pos.x, c.pos.y));
+            if ((word & 0xC000) != kObjectBuilding) return;
+            Building* b = (word & 0x3FFF) < g.buildings_.size() ? &g.buildings_[word & 0x3FFF] : nullptr;
+            if (!b || !b->used || b->player != c.player || b->type != 16) return;
+            b->shipMode = c.ships;
+        }
+        void operator()(const cmd::PrepareExpedition& c) { g.prepareExpedition(c); }
+        void operator()(const cmd::ShipCommand& c) { g.steerShip(c); }
         void operator()(const cmd::RemoveFlag& r) {
             auto f = g.network_.flagAt(r.pos);
             if (!f || g.network_.flag(*f)->player != r.player) return;
@@ -245,6 +258,8 @@ void Game::load(ByteSpan data) {
     if (version != kSaveVersion) throw std::runtime_error("saved game of another version");
     serialize(r);
     soundEvents_.clear();
+    notices_.clear();
+    computeSeas();
 }
 
 std::uint64_t Game::stateHash() const {
@@ -300,6 +315,17 @@ std::uint64_t Game::stateHash() const {
         h.u16v(r.building);
         h.byte(r.ware);
         h.byte(r.priority);
+    }
+    for (const Ship& sh : ships_) {
+        h.byte(static_cast<u8>(sh.used | sh.sailing << 1 | static_cast<int>(sh.mode) << 2));
+        h.u16v(static_cast<u16>(sh.pos.x));
+        h.u16v(static_cast<u16>(sh.pos.y));
+        h.u16v(sh.harbour);
+        h.u16v(static_cast<u16>(sh.load()));
+    }
+    for (const Harbour& hb : harbours_) {
+        h.u16v(hb.building);
+        h.byte(static_cast<u8>(hb.age));
     }
     for (const Ware& w : wares_) {
         h.byte(static_cast<u8>(w.used));

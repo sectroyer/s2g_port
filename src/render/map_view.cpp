@@ -81,6 +81,17 @@ SDL_FPoint MapView::nodePos(int x, int y) const {
     return {px, py};
 }
 
+// A position on the map moved by whole map sizes to where the camera sees
+// it (the camera stays within one map size, the map repeats after it).
+SDL_FPoint MapView::nearCamera(SDL_FPoint p) const {
+    const float worldW = static_cast<float>(world_.width() * geom::kTriangleWidth);
+    const float worldH = static_cast<float>(world_.height() * geom::kTriangleHeight);
+    constexpr float kMargin = 4 * geom::kTriangleWidth;
+    if (p.x < camX_ - kMargin) p.x += worldW;
+    if (p.y < camY_ - kMargin) p.y += worldH;
+    return p;
+}
+
 void MapView::scrollBy(float dx, float dy) {
     camX_ += dx / zoom_;
     camY_ += dy / zoom_;
@@ -134,6 +145,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     drawBorders(x0, y0, x1, y1);
     drawQuality(x0, y0, x1, y1);
     drawObjects(x0, y0, x1, y1, timeMs);
+    drawShips();
     drawFigures();
     drawRoadPlan();
 }
@@ -274,6 +286,10 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
                     if (auto f = network_->flagAt({wx, wy})) drawFlag(*f, nodePos(x, y), animFrame);
                 continue;
             }
+            if ((word & 0xFC00) == 0xE400) {
+                drawHull(word, nodePos(x, y));
+                continue;
+            }
             MapObject obj = decodeMapObject(static_cast<u8>(word & 0xFF), static_cast<u8>(word >> 8));
             if (obj.kind == MapObjectKind::None) continue;
             if (obj.kind == MapObjectKind::Tree) ++visible_.trees;
@@ -393,13 +409,59 @@ void MapView::drawQuality(int x0, int y0, int x1, int y1) {
             if (world_.owner(n) != qualityPlayer_) continue;
             int q = world_.quality(n) & 7;
             if (q < 1 || q > 5) continue;
-            const Sprite* s = sprites_->get(49 + q);  // 50 flag, 51 hut, 52 house, 53 castle, 54 mine
+            // 50 flag, 51 hut, 52 house, 53 castle, 54 mine; 55 a harbour site (castle quality).
+            const bool harbour = q == 4 && harbourSite_ && harbourSite_(n);
+            const Sprite* s = sprites_->get(harbour ? 55 : 49 + q);
             if (!s || !s->texture) continue;
             SDL_FPoint p = nodePos(x, y);
             SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
                           static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
             SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
         }
+}
+
+void MapView::setShips(const std::vector<Ship>* ships, const ItemArchive* sprites) {
+    ships_ = ships;
+    shipSprites_ = sprites ? std::make_unique<SpriteCache>(renderer_, *sprites, spritePalette_) : nullptr;
+}
+
+// A ship being built: the stage's picture (BOOT_Z 24, 26, 28) with its shadow.
+void MapView::drawHull(u16 object, SDL_FPoint p) {
+    if (!shipSprites_) return;
+    const int stage = std::min(2, object & 0x0F);
+    for (int k = 1; k >= 0; --k) {
+        const Sprite* s = shipSprites_->get(24 + 2 * stage + k);
+        if (!s || !s->texture || (k == 1 && !s->shadow)) continue;
+        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+    }
+}
+
+// Ships: BOOT_Z 2 * direction (E, SE, SW, W, NW, NE), +12 when loaded, each
+// with its shadow next to it; sailing ones between two nodes.
+void MapView::drawShips() {
+    if (!ships_ || !shipSprites_) return;
+    for (const Ship& sh : *ships_) {
+        if (!sh.used || hidden(sh.pos.x, sh.pos.y)) continue;
+        SDL_FPoint at = nodePos(sh.pos.x, sh.pos.y);
+        if (sh.edgeLeft > 0) {
+            const SDL_FPoint p0 = nodePos(sh.from.x, sh.from.y);
+            float dx = p0.x - at.x, dy = p0.y - at.y;
+            if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
+            const float t = static_cast<float>(sh.edgeLeft) / 16.0f;
+            at = {at.x + dx * t, at.y + dy * t};
+        }
+        at = nearCamera(at);
+        const int base = 2 * ((sh.dir % 6) + (sh.load() > 0 ? 6 : 0));
+        for (int k = 1; k >= 0; --k) {
+            const Sprite* s = shipSprites_->get(base + k);
+            if (!s || !s->texture || (k == 1 && !s->shadow)) continue;
+            SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                          static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+            SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+        }
+    }
 }
 
 void MapView::setWorkAnimations(const Animations* anims, const ItemArchive* pictures) {
@@ -509,6 +571,7 @@ void MapView::drawFigures() {
             at = {to.x + dx * t, to.y + dy * t};
             frame = ((256 - f.distance) * 8 / 256) & 7;
         }
+        at = nearCamera(at);
         if (f.job == FigureJob::Animal) {
             // Animals: map archive sprites 1600 + species values.
             if (!sprites_) continue;

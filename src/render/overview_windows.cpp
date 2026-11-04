@@ -309,4 +309,66 @@ std::optional<int> SaveLoadWindow::click(float x, float y, float sw, float sh, b
     return std::nullopt;
 }
 
+// Ways around the ship like the sectors of the search: 0 north, then clockwise.
+SDL_FRect ExpeditionWindow::button(SDL_FRect f, int i) {
+    const float cx = f.x + f.w / 2, cy = f.y + Ui::kTitleHeight + 66;
+    static constexpr float kAt[6][2] = {{0, -50}, {44, -25}, {44, 25}, {0, 50}, {-44, 25}, {-44, -25}};
+    if (i < 6) return {cx + kAt[i][0] - 18, cy + kAt[i][1] - 15, 36, 30};
+    if (i == 8) return {cx - 22, cy - 18, 44, 36};
+    const float y = f.y + f.h - Ui::kBottomHeight - 38;
+    return i == 6 ? SDL_FRect{f.x + Ui::kSideWidth + 8, y, 40, 34} : SDL_FRect{f.x + f.w - Ui::kSideWidth - 48, y, 40, 34};
+}
+
+// Texts (ONGAME.ENG): 535 expedition; IO.DAT 181..186 arrows, 176 a ship,
+// 94 the anchor flag (found a colony), 40 a red cross.
+void ExpeditionWindow::draw(Ui& ui, const Game& game, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    if (ship_ < 0 || static_cast<std::size_t>(ship_) >= game.ships().size() || game.ships()[static_cast<std::size_t>(ship_)].mode != Ship::Mode::Expedition) {
+        close();
+        return;
+    }
+    const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
+    SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, 535));
+    static constexpr int kArrows[6] = {185, 183, 184, 182, 186, 181};
+    for (int k = 0; k < 6; ++k) {
+        const bool on = s.sectors[static_cast<std::size_t>(k)] && !s.sailing;
+        SDL_FRect r = button(f, k);
+        ui.button(r, on ? kBackGreen : kBackStone);
+        if (on) ui.ioIcon(kArrows[k], r);
+    }
+    ui.ioIcon(176, button(f, 8));
+    if (s.canFound && !s.sailing) {
+        ui.button(button(f, 6), kBackGreen);
+        ui.ioIcon(94, button(f, 6));
+    }
+    ui.button(button(f, 7), kBackGreen);
+    ui.ioIcon(40, button(f, 7));
+}
+
+std::optional<cmd::ShipCommand> ExpeditionWindow::click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside) {
+    *inside = false;
+    if (!open_) return std::nullopt;
+    SDL_FRect f = frame(sw, sh);
+    *inside = hit(f, x, y);
+    if (!*inside) return std::nullopt;
+    if (closeHit(f, x, y)) {
+        close();
+        return std::nullopt;
+    }
+    if (ship_ < 0 || static_cast<std::size_t>(ship_) >= game.ships().size()) return std::nullopt;
+    const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
+    for (int k = 0; k < 6; ++k)
+        if (hit(button(f, k), x, y) && s.sectors[static_cast<std::size_t>(k)] && !s.sailing) return cmd::ShipCommand{viewer, ship_, k};
+    if (hit(button(f, 6), x, y) && s.canFound && !s.sailing) {
+        close();
+        return cmd::ShipCommand{viewer, ship_, cmd::ShipCommand::kFound};
+    }
+    if (hit(button(f, 7), x, y)) {
+        close();
+        return cmd::ShipCommand{viewer, ship_, cmd::ShipCommand::kCancel};
+    }
+    return std::nullopt;
+}
+
 }  // namespace s2

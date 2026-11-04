@@ -5,6 +5,7 @@
 #include "sim/figures.h"
 #include "sim/network.h"
 #include "sim/settings.h"
+#include "sim/ships.h"
 #include "sim/statistics.h"
 #include "sim/wares.h"
 #include "formats/anim.h"
@@ -153,11 +154,40 @@ struct SetMilitary {
         io(a, player), io(a, setting), io(a, value);
     }
 };
+// Ships: a shipyard builds ships or boats; a harbour prepares an
+// expedition; an expedition ship is steered.
+struct SetShipyardMode {
+    int player;
+    NodePos pos;  // the shipyard's node
+    bool ships;
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos), io(a, ships);
+    }
+};
+struct PrepareExpedition {
+    int player;
+    NodePos pos;  // the harbour's node
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, pos);
+    }
+};
+struct ShipCommand {
+    static constexpr int kFound = 6, kCancel = 7;
+    int player;
+    int ship;
+    int action;  // 0..5 sail that way, kFound a colony, kCancel the expedition
+    template <typename A>
+    void serialize(A& a) {
+        io(a, player), io(a, ship), io(a, action);
+    }
+};
 }  // namespace cmd
 
 using Command = std::variant<cmd::PlaceFlag, cmd::BuildRoad, cmd::PlaceBuilding, cmd::RemoveRoad, cmd::Attack,
                              cmd::DestroyBuilding, cmd::RemoveFlag, cmd::SendGeologist, cmd::SetDistribution, cmd::SetTransportRank,
-                             cmd::SetTool, cmd::SetMilitary>;
+                             cmd::SetTool, cmd::SetMilitary, cmd::SetShipyardMode, cmd::PrepareExpedition, cmd::ShipCommand>;
 
 struct ScheduledCommand {
     std::uint64_t tick;
@@ -181,6 +211,9 @@ struct ScheduledCommand {
                 case 9: command = cmd::SetTransportRank{}; break;
                 case 10: command = cmd::SetTool{}; break;
                 case 11: command = cmd::SetMilitary{}; break;
+                case 12: command = cmd::SetShipyardMode{}; break;
+                case 13: command = cmd::PrepareExpedition{}; break;
+                case 14: command = cmd::ShipCommand{}; break;
                 default: throw std::runtime_error("save game: bad command");
             }
         }
@@ -223,6 +256,9 @@ class Game {
 public:
 
     Game(const MapFile& map, std::uint32_t seed);
+    // The road network and the figures refer to this game's world: no copies.
+    Game(const Game&) = delete;
+    Game& operator=(const Game&) = delete;
 
     // Queues a command for the next tick (or a later one).
     void submit(Command c, std::uint64_t atTick = 0);
@@ -234,6 +270,13 @@ public:
     // Direct access for tests and the demo (bypasses the command queue).
     RoadNetwork& networkForTesting() { return network_; }
     Building& buildingForTesting(u16 id) { return buildings_[id]; }
+    // A building placed directly (its land claimed), and a ship launched at a node.
+    std::optional<u16> addBuildingForTesting(int player, NodePos pos, int type, bool finished) {
+        auto id = addBuilding(player, pos, type, finished);
+        if (id) updateTerritory();
+        return id;
+    }
+    void addShipForTesting(int player, NodePos at) { createShip(player, at); }
     const Figures& figures() const { return figures_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
     const std::vector<Building>& buildings() const { return buildings_; }
@@ -289,6 +332,15 @@ public:
         int sound;
         NodePos pos;
     };
+    // Things the player is told about (an expedition waits for orders, a ship is built...).
+    struct Notice {
+        enum Kind : u8 { ExpeditionReady, ExpeditionLanded, ShipBuilt, NoShipSite };
+        int player;
+        Kind kind;
+        int ship;  // or -1
+        NodePos pos;
+    };
+    std::vector<Notice> takeNotices() { return std::exchange(notices_, {}); }
     std::vector<SoundEvent> takeSoundEvents() { return std::exchange(soundEvents_, {}); }
 
     // Saving and loading: the whole state in the port's own format (see
@@ -296,7 +348,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 10;
+    static constexpr u32 kSaveVersion = 11;
 
     // Hash of the complete simulation state (for replays/lockstep checks).
     std::uint64_t stateHash() const;
@@ -306,8 +358,20 @@ public:
     // Soldiers are sent from buildings within this many nodes of the target.
     static constexpr int kAttackRange = 47;
 
-    // True if `type` may be placed at `pos` (building quality vs. its size).
+    // True if `type` may be placed at `pos` (building quality vs. its size;
+    // harbours only on harbour sites).
     bool buildingFits(NodePos pos, int type) const;
+
+    // Ships and harbours (game_ships.cpp, docs/rules/ships.md).
+    const std::vector<Ship>& ships() const { return ships_; }
+    const std::vector<Harbour>& harbours() const { return harbours_; }
+    // The sea a node belongs to (0xFF: not a sea node).
+    u8 seaAt(NodePos p) const;
+    // A harbour may be built here (map mark).
+    bool harbourSite(NodePos p) const;
+    // An expedition ship's options: a harbour site lies that way (0..5).
+    std::array<bool, 6> expeditionWays(const Ship& s) const;
+    bool expeditionCanFound(const Ship& s) const;
 
     // Job requests (builders, workers, donkeys) are handled every 16 steps.
     static constexpr int kDispatchPeriod = 16;
@@ -327,6 +391,7 @@ private:
         io(a, buildings_), io(a, wares_), io(a, requests_), io(a, nations_);
         io(a, growthRow_), io(a, growthCall_), io(a, fieldRow_), io(a, fieldCount_), io(a, fieldPhase_), io(a, spawnX_), io(a, spawnY_), io(a, burnRow_);
         io(a, mission_), io(a, missionComputers_), io(a, missionLeaders_), io(a, allowed_), io(a, found_), io(a, settings_), io(a, stats_), io(a, objective_), io(a, winner_), io(a, over_), io(a, classicMap_), io(a, classicAi_);
+        io(a, harbours_), io(a, ships_), io(a, shipsBuilt_), io(a, personRequests_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -365,11 +430,27 @@ private:
         u16 building;
         u8 ware;
         u8 priority = 0;  // 0..100: grows while waiting, served highest first
+        // Overseas: the harbour (record) this request's island waits at, and
+        // for a harbour's own request the harbour (record) it was made for.
+        u16 harbour = kNone;
+        u16 origin = kNone;
         template <typename A>
         void serialize(A& a) {
-            io(a, building), io(a, ware), io(a, priority);
+            io(a, building), io(a, ware), io(a, priority), io(a, harbour), io(a, origin);
         }
     };
+    // A person sent for: to a harbour (overseas, or an expedition's builder).
+    struct PersonRequest {
+        u16 building;
+        u8 job;
+        u16 origin = kNone;  // the harbour record it was made for (overseas)
+        template <typename A>
+        void serialize(A& a) {
+            io(a, building), io(a, job), io(a, origin);
+        }
+    };
+    std::vector<PersonRequest> personRequests_;
+    void servePersonRequests();
     // A new request, with the priority the player's settings give it.
     void addRequest(u16 building, int ware);
     std::vector<WareRequest> requests_;
@@ -413,6 +494,41 @@ private:
     void resolveLandLoss();
     void sendSoldierHome(Figure& f);
     static constexpr int kFightRoundSteps = 16;
+
+    // Ships (game_ships.cpp).
+    void computeSeas();
+    void updateHarbours();
+    void harbourRound();
+    void shipsStep();
+    bool touchesSea(const Harbour& h, u8 sea) const;
+    bool shareSea(const Harbour& a, const Harbour& b) const;
+    std::optional<NodePos> landing(const Harbour& h, u8 sea) const;
+    // The harbour (record) cheapest to reach by road from a flag, or kNone.
+    u16 harbourFrom(int player, u16 flag) const;
+    // A person nobody on the island can send: the island's harbour waits for one.
+    void notePersonOverseas(int player, u16 flag, int job);
+    u16 nextHarbour(u16 harbour) const;
+    std::size_t createShip(int player, NodePos at);
+    bool planSea(Ship& s, NodePos to);
+    void unloadShip(Ship& s, Harbour& h);
+    void loadShip(Ship& s, u16 src, u16 dst);
+    bool expeditionReady(const Harbour& h) const;
+    u16 shipJob(u16 at, u8 sea) const;
+    void shipArrived(std::size_t ship);
+    void prepareExpedition(const cmd::PrepareExpedition& c);
+    void fillExpeditions();
+    std::array<std::optional<NodePos>, 6> expeditionSites(const Ship& s) const;
+    bool startExpedition(std::size_t ship);
+    void expeditionArrived(std::size_t ship);
+    void steerShip(const cmd::ShipCommand& c);
+    void foundColony(Ship& s);
+    // Shipyards in ship mode (game_production.cpp).
+    bool shipyardWork(u16 building);
+    void shipwrightWorked(Figure& f);
+    std::vector<u8> seaId_;  // derived from the terrain (not saved)
+    std::vector<Harbour> harbours_;
+    std::vector<Ship> ships_;
+    std::array<int, 8> shipsBuilt_{};
 
     // Animals (game_animals.cpp).
     void placeMapAnimals(const MapFile& map);
@@ -465,6 +581,7 @@ private:
     MissionEvent* missionEvent(int id);  // each player's nation (map order: Romans, Vikings, Japanese, Africans)
     const Animations* animations_ = nullptr;
     std::vector<SoundEvent> soundEvents_;
+    std::vector<Notice> notices_;
 };
 
 }  // namespace s2

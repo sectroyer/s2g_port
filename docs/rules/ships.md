@@ -1,0 +1,104 @@
+# Ships and harbours
+
+How sea transport works in the game, as implemented in `src/sim/game_ships.cpp`
+(and the shipyard's ship mode in `game_production.cpp`).
+
+## Seas and harbour sites
+
+- A **sea node** is a node whose six triangles are all water. Connected sea
+  nodes form a **sea**; every sea gets a number when the game starts (and
+  again after loading — seas are not saved).
+- **Harbour sites** are marked by the map (bit 0x40 of the upper triangle's
+  terrain byte). Only the seafaring missions (203, 205, 207 in this install)
+  have them. A harbour (type 23) may only be built on a site with castle
+  quality; the building-quality overlay shows the harbour icon (map sprite 55)
+  there.
+- A finished harbour gets a **harbour record**: for each of the six nodes
+  around it, the sea that touches it (0xFF none). Ships land at the first of
+  those nodes on their sea that has no flag (the **landing node**).
+
+## Nothing is routed over the sea
+
+No ware or person is ever carried across the sea by the road network. It all
+goes through stock and demand:
+
+1. A ware request that no storehouse reachable by road can serve, and whose
+   island has a harbour reachable by road, is noted at that harbour: its
+   **ware demand** goes up by one (once per request). The same holds for
+   people: workers, builders, soldiers (one soldier counts for all five ranks)
+   and helpers for roads without a carrier. People demand is counted afresh
+   every 16 steps.
+2. Every 100 steps (`(step + 1) % 100 == 0`), for a player with at least two
+   harbours, each harbour looks at its demand. A ware (or job) that no other
+   harbour on a shared sea has in stock, with more demand than already sent
+   for, is **sent for**: the harbour makes its own request. A harbour's own
+   request that cannot be served moves on to the next harbour (by record
+   order, same player, shared sea); so it goes from island to island until
+   one has the ware, which is then carried by road into that island's
+   harbour. A request sent for something no longer wanted is dropped.
+   Every harbour's **waiting age** goes up by 1 (at most 250).
+3. Ships carry what harbours have to the harbours that want it (below).
+4. The original request is still open; once the ware lies in its island's
+   harbour, the next request round finds it there and it goes by road like
+   any stock.
+
+## Ships
+
+- A ship sails one edge in **16 steps**, on a shortest way over nodes of its
+  own sea (only the start and the end may be off it; ties broken at random).
+  Players 0 and 1 see 3 nodes around a sailing ship.
+- A ship carries at most **40** wares and people together.
+- A ship without a harbour looks for one on its sea every 120 steps. At a
+  harbour it decides every 30 steps (shifted by its number) what to do: it
+  scores every pair of the player's harbours on its sea:
+
+  score(i, j) = Σ ware weight × (min(stock i, demand j) + min(stock j, demand i))
+              + Σ job weight × (the same for people)
+              + age of j (when the sum is not 0) + 1000 if j has an expedition ready
+
+  and takes the best pair (an expedition ready at any harbour scores 1000
+  too). If the best pair starts at its harbour it loads there for the other;
+  otherwise it first sails to the pair's other harbour.
+- **Loading**: each ware in the destination's share of all the player's
+  harbours' demand, keeping what the source's own island waits for; people
+  as far as the destination wants them. Both harbours' ages become 0.
+- **Unloading**: everything goes into the destination harbour's stock at once.
+- A ship with nothing to do moves off the landing node to a free sea node
+  within 10.
+
+## Shipyards
+
+A shipyard builds boats (for sea routes) or, switched to ship mode in its
+window, ships:
+
+- It looks for a **ship site** within 8 nodes (up to 5 candidates, one picked
+  at random): a node that is not all water, passable, without flag, road or
+  object, next to a sea node. With none in reach it goes back to boats and the
+  player is told (text 483).
+- Each cycle the shipwright takes one board to the site. The first trip lays
+  the hull (map object class 0xE4), the next twelve build it up: stage a = 0..2,
+  b = 0..3; drawn as BOOT_Z.LST 24, 26, 28 with their shadows. After the 13th
+  board the hull is gone and the ship is there (text 484).
+- In ship mode the shipyard makes no boats.
+
+## Expeditions
+
+- The harbour's expedition button prepares one: 4 boards, 6 stones and a
+  builder, taken from its stock as they come in (what it lacks it sends for).
+- A ship at a harbour with a ready expedition takes it on board and becomes an
+  **expedition ship** (text 490); its window opens. With no harbour site in
+  any direction the expedition is called off and its things go back into the
+  stock.
+- **Ways**: around the ship, rings 3..129, the side of a ring walked in
+  direction k is sector k (0 north, then clockwise). In each sector the first
+  harbour site that is nobody's, has castle quality and has a node of the
+  ship's sea within its ring 2 is that way's target; the ship sails to the
+  site's neighbour on the sea side. (The game's cursor drifts a little after
+  each find, which shifts later candidates; the port does not copy that.)
+- On arrival players 0 and 1 see 6 nodes around it (text 491) and the ways are
+  looked for again. If the ship lies on nobody's land next to a free harbour
+  site, a **colony** may be founded: the site and its neighbours become the
+  player's, a harbour construction site is placed with the ship's boards and
+  stones, and its builder goes ashore and starts. While built, the site holds
+  the land right around it.
+- Calling it off sends the ship to the next harbour, where it unloads.

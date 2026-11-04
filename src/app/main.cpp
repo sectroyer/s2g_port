@@ -94,6 +94,10 @@ struct App {
     s2::MainMenuWindow mainMenu;
     s2::OptionsWindow options;
     s2::AttackWindow attackWin;
+    s2::ExpeditionWindow expedition;
+    // A short notice at the top of the screen (game text), until the given time.
+    std::string notice;
+    std::uint64_t noticeUntil = 0;
     s2::GameOverWindow gameOver;
     s2::SaveLoadWindow saveLoad;
     bool overNoted = false;
@@ -108,6 +112,7 @@ struct App {
     std::unique_ptr<s2::MusicPlayer> music;
     s2::Animations anims;          // ROM_ANIM.DAT
     s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
+    s2::ItemArchive shipSprites;   // BOOT_Z.LST
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
     int fogPlayer = -1;
@@ -361,6 +366,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             app->game->setAnimations(&app->anims);
         }
         if (auto d = app->vfs->tryRead("DATA/CBOB/ROM_BOBS.LST")) app->workPictures = s2::parseLst(*d);
+        if (auto d = app->vfs->tryRead("DATA/BOOT_Z.LST")) app->shipSprites = s2::parseLst(*d);
         if (auto d = app->vfs->tryRead("DATA/SOUNDDAT/SOUND.LST")) app->soundArchive = s2::parseLst(*d);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
@@ -468,6 +474,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->view->setViewer(0);
     }
     app->view->setWorkAnimations(&app->anims, app->workPictures.size() ? &app->workPictures : nullptr);
+    app->view->setShips(&app->game->ships(), app->shipSprites.size() ? &app->shipSprites : nullptr);
+    app->view->setHarbourSites([g = app->game.get()](s2::NodePos p) { return g->harbourSite(p); });
     if (opts->music && !app->screenshotPath) app->sound = std::make_unique<s2::SoundPlayer>(app->soundArchive);
     if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
     if (opts->openInfo)
@@ -670,6 +678,8 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.view->setBuildings(&app.game->buildings());
     app.view->setFigures(&app.game->figures(), &app.jobs, &app.carriers, &app.game->wares());
     app.view->setWorkAnimations(&app.anims, app.workPictures.size() ? &app.workPictures : nullptr);
+    app.view->setShips(&app.game->ships(), app.shipSprites.size() ? &app.shipSprites : nullptr);
+    app.view->setHarbourSites([g = app.game.get()](s2::NodePos p) { return g->harbourSite(p); });
     app.view->setViewer(0);
     app.view->setZoom(zoom);
     app.fogPlayer = 0;
@@ -1100,6 +1110,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     if (inside) break;
                 }
+                if (app->expedition.isOpen()) {
+                    if (auto c = app->expedition.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*c);
+                    if (inside) break;
+                }
                 if (app->attackWin.isOpen()) {
                     if (auto a = app->attackWin.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*a);
                     if (inside) break;
@@ -1154,6 +1168,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b) app->attackWin.open({b->pos[0], b->pos[1]});
                             break;
                         case s2::InfoWindow::Action::NextPage: break;  // handled by the window
+                        case s2::InfoWindow::Action::ShipMode:
+                            if (b) game.submit(s2::cmd::SetShipyardMode{0, {b->pos[0], b->pos[1]}, !b->shipMode});
+                            break;
+                        case s2::InfoWindow::Action::Expedition:
+                            if (b) game.submit(s2::cmd::PrepareExpedition{0, {b->pos[0], b->pos[1]}});
+                            break;
                     }
                 }
                 if (!inside) app->info.close();
@@ -1302,6 +1322,21 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
+        app->expedition.draw(*app->ui, *app->game, &app->texts, uw, uh);
+        // Notices (ONGAME.ENG 483 no ship site, 484 ship ready, 490/491 the
+        // expedition is ready / has landed: its window opens).
+        for (const s2::Game::Notice& n : app->game->takeNotices()) {
+            if (n.player != 0) continue;
+            using N = s2::Game::Notice;
+            const int text = n.kind == N::NoShipSite ? 483 : n.kind == N::ShipBuilt ? 484 : n.kind == N::ExpeditionReady ? 490 : 491;
+            if (n.kind == N::ExpeditionReady || n.kind == N::ExpeditionLanded) app->expedition.open(n.ship);
+            std::string t = text < static_cast<int>(app->texts.strings.size()) && app->texts.strings[static_cast<std::size_t>(text)] ? *app->texts.strings[static_cast<std::size_t>(text)] : "";
+            std::replace(t.begin(), t.end(), '@', ' ');
+            app->notice = t;
+            app->noticeUntil = SDL_GetTicks() + 6000;
+        }
+        if (!app->notice.empty() && SDL_GetTicks() < app->noticeUntil)
+            app->ui->text((uw - app->ui->textWidth(app->notice)) / 2, 40, app->notice);
         if (app->game->over() && !app->overNoted) {
             app->overNoted = true;
             app->gameOver.open(app->game->winner());

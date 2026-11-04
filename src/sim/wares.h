@@ -9,6 +9,7 @@ constexpr int kWareBoards = 1;
 constexpr int kWareStones = 2;
 constexpr int kJobHelper = 0;
 constexpr int kJobBuilder = 19;
+constexpr int kJobPrivate = 22, kJobGeneral = 26;  // the soldier ranks
 
 // A ware on its way: lying at a flag or carried by a figure.
 struct Ware {

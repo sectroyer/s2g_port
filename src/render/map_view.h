@@ -7,11 +7,13 @@
 #include "sim/figures.h"
 #include "sim/wares.h"
 #include "sim/network.h"
+#include "sim/ships.h"
 #include "render/sprite_cache.h"
 
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -33,6 +35,9 @@ public:
     // Nation of each player (index into NationSprites).
     void setPlayerNations(const std::array<int, 7>& n) { playerNation_ = n; }
     void setBuildings(const std::vector<Building>* b) { buildings_ = b; }
+    // Ships and ship hulls (BOOT_Z.LST); harbour sites in the quality overlay.
+    void setShips(const std::vector<Ship>* ships, const ItemArchive* sprites);
+    void setHarbourSites(std::function<bool(NodePos)> f) { harbourSite_ = std::move(f); }
     // Figures to draw and the carrier figure set (CARRIER.BOB).
     // jobs: JOBS.BOB, carriers: CARRIER.BOB (settlers carrying a ware).
     void setFigures(const Figures* f, const BobSet* jobs, const BobSet* carriers, const std::vector<Ware>* wares);
@@ -84,6 +89,12 @@ private:
     void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigures();
+    void drawShips();
+    SDL_FPoint nearCamera(SDL_FPoint p) const;
+    void drawHull(u16 object, SDL_FPoint p);
+    const std::vector<Ship>* ships_ = nullptr;
+    std::unique_ptr<SpriteCache> shipSprites_;
+    std::function<bool(NodePos)> harbourSite_;
     void drawRoadPlan();
     void drawQuality(int x0, int y0, int x1, int y1);
     int qualityPlayer_ = -1;

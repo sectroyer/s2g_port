@@ -17,6 +17,8 @@ constexpr int kIconRemove = 40;    // red cross
 constexpr int kIconGeologist = 20; // a settler: send a geologist
 constexpr int kIconPeople = 20;    // the same settler: the people page
 constexpr int kJobIcons = 2300;    // map archive: one picture per job
+constexpr int kIconBoats = 92, kIconShips = 218;  // a shipyard's mode
+constexpr int kIconExpedition = 175;              // a ship with an anchor
 
 std::string gameName(const TextArchive* names, std::size_t i) {
     if (names && i < names->strings.size() && names->strings[i]) return *names->strings[i];
@@ -64,6 +66,11 @@ void InfoWindow::layout(const Game& game, int viewer) {
             if (info.category() == 2 && b.finished) {
                 rows = 8;  // the stock: 31 wares or 30 jobs in rows of 4
                 buttons.insert(buttons.begin(), {Action::NextPage, kIconPeople});
+                if (b.type == 23) buttons.insert(buttons.begin() + 1, {Action::Expedition, kIconExpedition});
+            }
+            else if (b.type == 16 && b.finished) {
+                rows = 3;
+                buttons.insert(buttons.begin(), {Action::ShipMode, b.shipMode ? kIconShips : kIconBoats});
             }
             else if (info.military()) rows = 4;
             else rows = 3;
@@ -153,7 +160,13 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
         }
     }
     for (const Button& bt : buttons_) {
-        ui.button(bt.r, kBack);
+        // A harbour preparing an expedition shows its button pressed.
+        bool pressed = false;
+        if (bt.action == Action::Expedition && kind_ == Kind::Building) {
+            const Building& b = game.buildings()[building_];
+            pressed = b.harbour < game.harbours().size() && game.harbours()[b.harbour].expedition;
+        }
+        ui.button(bt.r, kBack, pressed);
         if (bt.action == Action::NextPage && page_ == 1) ui.wareIcon(kWareBoards, bt.r);
         else ui.ioIcon(bt.icon, bt.r);
     }

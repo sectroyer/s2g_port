@@ -8,8 +8,10 @@
 #include "formats/iff.h"
 #include "formats/map.h"
 #include "formats/text.h"
+#include "sim/roads.h"
 
 #include <cstdlib>
+#include <set>
 #include <optional>
 
 using namespace s2;
@@ -473,4 +475,110 @@ TEST_CASE("game: the introduction video decodes") {
     }
     CHECK(n == v.frames());
     MESSAGE(n << " frames, " << audio << " audio bytes (" << v.audioRate() << " Hz, " << v.audioChannels() << " ch, " << v.audioBits() << " bit)");
+}
+
+TEST_CASE("game: a ship brings a builder and materials to another island") {
+    REQUIRE_GAME_DIR(vfs);
+    MapFile m = parseMap(vfs->read("DATA/MAPS/MISS203.WLD"));
+    Game g(m, 5);
+    const World& w = g.world();
+    const NodePos hq = g.headquarters()[1].pos;  // player 0's headquarters
+    const NodePos a{8, 36}, b{33, 67};           // harbour sites on two islands of one sea
+    REQUIRE(g.addBuildingForTesting(0, a, 23, true));
+    REQUIRE(g.addBuildingForTesting(0, b, 23, true));
+    g.submit(cmd::BuildRoad{0, w.neighbour(a, Dir::SouthEast), w.neighbour(hq, Dir::SouthEast)});
+    g.tick();
+    // A woodcutter's site on the far island, by road to its harbour.
+    std::optional<NodePos> site;
+    for (int dy = -6; dy <= 6 && !site; ++dy)
+        for (int dx = -6; dx <= 6 && !site; ++dx) {
+            NodePos p = w.wrap(b.x + dx, b.y + dy);
+            if (w.distance(p, b) < 2 || w.owner(p) != 0 || !g.buildingFits(p, 0)) continue;
+            if (findRoadRoute(w, w.neighbour(p, Dir::SouthEast), w.neighbour(b, Dir::SouthEast), RoadType::Normal)) site = p;
+        }
+    REQUIRE(site);
+    g.submit(cmd::PlaceBuilding{0, *site, 0});
+    g.submit(cmd::BuildRoad{0, w.neighbour(*site, Dir::SouthEast), w.neighbour(b, Dir::SouthEast)});
+    // A ship on the shore by harbour A.
+    std::optional<NodePos> shore;
+    for (int dy = -4; dy <= 4 && !shore; ++dy)
+        for (int dx = -4; dx <= 4 && !shore; ++dx) {
+            NodePos p = w.wrap(a.x + dx, a.y + dy);
+            if (g.seaAt(p) != 0xFF) shore = p;
+        }
+    REQUIRE(shore);
+    g.addShipForTesting(0, *shore);
+    bool sailed = false, finished = false;
+    int t = 0;
+    for (; t < 30000 && !finished; ++t) {
+        g.tick();
+        for (const Ship& s : g.ships()) sailed |= s.used && s.load() > 0;
+        for (const Building& bd : g.buildings())
+            if (bd.used && bd.type == 0 && bd.finished) finished = true;
+    }
+    MESSAGE("site at " << site->x << "," << site->y << " finished after " << t << " steps");
+    CHECK(sailed);
+    CHECK(finished);
+}
+
+TEST_CASE("game: a shipyard builds a ship, and an expedition founds a colony") {
+    REQUIRE_GAME_DIR(vfs);
+    MapFile m = parseMap(vfs->read("DATA/MAPS/MISS203.WLD"));
+    Game g(m, 7);
+    const World& w = g.world();
+    const NodePos a{8, 36};
+    auto hid = g.addBuildingForTesting(0, a, 23, true);
+    REQUIRE(hid);
+    // A shipyard (medium) near the shore, its shipwright at home with 13 boards.
+    std::optional<u16> yard;
+    for (int dy = -7; dy <= 7 && !yard; ++dy)
+        for (int dx = -7; dx <= 7 && !yard; ++dx) {
+            NodePos p = w.wrap(a.x + dx, a.y + dy);
+            if (w.distance(p, a) >= 2 && w.distance(p, a) <= 7 && w.owner(p) == 0 && g.buildingFits(p, 16)) yard = g.addBuildingForTesting(0, p, 16, true);
+        }
+    REQUIRE(yard);
+    Building& y = g.buildingForTesting(*yard);
+    y.workerHome = true;
+    y.inputs[0] = 13;
+    g.submit(cmd::SetShipyardMode{0, {y.pos[0], y.pos[1]}, true});
+    int t = 0;
+    for (; t < 20000 && g.ships().empty(); ++t) g.tick();
+    MESSAGE("ship built after " << t << " steps");
+    REQUIRE(g.ships().size() == 1);
+    CHECK(g.buildings()[*yard].inputs[0] == 0);
+    // The expedition: materials and a builder at the harbour.
+    Building& h = g.buildingForTesting(*hid);
+    h.stock.wares[1] = 4, h.stock.wares[2] = 6, h.stock.people[19] = 1;
+    g.submit(cmd::PrepareExpedition{0, a});
+    for (t = 0; t < 3000 && g.ships()[0].mode != Ship::Mode::Expedition; ++t) g.tick();
+    REQUIRE(g.ships()[0].mode == Ship::Mode::Expedition);
+    // Sail the first way with a harbour site until one can be founded.
+    bool founded = false;
+    for (int leg = 0; leg < 8 && !founded; ++leg) {
+        const Ship& s = g.ships()[0];
+        if (s.canFound) {
+            g.submit(cmd::ShipCommand{0, 0, cmd::ShipCommand::kFound});
+            g.tick();
+            founded = true;
+            break;
+        }
+        int way = -1;
+        for (int k = 0; k < 6 && way < 0; ++k)
+            if (s.sectors[static_cast<std::size_t>(k)]) way = k;
+        REQUIRE(way >= 0);
+        g.submit(cmd::ShipCommand{0, 0, way});
+        for (t = 0; t < 4000; ++t) {
+            g.tick();
+            if (!g.ships()[0].sailing && t > 2) break;
+        }
+    }
+    CHECK(founded);
+    int colonies = 0;
+    for (const Building& b : g.buildings()) colonies += b.used && b.type == 23 && !b.finished && b.player == 0;
+    CHECK(colonies == 1);
+    for (int k = 0; k < 6000; ++k) g.tick();
+    int harbours = 0;
+    for (const Building& b : g.buildings()) harbours += b.used && b.type == 23 && b.finished && b.player == 0;
+    MESSAGE("finished harbours " << harbours);
+    CHECK(harbours == 2);
 }

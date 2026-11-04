@@ -74,7 +74,10 @@ void Game::requestSoldiers() {
                 if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] > 0) return true;
             return false;
         });
-        if (storeId == kNone) continue;
+        if (storeId == kNone) {
+            notePersonOverseas(b.player, b.flag, kFirstSoldierJob);
+            continue;
+        }
         Building& store = buildings_[storeId];
         const bool weak = settings(b.player).military[kDefenseStrength] < 50;
         int job = weak ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1;
@@ -107,7 +110,12 @@ void Game::updateTerritory() {
     std::vector<TerritorySource> sources;
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         const Building& b = buildings_[i];
-        if (!b.used || !b.finished) continue;
+        if (!b.used) continue;
+        if (!b.finished) {
+            // A harbour site claims the land right around it (a colony's first land).
+            if (b.type == 23) sources.push_back({{b.pos[0], b.pos[1]}, b.player, 1, static_cast<int>(i)});
+            continue;
+        }
         const BuildingTypeInfo& info = buildingType(b.type);
         if (info.territoryRadius() <= 0) continue;
         if (info.military() && !b.occupied) continue;
