@@ -94,9 +94,13 @@ owner.
 start position of a map is a headquarters (radius 10) with its flag on the
 south-east node. Flags and roads may only be placed on the player's own land.
 
+After every change of land (a military building occupied or taken, a
+colony founded, a building destroyed) what stands on land its player no
+longer owns goes: buildings burn, roads crossing such land and flags on it
+are removed, with their wares.
+
 *Open:* the building footprint marking around a building's node (nine nodes
-from a direction table), the building field used for sorting, and destroying
-objects when land changes hands (not yet in the port).
+from a direction table) and the building field used for sorting.
 
 ## Fog of war
 

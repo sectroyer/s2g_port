@@ -1195,4 +1195,36 @@ TEST_CASE("geologist: a sign gives way to a flag or a building") {
     CHECK((g.world().object(b) & 0xC000) == kObjectBuilding);
 }
 
+TEST_CASE("territory: what stands on land taken by a new military building goes") {
+    Game g(twoPlayerMap(36), 11);
+    // Player 1's woodcutter near its western border, with a road to its headquarters.
+    const NodePos cutter{29, 20};
+    REQUIRE(g.world().owner(cutter) == 1);
+    auto cid = g.addBuildingForTesting(1, cutter, 0, true);
+    REQUIRE(cid);
+    // Player 0's guardhouse at its eastern edge, manned over a road from its headquarters.
+    NodePos guard{0, 0};
+    for (int x = 25; x > 18 && guard.x == 0; --x)
+        if (g.world().owner({x, 20}) == 0 && g.buildingFits({x, 20}, 26)) guard = {x, 20};
+    REQUIRE(guard.x != 0);
+    fullOccupation(g, 0);
+    g.submit(cmd::PlaceBuilding{0, guard, 26});
+    g.submit(cmd::BuildRoad{0, g.world().neighbour({16, 20}, Dir::SouthEast), g.world().neighbour(guard, Dir::SouthEast)}, 1);
+    int t = 0;
+    for (; t < 20000 && !(g.buildings().size() > 3 && g.buildings()[3].occupied); ++t) g.tick();
+    REQUIRE(g.buildings().size() > 3);
+    REQUIRE(g.buildings()[3].occupied);
+    MESSAGE("guardhouse at " << guard.x << " occupied after " << t << " steps; the woodcutter's node now belongs to " << int(g.world().owner(cutter)));
+    if (g.world().owner(cutter) != 1) {
+        // Taken: the woodcutter burns and its flag goes.
+        CHECK_FALSE(g.buildings()[*cid].used);
+    }
+    // Flags only where their player still owns the land.
+    for (std::size_t i = 0; i < g.network().flagCount(); ++i)
+        if (const Flag* f = g.network().flag(static_cast<u16>(i))) CHECK(g.world().owner(f->pos) == f->player);
+    // Nothing of player 1 is left on player 0's land.
+    for (const Building& b : g.buildings())
+        if (b.used) CHECK(g.world().owner({b.pos[0], b.pos[1]}) == b.player);
+}
+
 TEST_SUITE_END();

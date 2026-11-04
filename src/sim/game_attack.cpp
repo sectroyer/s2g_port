@@ -510,10 +510,23 @@ void Game::captureBuilding(u16 id, Figure& winner) {
     resolveLandLoss();
 }
 
+// What stands on land its player no longer owns goes (the game's rule after
+// a territory change): buildings burn, roads crossing such land and flags on
+// it are removed, with the wares there.
 void Game::resolveLandLoss() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         const Building& b = buildings_[i];
         if (b.used && world_.owner({b.pos[0], b.pos[1]}) != b.player) destroyBuilding(static_cast<u16>(i));
+    }
+    for (std::size_t i = 0; i < network_.roadCount(); ++i) {
+        const Road* r = network_.road(static_cast<u16>(i));
+        const Flag* start = r ? network_.flag(r->startFlag) : nullptr;
+        if (!start) continue;
+        const bool lost = std::any_of(r->nodes.begin(), r->nodes.end(), [&](NodePos n) { return world_.owner(n) != start->player; });
+        if (!lost) continue;
+        network_.removeRoad(static_cast<u16>(i));
+        for (Ware& w : wares_)
+            if (w.used && w.flag != kNone && w.nextRoad == i) w.nextRoad = kNone, w.carrier = kNone;
     }
     for (std::size_t i = 0; i < network_.flagCount(); ++i) {
         const Flag* fl = network_.flag(static_cast<u16>(i));

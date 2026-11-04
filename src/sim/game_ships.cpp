@@ -578,6 +578,7 @@ void Game::foundColony(Ship& s) {
         auto id = addBuilding(s.player, site, 23, false);
         if (!id) return;
         updateTerritory();
+        resolveLandLoss();
         Building& b = buildings_[*id];
         const BuildingTypeInfo& info = buildingType(23);
         b.delivered[0] = std::min<int>(s.wares[kWareBoards], info.material(0));

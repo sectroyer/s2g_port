@@ -103,6 +103,7 @@ void Game::soldierArrived(Building& b, int job) {
         post(b, Notice::MilitaryOccupied);
         b.occupied = true;  // the first soldier: the building claims its land
         updateTerritory(&b);
+        resolveLandLoss();  // what the neighbours had on the land taken goes
     }
 }
 
