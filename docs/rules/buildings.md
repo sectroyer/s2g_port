@@ -66,9 +66,11 @@ of the nation's archive over the building.
   building with bit 256, from its flag, opens the door — every 5th step
   while 15..239 of the step's 256 are left; a step out (south-east) shuts
   it. Arriving inside shuts it.
-- *In the port* every settler on the step in opens it; settlers inside
-  (at the building's node) are not drawn; on the step in or out they are
-  drawn in front of the building.
+- *In the port* every settler on the step between the flag and the door
+  opens it, going in or coming out; on that step he is drawn in front of
+  the building until he passes the door line, a few pixels in front of the
+  building's node (per nation and building, the values Return to the Roots
+  uses), behind which he is inside and not drawn.
 
 ## Sprites
 

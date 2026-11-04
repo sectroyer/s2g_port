@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/ui.h"
 
+#include <algorithm>
+
 #include "assets/rgba.h"
 #include "core/vfs.h"
 #include "render/sprite_cache.h"
@@ -288,13 +290,14 @@ void Ui::tip(SDL_FRect r, std::string_view gameText) {
 void Ui::drawTip() {
     if (tip_.empty()) return;
     const float w = textWidth(tip_, FontSize::Small) + 8, h = 16;
-    // Below the hand pointer (about 32 points tall), kept on the screen.
-    SDL_FRect box{tipX_ + 4, tipY_ + 34, w, h};
+    // Just above the pointer's tip: the hand points up and left, so whatever
+    // size the system draws it at, it never covers that (kept on the screen;
+    // below it only at the top of the screen).
     int ow = 0, oh = 0;
     SDL_GetRenderOutputSize(renderer_, &ow, &oh);
-    const float sw = static_cast<float>(ow) / scale_, sh = static_cast<float>(oh) / scale_;
-    if (box.x + box.w > sw) box.x = sw - box.w;
-    if (box.y + box.h > sh) box.y = tipY_ - h - 4;  // above it at the bottom of the screen
+    const float sw = static_cast<float>(ow) / scale_;
+    SDL_FRect box{std::clamp(tipX_ - w / 2, 0.0f, std::max(0.0f, sw - w)), tipY_ - h - 6, w, h};
+    if (box.y < 0) box.y = tipY_ + 48;
     fill(box, 0);
     text(box.x + 4, box.y + 4, tip_, FontSize::Small);
     tip_.clear();

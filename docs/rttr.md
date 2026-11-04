@@ -30,6 +30,7 @@ where RttR has them (paths in s25client unless libsiedler2 is named).
 | `sim/game_statistics.cpp`, `render/statistics_window.cpp` | military strength by rank, the goods statistic's groups | `GamePlayer::CalcStatistics`, `ingameWindows/iwMerchandiseStatistics.cpp` |
 | `world/map_objects.cpp` | decorations, trees, granite, fields, fire and ashes sprites | `world/MapLoader.cpp`, `Loader.cpp`, `nodeObjs/noFire.cpp` |
 | `world/terrain.cpp` | terrain textures, edge styles and kinds | `data/RTTR/gamedata/world/*.lua` |
+| `render/map_view.cpp` `kDoorY` | where a settler going in vanishes behind the door | `gameData/DoorConsts.h` `DOOR_CONSTS` (taken over: the game's own values are not known yet) |
 | `src/formats/` | LST, BOB, TXT and map file constants | libsiedler2 `LoadLST.cpp`, `LoadBOB.cpp`, `LoadTXT.cpp`, `ArchivItem_Map*.cpp` |
 
 Where the two differ, S2G_Port follows the original game's own rules (its
