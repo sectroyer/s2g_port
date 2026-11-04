@@ -100,6 +100,16 @@ food (farm, mill, bakery, well; or farm, pig farm, slaughterhouse; or a
 fisher), beer (farm, brewery, farm, well), coal (coal mine), donkeys (donkey
 breeder, farms, well). A failed step hands the programme back as a request.
 
+## Tools
+
+Every 480 steps (step + 7 ≡ 0 mod 480) the game sets a computer player's
+tool weights from what is missing: for each tool, the buildings (finished or
+under construction; not storehouses or military buildings) whose worker
+needs it, less the workers of that job and the tools in stock. The weights
+are the shortages scaled so the largest is 100; without any shortage they
+stay. *In the port* a worker counts when it is in a storehouse or at home
+in (or working for) its building.
+
 ## In the port
 
 *Approximations:*
@@ -113,7 +123,6 @@ breeder, farms, well). A failed step hands the programme back as a request.
 - Enemy strength counts buildings by distance rather than by a walk.
 - Attacks use the port's count of available soldiers; the bonus for a
   building the attacker once owned is not used; there are no alliances.
-- The economy's periodic tool adjustment for computer players is not done.
 
 The game's oddities are kept: the shortcut job always reports failure, and
 the "already planned" check matches placement jobs of *other* buildings.

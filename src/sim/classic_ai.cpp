@@ -2,6 +2,7 @@
 #include "sim/classic_ai.h"
 
 #include "sim/build_quality.h"
+#include "sim/figures.h"
 #include "sim/game.h"
 #include "sim/roads.h"
 
@@ -1508,6 +1509,33 @@ struct ClassicAccess {
             m.countdown = 30;
         }
     }
+    void adjustTools() {
+        const int player = me();
+        std::array<int, kToolTypes> shortage{};
+        for (int i = 0; i < kToolTypes; ++i) {
+            const int tool = kFirstTool + i;
+            int wanted = 0, workers = 0;
+            for (int job = 0; job < kJobTypes; ++job) {
+                if (jobFigure(0, job).tool != tool) continue;
+                for (int t = 0; t < kBuildingTypes; ++t) {
+                    const BuildingTypeInfo& info = buildingType(t);
+                    if (info.workerJob() != job || info.category() == 2 || info.category() == 3) continue;
+                    wanted += count(t);
+                }
+                for (const Building& x : g.buildings_)
+                    if (x.used && x.player == player) {
+                        if (buildingType(x.type).category() == 2) workers += x.stock.people[static_cast<std::size_t>(job)];
+                        else if (x.finished && buildingType(x.type).workerJob() == job && (x.workerHome || x.productivity > 0)) ++workers;
+                    }
+            }
+            const int have = workers + stock(tool);
+            if (wanted > have) shortage[static_cast<std::size_t>(i)] = wanted - have;
+        }
+        const int most = *std::max_element(shortage.begin(), shortage.end());
+        if (most == 0) return;
+        auto& tools = g.settings_[static_cast<std::size_t>(player & 7)].tools;
+        for (int i = 0; i < kToolTypes; ++i) tools[static_cast<std::size_t>(i)] = static_cast<u8>(1000 * shortage[static_cast<std::size_t>(i)] / (10 * most));
+    }
 };
 
 void classicMapInit(ClassicMap& m, const World& w) {
@@ -1592,6 +1620,16 @@ void classicAiTick(Game& g, ClassicAi& ai, std::uint64_t step) {
     const std::vector<u16> kill = ai.kill;
     ai.kill.clear();
     for (u16 j : kill) a.remove(j);
+}
+
+// For each tool: the buildings (finished or not, but no storehouses or
+// military buildings) whose worker needs it, less the workers there are and
+// the tools in stock. The weights become the shortages scaled so the
+// largest is 100; with no shortage at all they stay as they are.
+void classicAdjustTools(Game& g, int player) {
+    ClassicAi view;
+    view.player = player;
+    ClassicAccess(g, view).adjustTools();
 }
 
 }  // namespace s2

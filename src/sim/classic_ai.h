@@ -111,5 +111,7 @@ void classicMapInit(ClassicMap& m, const World& w);
 void classicMapStep(ClassicMap& m, const World& w);
 void classicAiStart(Game& g, ClassicAi& ai, int player, int profile);
 void classicAiTick(Game& g, ClassicAi& ai, std::uint64_t step);
+// Every 480 steps for a computer player: tool weights from the tools missing.
+void classicAdjustTools(Game& g, int player);
 
 }  // namespace s2

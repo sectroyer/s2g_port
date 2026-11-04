@@ -118,6 +118,9 @@ void Game::tick() {
         for (int k = 0; k < 4; ++k) classicMapStep(classicMap_, world_);
         for (ClassicAi& a : classicAi_)
             if (a.active && static_cast<int>(tick_ % 10) == a.player) classicAiTick(*this, a, tick_);
+        if ((tick_ + 7) % 480 == 0)
+            for (const ClassicAi& a : classicAi_)
+                if (a.active) classicAdjustTools(*this, a.player);
     }
     // Soldiers on their way look around them (radius 4).
     if (tick_ % 8 == 0)
