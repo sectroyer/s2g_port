@@ -155,6 +155,7 @@ void MapView::draw(int screenW, int screenH, std::uint64_t timeMs) {
     SDL_SetRenderColorScale(renderer_, 1.0f);
     drawBorders(x0, y0, x1, y1);
     drawQuality(x0, y0, x1, y1);
+    collectDoorFigures();
     drawObjects(x0, y0, x1, y1, timeMs);
     drawShips();
     drawFigures();
@@ -290,6 +291,7 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             int wx = wrapX(x), wy = wrapY(y);
             u16 word = world_.object({wx, wy});
             if ((word & 0xC000) == kObjectBuilding) {
+                drawFiguresAtDoor({wx, wy});  // under the building
                 drawBuilding(word & 0x3FFF, nodePos(x, y));
                 continue;
             }
@@ -601,138 +603,169 @@ void MapView::setFigures(const Figures* f, const BobSet* jobs, const BobSet* car
 
 void MapView::drawFigures() {
     if (!figures_ || !jobsBob_) return;
-    for (const Figure& f : figures_->all()) {
-        if (!f.used || hidden(f.pos.x, f.pos.y)) continue;
-        // Position: between the previous node and `pos`, by the step's progress.
-        SDL_FPoint to = nodePos(f.pos.x, f.pos.y);
-        SDL_FPoint at = to;
-        int dir = f.walkDir ? static_cast<int>(*f.walkDir) : static_cast<int>(Dir::SouthEast);
-        int frame = 0;
-        int walkingJob = -1;  // a work animation's walking frame: the job to draw
-        if (f.walkDir && f.distance > 0) {
-            NodePos from = world_.neighbour(f.pos, static_cast<Dir>((dir + 3) % kDirections));
-            SDL_FPoint p0 = nodePos(from.x, from.y);
-            float t = static_cast<float>(f.distance) / 256.0f;
-            float dx = p0.x - to.x, dy = p0.y - to.y;
-            // nodePos of a wrapped neighbour may jump across the map.
-            if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
-            at = {to.x + dx * t, to.y + dy * t};
-            frame = ((256 - f.distance) * 8 / 256) & 7;
-        }
-        at = nearCamera(at);
-        if (f.job == FigureJob::Animal) {
-            // Animals: map archive sprites 1600 + species values.
-            if (!sprites_) continue;
-            const AnimalSpecies& sp = animalSpecies(f.species);
-            visible_.ducks += f.species == 6;
-            visible_.sheep += f.species == 8;
-            int frames = std::max(1, sp.frames);
-            int af = f.walkDir && f.distance > 0 ? ((256 - f.distance) * frames / 256) % frames : 0;
-            int body = (f.task & kAnimalDead) ? sp.dead : sp.base + frames * dir + af;
-            auto blitAt = [&](const Sprite* s) {
-                if (!s || !s->texture) return;
-                SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
-                              static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
-                SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
-            };
-            const Sprite* shadow = sprites_->get(kAnimalSpriteBase + sp.shadowBase + sp.shadowPerDir[static_cast<std::size_t>(dir)]);
-            if (shadow && shadow->shadow && !(f.task & kAnimalDead)) blitAt(shadow);
-            blitAt(sprites_->get(kAnimalSpriteBase + body));
-            continue;
-        }
-        if (f.job == FigureJob::Donkey) {
-            // Donkeys: map archive 2000 + 8 * dir + frame, shadows 2048..2050,
-            // a carried ware at map sprite 2350 + its graphic.
-            if (!sprites_) continue;
-            static constexpr u16 kShadow[6] = {2048, 2049, 2050, 2048, 2049, 2050};
-            static constexpr s8 kWareX[48] = {-1, -2, -3, -2, -1, 0,  1,  0,  -3, -2, -1, -1, -2, -3, -4, -3,
-                                              -3, -3, -3, -2, -1, -1, -1, -2, 0,  0,  0,  1,  2,  2,  2,  1,
-                                              3,  2,  2,  2,  3,  4,  4,  4,  2,  1,  0,  1,  2,  3,  4,  3};
-            static constexpr s8 kWareY[48] = {-8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,
-                                              -10, -10, -10, -11, -11, -11, -10, -10, -13, -12, -12, -13, -13, -12, -12, -13,
-                                              -13, -12, -12, -13, -13, -12, -12, -12, -10, -9,  -8,  -9,  -10, -9,  -9,  -10};
-            auto blitAt = [&](const Sprite* s, float dx, float dy) {
-                if (!s || !s->texture) return;
-                SDL_FRect dst{(at.x + dx - static_cast<float>(s->nx) - camX_) * zoom_, (at.y + dy - static_cast<float>(s->ny) - camY_) * zoom_,
-                              static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
-                SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
-            };
-            const Sprite* shadow = sprites_->get(kShadow[dir]);
-            if (shadow && shadow->shadow) blitAt(shadow, 0, 0);
-            blitAt(sprites_->get(2000 + 8 * dir + frame), 0, 0);
-            if (f.ware != kNone && wares_ && f.ware < wares_->size()) {
-                int k = 8 * dir + frame;
-                blitAt(sprites_->get(2350 + wareGraphic((*wares_)[f.ware].type)), kWareX[k], kWareY[k]);
-            }
-            continue;
-        }
-        if (f.animating && workAnims_ && f.animIndex < workAnims_->records.size()) {
-            // A work animation frame: a picture of its own, or the walking figure.
-            const AnimRecord& r = workAnims_->records[f.animIndex];
-            if (r.command == AnimRecord::Frame) {
-                if (r.value == 0xFFFF) continue;  // not shown (inside, or hidden)
-                at.x += r.dx, at.y += r.dy;
-                if (r.walking) {
-                    // The walking figure of job (low byte) facing (high byte).
-                    dir = (r.value >> 8) % kDirections;
-                    frame = animFrame_ & 7;
-                    walkingJob = r.value & 0xFF;
-                } else if (workPictures_) {
-                    const Sprite* s = workPictures_->get(r.value, kPlayerColorBase + 4 * (f.player % 7));
-                    if (s && s->texture) {
-                        SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
-                                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
-                        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
-                    }
-                    continue;
-                }
-            }
-        }
-        // Which figure set and block: a carrier with a ware uses CARRIER.BOB
-        // with the ware's graphic, everybody else their job's JOBS.BOB block.
-        const BobSet* bob = jobsBob_;
-        int setId = 0;
-        int nation = playerNation_[static_cast<std::size_t>(f.player % 7)] & 3;
-        JobFigure jf = jobFigure(nation, walkingJob >= 0 ? walkingJob : static_cast<int>(f.job));
-        if (f.ware != kNone && wares_ && f.ware < wares_->size() && carrierBob_) {
-            bob = carrierBob_;
-            setId = 1;
-            jf = {wareGraphic((*wares_)[f.ware].type), 0};
-        } else if (f.carryItem != 0xFF && carrierBob_) {
-            // A worker bringing its product home, drawn carrying the ware.
-            bob = carrierBob_;
-            setId = 1;
-            jf = {f.carryItem, 0};
-        }
-        // Body + overlay as the original composes them: body index
-        // frame + 8 * dir + 48 * variant; link dir + 6 * variant + 12 * frame +
-        // 96 * item gives the overlay (from blob `dir`) and a y offset.
-        int bodyIndex = frame + 8 * dir + 48 * jf.variant;
-        int linkIndex = dir + 6 * jf.variant + 12 * frame + 96 * jf.item;
-        auto draw = [&](const Bitmap* bm, std::uint64_t key, float yOffset) {
-            if (!bm) return;
-            key |= static_cast<std::uint64_t>(setId) << 40 | static_cast<std::uint64_t>(f.player) << 32;
-            auto it = bobCache_.find(key);
-            if (it == bobCache_.end()) {
-                Sprite sp;
-                sp.texture = createRgbaTexture(renderer_, bm->width, bm->height, bitmapToRgba(*bm, spritePalette_, kPlayerColorBase + 4 * f.player));
-                sp.width = bm->width, sp.height = bm->height, sp.nx = bm->nx, sp.ny = bm->ny;
-                it = bobCache_.emplace(key, sp).first;
-            }
-            const Sprite& sp = it->second;
-            if (!sp.texture) return;
-            SDL_FRect dst{(at.x - static_cast<float>(sp.nx) - camX_) * zoom_, (at.y + yOffset - static_cast<float>(sp.ny) - camY_) * zoom_,
-                          static_cast<float>(sp.width) * zoom_, static_cast<float>(sp.height) * zoom_};
-            SDL_RenderTexture(renderer_, sp.texture, nullptr, &dst);
+    for (const Figure& f : figures_->all())
+        if (f.used && !hidden(f.pos.x, f.pos.y) && !atDoor(f)) drawFigure(f);
+}
+
+// A figure on the step between a building's door and its flag (or standing
+// at the door): it is drawn with the building, before it, so that the
+// building covers it as it goes in or comes out.
+std::optional<NodePos> MapView::atDoor(const Figure& f) const {
+    auto building = [&](NodePos n) { return (world_.object(n) & 0xC000) == kObjectBuilding; };
+    if (building(f.pos)) return f.pos;
+    if (f.walkDir && f.distance > 0) {
+        const NodePos from = world_.neighbour(f.pos, static_cast<Dir>((static_cast<int>(*f.walkDir) + 3) % kDirections));
+        if (building(from)) return from;
+    }
+    return std::nullopt;
+}
+
+void MapView::collectDoorFigures() {
+    doorFigures_.clear();
+    if (!figures_ || !jobsBob_) return;
+    const auto& all = figures_->all();
+    for (std::size_t i = 0; i < all.size(); ++i)
+        if (all[i].used && !hidden(all[i].pos.x, all[i].pos.y))
+            if (auto d = atDoor(all[i])) doorFigures_[d->y * world_.width() + d->x].push_back(static_cast<u16>(i));
+}
+
+void MapView::drawFiguresAtDoor(NodePos building) {
+    auto it = doorFigures_.find(building.y * world_.width() + building.x);
+    if (it == doorFigures_.end()) return;
+    for (u16 i : it->second) drawFigure(figures_->all()[i]);
+}
+
+void MapView::drawFigure(const Figure& f) {
+    // Position: between the previous node and `pos`, by the step's progress.
+    SDL_FPoint to = nodePos(f.pos.x, f.pos.y);
+    SDL_FPoint at = to;
+    int dir = f.walkDir ? static_cast<int>(*f.walkDir) : static_cast<int>(Dir::SouthEast);
+    int frame = 0;
+    int walkingJob = -1;  // a work animation's walking frame: the job to draw
+    if (f.walkDir && f.distance > 0) {
+        NodePos from = world_.neighbour(f.pos, static_cast<Dir>((dir + 3) % kDirections));
+        SDL_FPoint p0 = nodePos(from.x, from.y);
+        float t = static_cast<float>(f.distance) / 256.0f;
+        float dx = p0.x - to.x, dy = p0.y - to.y;
+        // nodePos of a wrapped neighbour may jump across the map.
+        if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
+        at = {to.x + dx * t, to.y + dy * t};
+        frame = ((256 - f.distance) * 8 / 256) & 7;
+    }
+    at = nearCamera(at);
+    if (f.job == FigureJob::Animal) {
+        // Animals: map archive sprites 1600 + species values.
+        if (!sprites_) return;
+        const AnimalSpecies& sp = animalSpecies(f.species);
+        visible_.ducks += f.species == 6;
+        visible_.sheep += f.species == 8;
+        int frames = std::max(1, sp.frames);
+        int af = f.walkDir && f.distance > 0 ? ((256 - f.distance) * frames / 256) % frames : 0;
+        int body = (f.task & kAnimalDead) ? sp.dead : sp.base + frames * dir + af;
+        auto blitAt = [&](const Sprite* s) {
+            if (!s || !s->texture) return;
+            SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                          static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+            SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
         };
-        if (bodyIndex < static_cast<int>(bob->bodies.size()))
-            draw(&bob->bodies[static_cast<std::size_t>(bodyIndex)], static_cast<std::uint64_t>(bodyIndex), 0);
-        if (linkIndex < static_cast<int>(bob->links.size())) {
-            const BobSet::Link& l = bob->links[static_cast<std::size_t>(linkIndex)];
-            if (l.overlay < bob->overlays.size() && bob->overlayUsed[l.overlay])
-                draw(&bob->overlays[l.overlay], (1ULL << 24) | l.overlay, static_cast<float>(static_cast<s16>(l.flag)));
+        const Sprite* shadow = sprites_->get(kAnimalSpriteBase + sp.shadowBase + sp.shadowPerDir[static_cast<std::size_t>(dir)]);
+        if (shadow && shadow->shadow && !(f.task & kAnimalDead)) blitAt(shadow);
+        blitAt(sprites_->get(kAnimalSpriteBase + body));
+        return;
+    }
+    if (f.job == FigureJob::Donkey) {
+        // Donkeys: map archive 2000 + 8 * dir + frame, shadows 2048..2050,
+        // a carried ware at map sprite 2350 + its graphic.
+        if (!sprites_) return;
+        static constexpr u16 kShadow[6] = {2048, 2049, 2050, 2048, 2049, 2050};
+        static constexpr s8 kWareX[48] = {-1, -2, -3, -2, -1, 0,  1,  0,  -3, -2, -1, -1, -2, -3, -4, -3,
+                                          -3, -3, -3, -2, -1, -1, -1, -2, 0,  0,  0,  1,  2,  2,  2,  1,
+                                          3,  2,  2,  2,  3,  4,  4,  4,  2,  1,  0,  1,  2,  3,  4,  3};
+        static constexpr s8 kWareY[48] = {-8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,  -8,  -7,  -7,  -8,
+                                          -10, -10, -10, -11, -11, -11, -10, -10, -13, -12, -12, -13, -13, -12, -12, -13,
+                                          -13, -12, -12, -13, -13, -12, -12, -12, -10, -9,  -8,  -9,  -10, -9,  -9,  -10};
+        auto blitAt = [&](const Sprite* s, float dx, float dy) {
+            if (!s || !s->texture) return;
+            SDL_FRect dst{(at.x + dx - static_cast<float>(s->nx) - camX_) * zoom_, (at.y + dy - static_cast<float>(s->ny) - camY_) * zoom_,
+                          static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+            SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+        };
+        const Sprite* shadow = sprites_->get(kShadow[dir]);
+        if (shadow && shadow->shadow) blitAt(shadow, 0, 0);
+        blitAt(sprites_->get(2000 + 8 * dir + frame), 0, 0);
+        if (f.ware != kNone && wares_ && f.ware < wares_->size()) {
+            int k = 8 * dir + frame;
+            blitAt(sprites_->get(2350 + wareGraphic((*wares_)[f.ware].type)), kWareX[k], kWareY[k]);
+        }
+        return;
+    }
+    if (f.animating && workAnims_ && f.animIndex < workAnims_->records.size()) {
+        // A work animation frame: a picture of its own, or the walking figure.
+        const AnimRecord& r = workAnims_->records[f.animIndex];
+        if (r.command == AnimRecord::Frame) {
+            if (r.value == 0xFFFF) return;  // not shown (inside, or hidden)
+            at.x += r.dx, at.y += r.dy;
+            if (r.walking) {
+                // The walking figure of job (low byte) facing (high byte).
+                dir = (r.value >> 8) % kDirections;
+                frame = animFrame_ & 7;
+                walkingJob = r.value & 0xFF;
+            } else if (workPictures_) {
+                const Sprite* s = workPictures_->get(r.value, kPlayerColorBase + 4 * (f.player % 7));
+                if (s && s->texture) {
+                    SDL_FRect dst{(at.x - static_cast<float>(s->nx) - camX_) * zoom_, (at.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                                  static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+                    SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+                }
+                return;
+            }
         }
     }
+    // Which figure set and block: a carrier with a ware uses CARRIER.BOB
+    // with the ware's graphic, everybody else their job's JOBS.BOB block.
+    const BobSet* bob = jobsBob_;
+    int setId = 0;
+    int nation = playerNation_[static_cast<std::size_t>(f.player % 7)] & 3;
+    JobFigure jf = jobFigure(nation, walkingJob >= 0 ? walkingJob : static_cast<int>(f.job));
+    if (f.ware != kNone && wares_ && f.ware < wares_->size() && carrierBob_) {
+        bob = carrierBob_;
+        setId = 1;
+        jf = {wareGraphic((*wares_)[f.ware].type), 0};
+    } else if (f.carryItem != 0xFF && carrierBob_) {
+        // A worker bringing its product home, drawn carrying the ware.
+        bob = carrierBob_;
+        setId = 1;
+        jf = {f.carryItem, 0};
+    }
+    // Body + overlay as the original composes them: body index
+    // frame + 8 * dir + 48 * variant; link dir + 6 * variant + 12 * frame +
+    // 96 * item gives the overlay (from blob `dir`) and a y offset.
+    int bodyIndex = frame + 8 * dir + 48 * jf.variant;
+    int linkIndex = dir + 6 * jf.variant + 12 * frame + 96 * jf.item;
+    auto draw = [&](const Bitmap* bm, std::uint64_t key, float yOffset) {
+        if (!bm) return;
+        key |= static_cast<std::uint64_t>(setId) << 40 | static_cast<std::uint64_t>(f.player) << 32;
+        auto it = bobCache_.find(key);
+        if (it == bobCache_.end()) {
+            Sprite sp;
+            sp.texture = createRgbaTexture(renderer_, bm->width, bm->height, bitmapToRgba(*bm, spritePalette_, kPlayerColorBase + 4 * f.player));
+            sp.width = bm->width, sp.height = bm->height, sp.nx = bm->nx, sp.ny = bm->ny;
+            it = bobCache_.emplace(key, sp).first;
+        }
+        const Sprite& sp = it->second;
+        if (!sp.texture) return;
+        SDL_FRect dst{(at.x - static_cast<float>(sp.nx) - camX_) * zoom_, (at.y + yOffset - static_cast<float>(sp.ny) - camY_) * zoom_,
+                      static_cast<float>(sp.width) * zoom_, static_cast<float>(sp.height) * zoom_};
+        SDL_RenderTexture(renderer_, sp.texture, nullptr, &dst);
+    };
+    if (bodyIndex < static_cast<int>(bob->bodies.size()))
+        draw(&bob->bodies[static_cast<std::size_t>(bodyIndex)], static_cast<std::uint64_t>(bodyIndex), 0);
+    if (linkIndex < static_cast<int>(bob->links.size())) {
+        const BobSet::Link& l = bob->links[static_cast<std::size_t>(linkIndex)];
+        if (l.overlay < bob->overlays.size() && bob->overlayUsed[l.overlay])
+            draw(&bob->overlays[l.overlay], (1ULL << 24) | l.overlay, static_cast<float>(static_cast<s16>(l.flag)));
+    }
+
 }
 
 void MapView::drawBuilding(u16 id, SDL_FPoint p) {

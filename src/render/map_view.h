@@ -101,6 +101,11 @@ private:
     void drawFlag(u16 flagId, SDL_FPoint p, int animFrame);
     void drawBuilding(u16 id, SDL_FPoint p);
     void drawFigures();
+    void drawFigure(const Figure& f);
+    std::optional<NodePos> atDoor(const Figure& f) const;
+    void drawFiguresAtDoor(NodePos building);
+    void collectDoorFigures();
+    std::unordered_map<int, std::vector<u16>> doorFigures_;  // by the building's node
     void drawShips();
     void drawShots();
     const std::vector<Game::Shot>* shots_ = nullptr;
