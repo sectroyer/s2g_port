@@ -1,6 +1,8 @@
 # Mission scripts (RTX)
 
-`DATA/MISSIONS/MIS_nnnn.RTX`: 0000–0009 and 1000–1019. Plain text in the
+`DATA/MISSIONS/MIS_nnnn.RTX`: 0000–0009 (the campaign) and 1000–1019 (the
+free-play setups of the old maps, MAPS3: players, headquarters positions
+that repeat the maps' own, and each player's leader, 0..6 in order). Plain text in the
 game's encoding, CR LF lines.
 
 - `[GLOBAL_MAP_SETTINGS]`, `[MAPCOMMANDS]` and `[ENDE]` start sections.
