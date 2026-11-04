@@ -41,6 +41,8 @@ public:
     void setHarbourSites(std::function<bool(NodePos)> f) { harbourSite_ = std::move(f); }
     // Catapult stones in the air, and the game step now (for where they are).
     void setShots(const std::vector<Game::Shot>* shots) { shots_ = shots; }
+    // The mission decorations' sprites (MIS0BOBS.LST .. MIS5BOBS.LST; null for missing ones).
+    void setMissionSprites(const std::array<const ItemArchive*, 6>& archives);
     void setStep(std::uint64_t step) { step_ = step; }
     // Figures to draw and the carrier figure set (CARRIER.BOB).
     // jobs: JOBS.BOB, carriers: CARRIER.BOB (settlers carrying a ware).
@@ -96,6 +98,7 @@ private:
     void drawShips();
     void drawShots();
     const std::vector<Game::Shot>* shots_ = nullptr;
+    std::array<std::unique_ptr<SpriteCache>, 6> missionSprites_;
     std::uint64_t step_ = 0;
     SDL_FPoint nearCamera(SDL_FPoint p) const;
     void drawHull(u16 object, SDL_FPoint p);

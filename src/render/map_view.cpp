@@ -296,12 +296,17 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             if (obj.kind == MapObjectKind::Tree) ++visible_.trees;
             // Desynchronize trees a little so a forest doesn't sway in lockstep.
             MapObjectSprite ms = mapObjectSprite(obj, animFrame + wx * 3 + wy * 5);
-            if (ms.sprite.archive != SpriteArchive::Map) continue;  // mission sprites not loaded yet
+            SpriteCache* cache = sprites_.get();
+            if (ms.sprite.archive == SpriteArchive::Mission)
+                cache = ms.sprite.missionSet >= 0 && ms.sprite.missionSet < 6 ? missionSprites_[static_cast<std::size_t>(ms.sprite.missionSet)].get() : nullptr;
+            else if (ms.sprite.archive != SpriteArchive::Map)
+                continue;
+            if (!cache) continue;
             SDL_FPoint p = nodePos(x, y);
             // Shadow slots are a convention, not a rule: check it really is a shadow.
-            const Sprite* shadow = sprites_->get(ms.shadow.index);
+            const Sprite* shadow = cache->get(ms.shadow.index);
             if (shadow && shadow->shadow) blit(shadow, p);
-            blit(sprites_->get(ms.sprite.index), p);
+            blit(cache->get(ms.sprite.index), p);
         }
     }
 }
@@ -419,6 +424,11 @@ void MapView::drawQuality(int x0, int y0, int x1, int y1) {
                           static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
             SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
         }
+}
+
+void MapView::setMissionSprites(const std::array<const ItemArchive*, 6>& archives) {
+    for (std::size_t i = 0; i < archives.size(); ++i)
+        missionSprites_[i] = archives[i] ? std::make_unique<SpriteCache>(renderer_, *archives[i], spritePalette_) : nullptr;
 }
 
 void MapView::setShips(const std::vector<Ship>* ships, const ItemArchive* sprites) {

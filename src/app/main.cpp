@@ -135,6 +135,7 @@ struct App {
     s2::Animations anims;          // ROM_ANIM.DAT
     s2::ItemArchive workPictures;  // CBOB/ROM_BOBS.LST
     s2::ItemArchive shipSprites;   // BOOT_Z.LST
+    std::array<s2::ItemArchive, 6> missionSprites;  // MIS0BOBS.LST .. MIS5BOBS.LST
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
     int fogPlayer = -1;
@@ -394,6 +395,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         }
         if (auto d = app->vfs->tryRead("DATA/CBOB/ROM_BOBS.LST")) app->workPictures = s2::parseLst(*d);
         if (auto d = app->vfs->tryRead("DATA/BOOT_Z.LST")) app->shipSprites = s2::parseLst(*d);
+        for (int i = 0; i < 6; ++i)
+            if (auto d = app->vfs->tryRead("DATA/MIS" + std::to_string(i) + "BOBS.LST")) app->missionSprites[static_cast<std::size_t>(i)] = s2::parseLst(*d);
         if (auto d = app->vfs->tryRead("DATA/SOUNDDAT/SOUND.LST")) app->soundArchive = s2::parseLst(*d);
     } catch (const std::exception& e) {
         return fail("failed to load map: %s", e.what());
@@ -503,6 +506,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->view->setWorkAnimations(&app->anims, app->workPictures.size() ? &app->workPictures : nullptr);
     app->view->setShips(&app->game->ships(), app->shipSprites.size() ? &app->shipSprites : nullptr);
     app->view->setShots(&app->game->shots());
+    {
+        std::array<const s2::ItemArchive*, 6> mis{};
+        for (std::size_t i = 0; i < mis.size(); ++i) mis[i] = app->missionSprites[i].size() ? &app->missionSprites[i] : nullptr;
+        app->view->setMissionSprites(mis);
+    }
     app->view->setHarbourSites([g = app->game.get()](s2::NodePos p) { return g->harbourSite(p); });
     if (opts->music && !app->screenshotPath) app->sound = std::make_unique<s2::SoundPlayer>(app->soundArchive);
     if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
@@ -715,6 +723,11 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.view->setWorkAnimations(&app.anims, app.workPictures.size() ? &app.workPictures : nullptr);
     app.view->setShips(&app.game->ships(), app.shipSprites.size() ? &app.shipSprites : nullptr);
     app.view->setShots(&app.game->shots());
+    {
+        std::array<const s2::ItemArchive*, 6> mis{};
+        for (std::size_t i = 0; i < mis.size(); ++i) mis[i] = app.missionSprites[i].size() ? &app.missionSprites[i] : nullptr;
+        app.view->setMissionSprites(mis);
+    }
     app.view->setHarbourSites([g = app.game.get()](s2::NodePos p) { return g->harbourSite(p); });
     app.view->setViewer(0);
     app.view->setZoom(zoom);
