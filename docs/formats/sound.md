@@ -83,9 +83,14 @@ On macOS the songs (converted to Standard MIDI) play through the system's
 synthesizer. Elsewhere (and with `--soft-synth`) the port plays them with a
 small synthesizer of its own (`src/platform/music_synth.cpp`) through SDL
 audio, 44100 Hz stereo: 32 voices; each General MIDI program family (groups
-of eight) is a simple wave (sine, triangle, saw or square, softened by a
-low-pass) with an attack/decay/sustain/release envelope; channel 10 is drums
-from noise and pitch sweeps (bass drum, snare, toms, hi-hats, cymbals).
+of eight) is a band-limited wave (sine, triangle, saw or square; two slightly
+detuned ones for strings, choir and pads) through a two-pole low-pass whose
+cut-off follows the note and the velocity (and the envelope for plucked
+sounds), with an attack/decay/sustain/release envelope. Channel 10 is drums:
+bass drums and toms as pitch sweeps, snares as noise with a body, hats and
+cymbals as quiet band-passed noise, other percussion as a short knock.
 Channel volume, expression, pan, pitch bend and the sustain pedal are
-followed; a soft limiter keeps the mix in range. It sounds simpler than a
+followed; a soft limiter keeps the mix in range. A test renders all 14 songs
+and checks that none is silent, out of range or harsh (most of its energy in
+the highest frequencies). It sounds simpler than a
 sampled synthesizer, but it plays the game's songs on every system.

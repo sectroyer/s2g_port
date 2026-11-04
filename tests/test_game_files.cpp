@@ -223,28 +223,39 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
 
 #include <cmath>
 
-// The port's software synthesizer plays the game's first song: sound, not
-// silence, nothing out of range. S2_SYNTH_WAV=file writes it to listen to.
+// The port's software synthesizer plays the game's songs: sound, not
+// silence, nothing out of range, and not harsh (the share of the energy in
+// the highest frequencies, which noisy drums or aliasing waves push up).
+// S2_SYNTH_WAV=file writes the first to listen to.
 TEST_CASE("game: the software synthesizer plays the game's music") {
     REQUIRE_GAME_DIR(vfs);
-    std::optional<Bytes> smf;
+    std::vector<std::string> files;
     for (const std::string& f : filesWithExt(*vfs, {".dat"}))
-        if (!smf && toLowerAscii(f).find("sng_") != std::string::npos) {
-            auto smfs = xmidiToSmf(vfs->read(f));
-            if (!smfs.empty()) smf = smfs.front();
+        if (toLowerAscii(f).find("sng_") != std::string::npos) files.push_back(f);
+    std::sort(files.begin(), files.end());
+    REQUIRE(files.size() >= 14);
+    std::vector<float> pcm;
+    for (const std::string& f : files) {
+        auto smfs = xmidiToSmf(vfs->read(f));
+        REQUIRE_FALSE(smfs.empty());
+        std::vector<float> song = renderSynth(smfs.front(), kSynthRate * 20);
+        double sum = 0, diff = 0;
+        float peak = 0;
+        bool finite = true;
+        for (std::size_t i = 0; i < song.size(); ++i) {
+            const float v = song[i];
+            sum += static_cast<double>(v) * v, peak = std::max(peak, std::abs(v)), finite &= std::isfinite(v);
+            if (i >= 2) diff += static_cast<double>(v - song[i - 2]) * (v - song[i - 2]);
         }
-    REQUIRE(smf);
-    const int frames = kSynthRate * 30;
-    std::vector<float> pcm = renderSynth(*smf, frames);
-    double sum = 0;
-    float peak = 0;
-    bool finite = true;
-    for (float v : pcm) sum += static_cast<double>(v) * v, peak = std::max(peak, std::abs(v)), finite &= std::isfinite(v);
-    const double rms = std::sqrt(sum / static_cast<double>(pcm.size()));
-    MESSAGE("30 s of music: rms " << rms << ", peak " << peak);
-    CHECK(finite);
-    CHECK(rms > 0.01);
-    CHECK(peak <= 1.0f);
+        const double rms = std::sqrt(sum / static_cast<double>(song.size())), harsh = std::sqrt(diff / std::max(sum, 1e-9));
+        CAPTURE(f);
+        MESSAGE(f << ": rms " << rms << ", harshness " << harsh << ", peak " << peak);
+        CHECK(finite);
+        CHECK(rms > 0.02);
+        CHECK(peak <= 1.0f);
+        CHECK(harsh < 0.35);
+        if (pcm.empty()) pcm = std::move(song);
+    }
     if (const char* out = std::getenv("S2_SYNTH_WAV")) {
         std::ofstream w(out, std::ios::binary);
         auto u32le = [&](u32 v) { w.put(static_cast<char>(v)), w.put(static_cast<char>(v >> 8)), w.put(static_cast<char>(v >> 16)), w.put(static_cast<char>(v >> 24)); };

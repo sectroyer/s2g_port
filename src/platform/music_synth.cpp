@@ -96,32 +96,65 @@ struct Channel {
 struct Voice {
     bool on = false, held = false, released = false, drum = false;
     int channel = 0, note = 0, family = 0;
-    float freq = 0, phase = 0, velocity = 0, env = 0, time = 0, lp = 0, sweep = 0;
+    float freq = 0, phase = 0, phase2 = 0, velocity = 0, env = 0, time = 0, lp = 0, bp = 0, sweep = 0;
 };
 
-// The instrument family of a program (GM groups of eight) and its sound.
+// The instrument family of a program (GM groups of eight) and its sound: a
+// band-limited wave (two slightly detuned for the ensembles) through a
+// low-pass whose cut-off follows the note and, for plucked sounds, the
+// envelope.
 struct Timbre {
     int wave;  // 0 sine, 1 triangle, 2 saw, 3 square
-    float attack, decay, sustain, release, bright;
+    float attack, decay, sustain, release;
+    float cutoff;  // Hz at full envelope (also at most 6 times the note)
+    bool detune, pluck;
 };
 constexpr std::array<Timbre, 16> kTimbres = {{
-    {1, 0.002f, 1.2f, 0.25f, 0.30f, 0.5f},  // piano
-    {0, 0.001f, 0.5f, 0.00f, 0.30f, 0.3f},  // chromatic percussion
-    {3, 0.010f, 0.1f, 0.90f, 0.08f, 0.3f},  // organ
-    {2, 0.002f, 0.8f, 0.10f, 0.20f, 0.4f},  // guitar
-    {1, 0.005f, 0.6f, 0.50f, 0.10f, 0.3f},  // bass
-    {2, 0.120f, 0.3f, 0.80f, 0.35f, 0.25f}, // strings
-    {2, 0.150f, 0.3f, 0.80f, 0.40f, 0.2f},  // ensemble
-    {2, 0.040f, 0.2f, 0.80f, 0.15f, 0.5f},  // brass
-    {3, 0.030f, 0.2f, 0.80f, 0.12f, 0.3f},  // reed
-    {0, 0.050f, 0.2f, 0.85f, 0.15f, 0.1f},  // pipe
-    {3, 0.010f, 0.2f, 0.80f, 0.15f, 0.5f},  // synth lead
-    {2, 0.300f, 0.5f, 0.80f, 0.60f, 0.2f},  // synth pad
-    {2, 0.050f, 0.5f, 0.60f, 0.40f, 0.3f},  // synth effects
-    {2, 0.002f, 0.7f, 0.10f, 0.20f, 0.4f},  // ethnic (plucked)
-    {0, 0.001f, 0.3f, 0.00f, 0.10f, 0.2f},  // percussive
-    {0, 0.050f, 0.5f, 0.50f, 0.30f, 0.2f},  // sound effects
+    {1, 0.004f, 1.2f, 0.20f, 0.30f, 3000, false, true},   // piano
+    {0, 0.003f, 0.6f, 0.00f, 0.30f, 4000, false, false},  // chromatic percussion
+    {3, 0.012f, 0.1f, 0.85f, 0.08f, 1800, false, false},  // organ
+    {2, 0.004f, 0.9f, 0.05f, 0.25f, 2200, false, true},   // guitar
+    {1, 0.006f, 0.6f, 0.50f, 0.12f, 900, false, false},   // bass
+    {2, 0.120f, 0.3f, 0.80f, 0.35f, 1600, true, false},   // strings
+    {2, 0.180f, 0.3f, 0.80f, 0.45f, 1100, true, false},   // ensemble, choir
+    {2, 0.045f, 0.2f, 0.75f, 0.18f, 1800, false, false},  // brass
+    {3, 0.035f, 0.2f, 0.75f, 0.15f, 1400, false, false},  // reed
+    {0, 0.060f, 0.2f, 0.80f, 0.18f, 3000, false, false},  // pipe (flute)
+    {3, 0.012f, 0.2f, 0.75f, 0.15f, 1600, false, false},  // synth lead
+    {2, 0.300f, 0.5f, 0.80f, 0.60f, 1000, true, false},   // synth pad
+    {2, 0.060f, 0.5f, 0.60f, 0.40f, 1400, true, false},   // synth effects
+    {2, 0.004f, 0.8f, 0.05f, 0.25f, 2000, false, true},   // ethnic (plucked)
+    {0, 0.003f, 0.3f, 0.00f, 0.10f, 3000, false, false},  // percussive
+    {0, 0.060f, 0.5f, 0.50f, 0.30f, 1500, false, false},  // sound effects
 }};
+
+// PolyBLEP: takes the step out of a saw or square so high notes do not alias.
+float blep(float t, float dt) {
+    if (t < dt) {
+        t /= dt;
+        return t + t - t * t - 1.0f;
+    }
+    if (t > 1.0f - dt) {
+        t = (t - 1.0f) / dt;
+        return t * t + t + t + 1.0f;
+    }
+    return 0.0f;
+}
+
+float oscillator(int wave, float ph, float dt) {
+    switch (wave) {
+        case 0: return std::sin(2 * kPi * ph);
+        case 1: return 4.0f * std::abs(ph - 0.5f) - 1.0f;
+        case 2: return 2.0f * ph - 1.0f - blep(ph, dt);
+        default: {
+            float s = ph < 0.5f ? 1.0f : -1.0f;
+            s += blep(ph, dt);
+            float h = ph + 0.5f;
+            h -= std::floor(h);
+            return s - blep(h, dt);
+        }
+    }
+}
 
 class SynthMusicPlayer final : public MusicPlayer {
 public:
@@ -244,36 +277,48 @@ private:
         v.time += dt;
         float s;
         if (v.drum) {
-            float amp, tone = 0;
+            // General MIDI drums: bass drums and toms are pitch sweeps, snares
+            // noise with a body, hats and cymbals filtered noise kept quiet;
+            // other percussion a short soft knock.
             const int n = v.note;
-            float decay = 0.15f;
-            bool noise = true;
-            if (n == 35 || n == 36) {  // bass drum
-                decay = 0.25f, noise = false;
-                v.phase += (55.0f + 90.0f * std::exp(-v.time * 30.0f)) * dt;
-                tone = std::sin(2 * kPi * v.phase);
-            } else if (n == 41 || n == 43 || n == 45 || n == 47 || n == 48 || n == 50) {  // toms
-                decay = 0.3f, noise = false;
-                v.phase += (80.0f + 12.0f * static_cast<float>(n - 41) + 40.0f * std::exp(-v.time * 20.0f)) * dt;
-                tone = std::sin(2 * kPi * v.phase);
-            } else if (n == 42 || n == 44) decay = 0.05f;  // closed hi-hat
-            else if (n == 46) decay = 0.25f;                // open hi-hat
-            else if (n == 49 || n == 51 || n == 52 || n == 55 || n == 57 || n == 59) decay = 0.9f;  // cymbals
-            amp = std::exp(-v.time / decay);
-            if (noise) {
+            float decay = 0.08f, tone = 0, gain = 0.5f;
+            auto noise = [&] {
                 rng_ = rng_ * 1664525u + 1013904223u;
-                float white = static_cast<float>(rng_ >> 9) / static_cast<float>(1 << 23) * 2.0f - 1.0f;
-                // Snares keep some body; hats and cymbals are bright.
-                const float high = n == 38 || n == 40 ? 0.5f : 0.9f;
-                v.lp += (white - v.lp) * (1.0f - high);
-                tone = white - v.lp;
-                if (n == 38 || n == 40) {
-                    v.phase += 190.0f * dt;
-                    tone = 0.6f * tone + 0.5f * std::sin(2 * kPi * v.phase) * std::exp(-v.time * 25.0f);
-                }
+                return static_cast<float>(rng_ >> 9) / static_cast<float>(1 << 23) * 2.0f - 1.0f;
+            };
+            auto band = [&](float x, float fc) {  // a band-pass around fc
+                const float k = 2.0f * std::sin(kPi * std::min(fc, 9000.0f) / kRate);
+                v.lp += k * v.bp;
+                v.bp += k * (x - v.lp - 1.2f * v.bp);
+                return v.bp;
+            };
+            if (n == 35 || n == 36) {  // bass drum
+                decay = 0.22f, gain = 0.9f;
+                v.phase += (50.0f + 100.0f * std::exp(-v.time * 35.0f)) * dt;
+                tone = std::sin(2 * kPi * v.phase);
+            } else if (n == 38 || n == 40) {  // snare
+                decay = 0.14f, gain = 0.45f;
+                v.phase += 180.0f * dt;
+                tone = 0.6f * band(noise(), 2500.0f) + 0.5f * std::sin(2 * kPi * v.phase) * std::exp(-v.time * 30.0f);
+            } else if (n == 42 || n == 44 || n == 46) {  // hi-hats
+                decay = n == 46 ? 0.2f : 0.04f, gain = 0.18f;
+                tone = band(noise(), 7000.0f);
+            } else if (n == 49 || n == 51 || n == 52 || n == 53 || n == 55 || n == 57 || n == 59) {  // cymbals
+                decay = 0.6f, gain = 0.12f;
+                tone = band(noise(), 5000.0f);
+            } else if ((n >= 41 && n <= 50) || (n >= 60 && n <= 66)) {  // toms, bongos, congas, timbales
+                decay = 0.25f, gain = 0.6f;
+                const float base = n >= 60 ? 180.0f + 25.0f * static_cast<float>(n - 60) : 70.0f + 12.0f * static_cast<float>(n - 41);
+                v.phase += (base + 40.0f * std::exp(-v.time * 20.0f)) * dt;
+                tone = std::sin(2 * kPi * v.phase);
+            } else {  // other percussion: a short knock
+                decay = 0.06f, gain = 0.3f;
+                v.phase += (300.0f + 10.0f * static_cast<float>(n % 24)) * dt;
+                tone = std::sin(2 * kPi * v.phase);
             }
-            if (amp < 0.001f) v.on = false;
-            return tone * amp * v.velocity * 0.6f;
+            const float amp = std::exp(-v.time / decay) * std::min(1.0f, v.time * 500.0f);
+            if (v.time > 0.01f && amp < 0.001f) v.on = false;
+            return tone * amp * v.velocity * gain * 0.5f;
         }
         const Timbre& t = kTimbres[static_cast<std::size_t>(v.family)];
         // Envelope: attack, decay to the sustain level, release.
@@ -283,8 +328,8 @@ private:
                 v.on = false;
                 return 0;
             }
-        } else if (v.time < t.attack) {
-            v.env = v.time / t.attack;
+        } else if (v.time < std::max(t.attack, 0.003f)) {
+            v.env = v.time / std::max(t.attack, 0.003f);
         } else {
             const float k = std::exp(-(v.time - t.attack) / std::max(0.01f, t.decay));
             v.env = t.sustain + (1.0f - t.sustain) * k;
@@ -292,19 +337,24 @@ private:
         }
         const Channel& c = channels_[static_cast<std::size_t>(v.channel)];
         const float f = v.freq * std::pow(2.0f, c.bend / 12.0f);
-        v.phase += f * dt;
+        const float inc = f * dt;
+        v.phase += inc;
         v.phase -= std::floor(v.phase);
-        const float ph = v.phase;
-        switch (t.wave) {
-            case 0: s = std::sin(2 * kPi * ph); break;
-            case 1: s = 4.0f * std::abs(ph - 0.5f) - 1.0f; break;
-            case 2: s = 2.0f * ph - 1.0f; break;
-            default: s = ph < 0.5f ? 1.0f : -1.0f; break;
+        s = oscillator(t.wave, v.phase, inc);
+        if (t.detune) {  // a second one 0.6 % higher: an ensemble, not a buzz
+            v.phase2 += inc * 1.006f;
+            v.phase2 -= std::floor(v.phase2);
+            s = 0.5f * (s + oscillator(t.wave, v.phase2, inc * 1.006f));
         }
-        // Soften the harsh waves (a one-pole low-pass, brighter when louder).
-        const float cut = std::clamp(t.bright * (0.4f + v.velocity), 0.05f, 0.95f);
-        v.lp += (s - v.lp) * cut;
-        return v.lp * v.env * v.velocity * 0.35f;
+        // A two-pole low-pass (state variable): softer when quieter, and for
+        // plucked sounds closing with the envelope.
+        float fc = std::min(t.cutoff * (0.5f + 0.5f * v.velocity), 6.0f * f);
+        if (t.pluck) fc *= 0.3f + 0.7f * v.env;
+        fc = std::clamp(fc, 60.0f, 8000.0f);
+        const float k = 2.0f * std::sin(kPi * fc / kRate);
+        v.lp += k * v.bp;
+        v.bp += k * (s - v.lp - 0.9f * v.bp);
+        return v.lp * v.env * v.velocity * 0.22f;
     }
 
     void render(float* out, int frames) {
@@ -333,8 +383,8 @@ private:
                 l += s * std::sqrt(1.0f - c.pan), r += s * std::sqrt(c.pan);
             }
             // A gentle limiter.
-            out[2 * i] = std::tanh(l * volume_);
-            out[2 * i + 1] = std::tanh(r * volume_);
+            out[2 * i] = std::tanh(1.6f * l * volume_);
+            out[2 * i + 1] = std::tanh(1.6f * r * volume_);
         }
     }
 
