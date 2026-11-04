@@ -115,7 +115,7 @@ struct App {
     s2::TextArchive texts;                 // ONGAME.ENG (window texts)
     std::string baseTitle;
     std::string mapPath;  // the map the game was started on
-    bool classicAi = false;  // computer players are the game's own (else the port's)
+    bool classicAi = true;  // computer players are the game's own (else the port's)
     std::unique_ptr<s2::StartScreens> start;
     float pressX = 0, pressY = 0;
     bool pressed = false;
@@ -151,7 +151,7 @@ struct Options {
     bool music = true;
     bool fightDemo = false;  // developer check: a fight on a generated two-player meadow
     bool menu = false;       // start with the title and main menu (also without any options)
-    bool classicAi = false;  // the game's own computer player
+    bool classicAi = true;  // the game's own computer player (--simple-ai: the port's)
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
@@ -177,6 +177,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--classic-ai") {
             o.classicAi = true;
+            continue;
+        }
+        if (a == "--simple-ai") {
+            o.classicAi = false;
             continue;
         }
         if (a == "--menu") {
@@ -275,7 +279,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--classic-ai]\n");
+                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);

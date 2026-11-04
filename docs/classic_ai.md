@@ -2,7 +2,10 @@
 
 The port has two computer players: its own simple one
 ([computer_player.md](computer_player.md)) and this one, which follows the
-game's rules (`--classic-ai` in the app, `Game::startClassicAi`). It lives
+game's rules (`Game::startClassicAi`). The app uses it for every computer
+player; `--simple-ai` switches back to the port's own. Over 60000 steps on
+Europe it reaches 45 buildings and 1349 nodes of land (the simple one 11
+and 632). It lives
 inside the simulation, uses the game's random numbers, and is saved with
 the game.
 
