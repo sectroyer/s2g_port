@@ -31,7 +31,7 @@ TEST_CASE("map objects: granite, decorations") {
     CHECK(decodeMapObject(0, 0).kind == MapObjectKind::None);
 }
 
-TEST_CASE("terrain: edge overlay rule") {
+TEST_CASE("terrain: edge overlay rule" * doctest::test_suite("game_tables")) {
     CHECK_FALSE(neighbourEdgeOverlays(0, 0x08, 0x08));  // same terrain
     // greenland: meadow (group 0) gets the mountain (group 2) edge
     CHECK(neighbourEdgeOverlays(0, 0x08, 0x01));

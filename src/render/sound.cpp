@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/sound.h"
 
+#include "core/exe_tables.h"
+
 #include <algorithm>
 
 namespace s2 {
@@ -8,23 +10,10 @@ namespace s2 {
 namespace {
 
 // The game's settings for each effect: volume (0..127, 100 usual), random
-// variation, playback rate in Hz.
+// variation, playback rate in Hz (from the imported tables).
 struct EffectSettings {
     int volume, variation, rate;
 };
-constexpr EffectSettings kEffects[71] = {
-    {0, 0, 0}, {60, 0, 9000}, {70, 0, 16000}, {75, 0, 11000}, {30, 0, 11025}, {28, 0, 11025},
-    {90, 0, 8000}, {80, 0, 11000}, {50, 0, 11000}, {100, 5, 11000}, {100, 5, 11000}, {30, 0, 8000},
-    {100, 0, 8000}, {100, 5, 11000}, {50, 0, 8000}, {100, 5, 13000}, {100, 5, 11000}, {8, 0, 6000},
-    {100, 5, 11000}, {100, 0, 7000}, {100, 5, 11000}, {70, 0, 11000}, {100, 0, 11000}, {100, 5, 11000},
-    {100, 5, 16000}, {100, 5, 11000}, {20, 0, 11000}, {18, 0, 6000}, {50, 5, 6000}, {100, 5, 11000},
-    {100, 5, 11000}, {70, 0, 11000}, {80, 5, 8000}, {100, 5, 8000}, {30, 45, 8000}, {80, 0, 8000},
-    {100, 5, 11000}, {13, 10, 16000}, {8, 26, 11000}, {11, 30, 21000}, {9, 15, 16000}, {11, 30, 8000},
-    {100, 5, 11000}, {70, 50, 11000}, {10, 30, 6500}, {20, 30, 11000}, {40, 80, 8000}, {70, 0, 11000},
-    {18, 15, 6500}, {19, 13, 7500}, {19, 12, 7500}, {60, 55, 11000}, {35, 30, 7000}, {20, 65, 11200},
-    {38, 75, 6500}, {45, 55, 8000}, {100, 5, 11000}, {70, 45, 9000}, {70, 0, 10000}, {100, 5, 8000},
-    {70, 0, 8800}, {100, 0, 22000}, {100, 0, 22000}, {70, 0, 11000}, {90, 0, 11000}, {100, 0, 4000},
-    {100, 5, 11000}, {100, 5, 11000}, {100, 5, 11000}, {100, 5, 11000}, {100, 5, 11000}};
 
 }  // namespace
 
@@ -50,7 +39,11 @@ void SoundPlayer::play(int effect) {
     if (!s || s->kind != Sound::Kind::Pcm8 || s->data.empty()) return;
     // Its volume and rate, each varied at random by up to half the
     // variation (the game's rule; 127 is full volume).
-    EffectSettings e = effect < 71 ? kEffects[effect] : EffectSettings{100, 0, 11000};
+    EffectSettings e{100, 0, 11000};
+    if (effect < 71) {
+        const auto k = static_cast<std::size_t>(effect);
+        e = {exeTableU8(ExeTable::SoundEffects, 4 * k), exeTableU8(ExeTable::SoundEffects, 4 * k + 1), exeTableU16(ExeTable::SoundEffects, 2 * k + 1)};
+    }
     if (e.volume == 0) e.volume = 100;
     if (e.rate == 0) e.rate = 11000;
     if (e.variation) {

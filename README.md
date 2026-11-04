@@ -3,8 +3,10 @@
 S2G_Port is a launcher for **The Settlers II™ Gold Edition**: a native engine
 in C++20 + SDL3 that plays the game with the data of **your own copy**. No
 emulator is needed. S2G_Port contains **no game data** (no graphics, sounds,
-music, maps, texts or videos): it reads them from the original installation
-you point it at.
+music, maps, texts, videos or tables of the game's rules): it reads them from
+the original installation you point it at. A few tables exist only inside the
+game's program; they are imported from your own `S2.EXE` on the first start
+(see [docs/formats/exe_tables.md](docs/formats/exe_tables.md)).
 
 > The Settlers™ and The Settlers II™ are trademarks of their respective
 > owners (Ubisoft Entertainment / Blue Byte). S2G_Port is an independent fan
@@ -85,8 +87,8 @@ build/tools/s2dump export-all out
 ## Tests
 
 ```sh
-build/tests/s2tests                          # format unit tests
-S2_GAME_DIR=/path/to/game build/tests/s2tests  # plus checks against real data
+build/tests/s2tests                          # format and data structure tests
+S2_GAME_DIR=/path/to/game build/tests/s2tests  # plus the game rules and checks against real data
 ```
 
 ## License

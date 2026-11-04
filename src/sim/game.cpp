@@ -27,7 +27,7 @@ struct Fnv {
 Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world_), figures_(world_, network_), rng_(seed) {
     // Each start position holds a headquarters: it claims land and has its
     // flag on the south-east node.
-    for (std::size_t i = 0; i < 7; ++i) nations_[i] = map.nation[i];
+    for (std::size_t i = 0; i < 7; ++i) nations_[i] = static_cast<u8>(map.nation[i]);
     std::vector<TerritorySource> sources;
     for (const auto& s : world_.startPositions()) {
         if (s.player < 0 || s.player >= MapFile::kMaxPlayers) continue;

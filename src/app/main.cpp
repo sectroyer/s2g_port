@@ -22,6 +22,7 @@
 // --campaign) opens the campaign: the missions open so far.
 
 #define SDL_MAIN_USE_CALLBACKS 1
+#include "core/exe_tables.h"
 #include "core/config.h"
 #include "core/text_encoding.h"
 #include "core/vfs.h"
@@ -395,6 +396,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         opts->saveGameDir = true;  // remembered for next time
     }
     if (opts->saveGameDir && !s2::saveGameDir(*dir)) std::fprintf(stderr, "warning: could not save config\n");
+    // The game's tables, from its own S2.EXE (kept in a cache after the first time).
+    if (std::string error; !s2::loadGameTables(dir->string(), userFile("tables.dat"), &error))
+        return fail("Could not import the game's tables from S2.EXE (Settlers II\u2122 Gold 1.51 is needed):\n%s", error);
 
     auto app = std::make_unique<App>();
     app->classicAi = opts->classicAi;

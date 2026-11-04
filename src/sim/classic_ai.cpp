@@ -2,6 +2,7 @@
 // The game's own computer player. See docs/classic_ai.md for the rules.
 #include "sim/classic_ai.h"
 
+#include "core/exe_tables.h"
 #include "sim/build_quality.h"
 #include "sim/figures.h"
 #include "sim/game.h"
@@ -12,7 +13,6 @@
 namespace s2 {
 
 namespace {
-#include "sim/classic_ai_profiles.inc"
 
 constexpr u16 kNo = 0xFFFF;
 constexpr int kMaxJobs = 300;
@@ -66,7 +66,7 @@ struct ClassicAccess {
     ClassicAccess(Game& game, ClassicAi& a) : g(game), ai(a), w(game.world_), net(game.network_), map(game.classicMap_) {}
 
     int me() const { return ai.player; }
-    int P(int offset) const { return kClassicProfiles[ai.profile & 3][offset / 2]; }
+    int P(int offset) const { return exeTableU16(ExeTable::ClassicProfiles, static_cast<std::size_t>((ai.profile & 3) * 179 + offset / 2)); }
     int rnd(int n) { return static_cast<int>(g.rng_.below(static_cast<std::uint32_t>(n + 1))); }  // 0..n
     int rnd16() { return static_cast<int>(g.rng_.next() & 0xFFFF); }
 

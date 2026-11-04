@@ -121,12 +121,6 @@ bool Game::missionEventDone(MissionEvent& e) {
                 n += wares ? b.stock.wares[static_cast<std::size_t>(index % kWareTypes)] : b.stock.people[static_cast<std::size_t>(index % kJobTypes)];
         return n;
     };
-    auto ownedWith = [&](auto pred) {
-        for (int y = 0; y < world_.height(); ++y)
-            for (int x = 0; x < world_.width(); ++x)
-                if (world_.owner({x, y}) == kPlayer && pred(NodePos{x, y})) return true;
-        return false;
-    };
     switch (e.type) {
         case MissionEvent::End: return e.counter >= e.a;
         case MissionEvent::PositionOccupied: return world_.owner(world_.wrap(e.a, e.b)) == kPlayer;

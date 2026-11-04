@@ -7,6 +7,9 @@
 
 using namespace s2;
 
+// These need the game's tables (imported from S2.EXE).
+TEST_SUITE_BEGIN("game_tables");
+
 constexpr int kNoOwnerForTest = 7;
 
 namespace {
@@ -1149,3 +1152,5 @@ TEST_CASE("geologist: examines the land around a flag and puts up signs") {
     CHECK(g.buildings()[0].stock.people[21] == geologists);
     MESSAGE("coal found after " << t << " steps, " << coalSigns << " coal signs");
 }
+
+TEST_SUITE_END();

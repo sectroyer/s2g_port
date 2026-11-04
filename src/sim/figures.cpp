@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sim/figures.h"
 
+#include "core/exe_tables.h"
+
 #include <algorithm>
 
 namespace s2 {
 
 int WalkSpeed::next(int from, int to) {
-    // Speed tables of the original (4 values each, rotated for variety).
-    static constexpr int kUp[4] = {6, 7, 9, 10};
-    static constexpr int kLevel[4] = {13, 14, 15, 16};
-    static constexpr int kDown[4] = {21, 22, 23, 24};
+    // The game's speeds up, level and down (4 values each, rotated for
+    // variety), in the imported table.
+    auto speed = [this](int k) { return exeTableU8(ExeTable::WalkSpeeds, static_cast<std::size_t>(4 * k + rotation_)); };
     rotation_ = (rotation_ + 1) & 3;
     int diff = (to & 0x7F) - (from & 0x7F);
-    if (diff > 1) return kUp[rotation_];
-    if (diff < -1) return kDown[rotation_];
-    return kLevel[rotation_];
+    if (diff > 1) return speed(0);
+    if (diff < -1) return speed(2);
+    return speed(1);
 }
 
 JobFigure jobFigure(int nation, int job) {

@@ -30,13 +30,11 @@ list, `distance = 256 - speed`. Every simulation step `distance -= speed`
 The speed comes from the altitude change of the step (`to - from`, low 7
 bits), taking the next value of a shared 4-entry rotation:
 
-| step | speeds |
-|---|---|
-| uphill (more than +1) | 6, 7, 9, 10 |
-| level | 13, 14, 15, 16 |
-| downhill (less than -1) | 21, 22, 23, 24 |
+The game has four speeds each for uphill (more than +1), level and downhill
+(less than -1) steps, imported from the player's S2.EXE
+([../formats/exe_tables.md](../formats/exe_tables.md)).
 
-So a level step takes about 17 simulation steps (about 2 seconds).
+A level step takes about 17 simulation steps (about 2 seconds).
 
 ## Drawing
 

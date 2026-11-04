@@ -2,6 +2,7 @@
 // Ships and harbours. See docs/rules/ships.md.
 #include "sim/game.h"
 
+#include "core/exe_tables.h"
 #include "sim/build_quality.h"
 #include "sim/roads.h"
 
@@ -12,10 +13,9 @@ namespace s2 {
 namespace {
 
 // Weights of the wares and the jobs when a ship chooses which harbours to
-// serve (the game's tables).
-constexpr std::array<int, 31> kShipWareWeight = {1, 5, 5, 3, 2, 2, 3, 3, 3, 2, 30, 5, 5, 20, 10, 40, 70, 70, 70, 70, 70, 70,
-                                                 70, 70, 70, 70, 70, 70, 30, 30, 1};
-constexpr std::array<int, 30> kShipJobWeight = {1, 3, 2, 3, 4, 3, 2, 3, 4, 4, 4, 10, 10, 3, 2, 8, 20, 2, 15, 10, 10, 3, 50, 50, 50, 50, 50, 10, 2, 1};
+// serve (the game's tables, imported).
+int shipWareWeight(std::size_t ware) { return exeTableU8(ExeTable::ShipWares, ware); }
+int shipJobWeight(std::size_t job) { return exeTableU8(ExeTable::ShipJobs, job); }
 constexpr int kShipCapacity = 40;
 constexpr int kEdgeSteps = 16;
 constexpr int kSoldierFirst = kJobPrivate, kSoldierLast = kJobGeneral;
@@ -335,11 +335,11 @@ u16 Game::shipJob(u16 c, u8 sea) const {
             int sc = 0;
             for (int k = 0; k < kWareTypes; ++k) {
                 const auto ku = static_cast<std::size_t>(k);
-                sc += kShipWareWeight[ku] * (std::min<int>(Si.wares[ku], hj.demandW[ku]) + std::min<int>(Sj.wares[ku], hi.demandW[ku]));
+                sc += shipWareWeight(ku) * (std::min<int>(Si.wares[ku], hj.demandW[ku]) + std::min<int>(Sj.wares[ku], hi.demandW[ku]));
             }
             for (int l = 0; l < kJobTypes; ++l) {
                 const auto lu = static_cast<std::size_t>(l);
-                sc += kShipJobWeight[lu] * (std::min<int>(Si.people[lu], hj.demandP[lu]) + std::min<int>(Sj.people[lu], hi.demandP[lu]));
+                sc += shipJobWeight(lu) * (std::min<int>(Si.people[lu], hj.demandP[lu]) + std::min<int>(Sj.people[lu], hi.demandP[lu]));
             }
             if (sc) sc += hj.age;
             if (expeditionReady(hj)) sc += 1000;

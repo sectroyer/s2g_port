@@ -168,9 +168,8 @@ The game's rules:
   lands with the blow. Side 0 is the attacker, side 1 the defender.
 - The animations come from a table of seven record indices per nation, rank
   and side: blow, hit delay, block, two dodges, being hit, ready.
-  Romans, rank 0: side 0 = 3639, 0, 5481, 5492, 5503, 615, 5370;
-  side 1 = 3694, 0, 460, 471, 482, 631, 5420 (the rest are in
-  `src/sim/game_attack.cpp`).
+  The table is imported from the player's S2.EXE
+  ([../formats/exe_tables.md](../formats/exe_tables.md)).
 - The sounds are 53 (blow) and 55 (being hit).
 - Approximations: rings are taken as the map distance; without animations one round every 16
   steps; attackers waiting their turn step onto a free node next to the

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "world/terrain.h"
 
+#include "core/exe_tables.h"
+
 namespace s2 {
 
 namespace {
@@ -32,24 +34,6 @@ constexpr TerrainInfo kTerrains[kTerrainIds] = {
     /* 0x16 */ {"lava 4", TerrainKind::Lava, 11, {2, 2, 0}, true, {{37632, 57104}, {41455, 60911}, {33808, 60911}}, {{33808, 61200}, {41455, 61200}, {37632, 65007}}},
 };
 
-// [self group][landscape][neighbour group]: 1 = the neighbour's edge is not
-// drawn into self.
-constexpr u8 kEdgeBlocked[kTerrainGroups][kLandscapeSets][kTerrainGroups] = {
-    {{0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0}, {1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0}},  // group 0
-    {{0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0}, {1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0}},  // group 1
-    {{1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0}, {0, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0}, {1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0}},  // group 2
-    {{1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0}, {0, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0}, {1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0}},  // group 3
-    {{1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0}, {1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0}},  // group 4
-    {{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0}, {1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0}, {1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0}},  // group 5
-    {{1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1}, {1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1}, {1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}},  // group 6
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0}, {1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0}, {1, 1, 0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1}},  // group 7
-    {{1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1}},  // group 8
-    {{1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1}, {1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1}},  // group 9
-    {{1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0}, {1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1}},  // group 10
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0}, {0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1}},  // group 11
-    {{1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1}},  // group 12
-    {{1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1}, {1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1}, {1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1}},  // group 13
-};
 
 }  // namespace
 
@@ -59,7 +43,9 @@ bool neighbourEdgeOverlays(int landscape, u8 selfTerrain, u8 neighbourTerrain) {
     const TerrainInfo& s = terrainInfo(a);
     const TerrainInfo& n = terrainInfo(b);
     if (s.group >= kTerrainGroups || n.group >= kTerrainGroups || landscape < 0 || landscape >= kLandscapeSets) return false;
-    return kEdgeBlocked[s.group][landscape][n.group] != 1;
+    // [self group][landscape][neighbour group] in the imported table: 1 = the
+    // neighbour's edge is not drawn into self.
+    return exeTableU8(ExeTable::EdgeBlocked, static_cast<std::size_t>((s.group * kLandscapeSets + landscape) * kTerrainGroups + n.group)) != 1;
 }
 
 const TerrainInfo& terrainInfo(u8 terrainByte) {

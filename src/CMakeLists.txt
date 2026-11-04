@@ -2,6 +2,7 @@ add_library(s2core STATIC
   core/vfs.cpp
   core/config.cpp
   core/text_encoding.cpp
+  core/exe_tables.cpp
 )
 target_include_directories(s2core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2core PRIVATE s2_warnings)

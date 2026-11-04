@@ -5,7 +5,7 @@
 
 using namespace s2;
 
-TEST_CASE("building types: military radii from the original table") {
+TEST_CASE("building types: military radii from the original table" * doctest::test_suite("game_tables")) {
     CHECK(buildingType(kBuildingHeadquarters).territoryRadius() == 10);
     CHECK(buildingType(25).territoryRadius() == 9);
     CHECK(buildingType(28).territoryRadius() == 12);
