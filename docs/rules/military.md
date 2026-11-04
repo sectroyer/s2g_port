@@ -219,5 +219,10 @@ in the air on a straight line from the catapult to the node, up to 50 pixels
 high in the middle (50 − 50·(24 − t)²/576), then it lands. On empty ground it
 stays as a stone (object 0xC803).
 
-*In the port*: drawn as the stones' ware picture; the direction the catapult
-turns to is the neighbour closest to the target.
+The direction it turns to comes from the plain node numbers (no wrapping):
+dx = (2·x₂ + y₂ mod 2) − (2·x₁ + y₁ mod 2), dy = 2·(y₂ − y₁); with dx ≥ 0 it
+is east if dx ≥ dy and −dx ≤ dy, north-east if dx ≥ dy otherwise, else
+south-east; with dx < 0 west if −dx ≥ dy and dx ≤ dy, north-west if −dx ≥ dy
+otherwise, else south-west.
+
+*In the port*: the stone is drawn as the stones' ware picture.

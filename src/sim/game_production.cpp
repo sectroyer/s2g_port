@@ -962,12 +962,13 @@ bool Game::catapultWork(u16 id) {
     --b.inputs[0];
     b.waiting = true;
     b.waitCount = 0;
-    // The direction it turns to: of the six, the one closest to the target.
-    int dir = 0, best = 1 << 30;
-    for (int d = 0; d < kDirections; ++d) {
-        const int dist = world_.distance(world_.neighbour(home, static_cast<Dir>(d)), at);
-        if (dist < best) best = dist, dir = d;
-    }
+    // The direction it turns to, the game's rule on the plain node numbers
+    // (columns doubled, odd rows half a column on; rows doubled): within the
+    // wedge of each of the six directions.
+    const int dx = (2 * at.x + (at.y & 1)) - (2 * home.x + (home.y & 1)), dy = 2 * (at.y - home.y);
+    int dir;
+    if (dx >= 0) dir = dx >= dy ? (-dx <= dy ? 0 : 5) : 1;
+    else dir = -dx >= dy ? (dx <= dy ? 3 : 4) : 2;
     if (animations_) {
         b.animating = true;
         b.animIndex = static_cast<u16>(3206 + 30 * dir - 1);
