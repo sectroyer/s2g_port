@@ -8,10 +8,14 @@
 #include "formats/bob.h"
 #include "formats/iff.h"
 #include "formats/map.h"
+#include "formats/original_save.h"
 #include "formats/text.h"
+#include "sim/game.h"
 #include "sim/roads.h"
 
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <optional>
 
@@ -509,6 +513,8 @@ TEST_CASE("game: the first mission is set up and its first goals are reached") {
 
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
+#include <fstream>
 
 TEST_CASE("game: the introduction video decodes") {
     REQUIRE_GAME_DIR(vfs);
@@ -643,4 +649,37 @@ TEST_CASE("game: a shipyard builds a ship, and an expedition founds a colony") {
     for (const Building& b : g.buildings()) harbours += b.used && b.type == 23 && b.finished && b.player == 0;
     MESSAGE("finished harbours " << harbours);
     CHECK(harbours == 2);
+}
+
+TEST_CASE("game: a game saved by the original game carries on" * doctest::test_suite("game_tables")) {
+    const char* dir = std::getenv("S2_ORIGINAL_SAVES");
+    if (!dir) return;  // a folder with an original game's SAVE files (slot 909)
+    auto read = [&](const char* name) {
+        std::ifstream f(std::string(dir) + "/" + name, std::ios::binary);
+        REQUIRE(f);
+        return s2::Bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    const s2::Bytes world = read("WORLD909.DAT"), cntrl = read("CNTRL909.DAT"), trans = read("TRANS909.DAT");
+    const s2::OriginalSave save = s2::parseOriginalSave(world, cntrl, trans);
+    CHECK(save.transport.flags.size() == 589);
+    CHECK(save.transport.roads.size() == 691);
+    CHECK(save.transport.buildings.size() == 356);
+    s2::Game g(save, 1);
+    int flags = 0, roads = 0, buildings = 0, soldiers = 0;
+    for (std::size_t i = 0; i < g.network().flagCount(); ++i) flags += g.network().flag(static_cast<s2::u16>(i)) != nullptr;
+    for (std::size_t i = 0; i < g.network().roadCount(); ++i) roads += g.network().road(static_cast<s2::u16>(i)) != nullptr;
+    for (const s2::Building& b : g.buildings())
+        if (b.used) {
+            ++buildings;
+            for (int s : b.soldiers) soldiers += s;
+        }
+    MESSAGE("imported " << flags << " flags, " << roads << " roads, " << buildings << " buildings, " << soldiers << " soldiers");
+    CHECK(flags == 589);
+    CHECK(roads >= 680);
+    CHECK(buildings == 356);
+    for (int i = 0; i < 3000; ++i) g.tick();
+    int after = 0;
+    for (const s2::Building& b : g.buildings()) after += b.used;
+    MESSAGE("after 3000 steps: " << after << " buildings");
+    CHECK(after > 300);
 }

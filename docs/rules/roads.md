@@ -36,7 +36,7 @@ contain no roads. Building quality treats any non-zero byte as "road here".
 |---|---|
 | 0x10 | node impassable (left set by building quality's early exits: water, lava, snow, granite, fields, blocking decorations) |
 | 0x20 | no flag may be placed on the node |
-| 0x40 | no new road may pass: a road is on the node, or an object (tree, flag, building) is there |
+| 0x40 | no new road may pass: a road is on the node, or an object (tree, flag, building, granite, field, a decoration that blocks building) is there; other decorations stay under the road |
 
 ## Flags
 

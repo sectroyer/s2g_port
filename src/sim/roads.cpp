@@ -33,7 +33,9 @@ bool roadMayPass(const World& w, NodePos p) {
     if ((o & 0xC000) == 0x4000 || (o & 0xC000) == 0x8000) return false;  // a building or a flag
     if (!(o & 0x8000)) return true;
     const MapObject m = decodeMapObject(static_cast<u8>(o & 0xFF), static_cast<u8>(o >> 8));
-    return m.kind == MapObjectKind::Decoration && m.removable;
+    // Like building quality's "no road" bit: decorations that do not block
+    // building stay under the road, removable ones are cleared by it.
+    return m.kind == MapObjectKind::Decoration && (m.removable || !m.blocksBuilding);
 }
 
 Dir opposite(Dir d) { return static_cast<Dir>((static_cast<int>(d) + 3) % kDirections); }

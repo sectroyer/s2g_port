@@ -115,6 +115,14 @@ S2G_Port's own:
 | Backspace | take back the last piece of a road being laid out |
 | Page Up / Down | scroll a text window |
 
+A game saved by the original game can be carried on (not everything comes
+across yet: figures under way, wares in transit and the progress of building
+sites start afresh):
+
+```sh
+s2g --original-save /path/to/game/SAVE/WORLD909.DAT
+```
+
 
 ## Tools
 
@@ -131,6 +139,7 @@ build/tools/s2cdmusic /path/to/game music   # the CD's music into MP3 files
 ```sh
 build/tests/s2tests                          # format and data structure tests
 S2_GAME_DIR=/path/to/game build/tests/s2tests  # plus the game rules and checks against real data
+S2_ORIGINAL_SAVES=/path/to/SAVE ...          # plus a game saved by the original (slot 909)
 ```
 
 ## Thanks

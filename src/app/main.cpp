@@ -28,6 +28,7 @@
 #include "core/vfs.h"
 #include "formats/bob.h"
 #include "formats/map.h"
+#include "formats/original_save.h"
 #include "formats/text.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
@@ -64,6 +65,8 @@
 #include <cmath>
 #include <cctype>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -199,6 +202,7 @@ struct Options {
     std::optional<fs::path> gameDir;
     bool saveGameDir = false;
     std::string map = kDefaultMap;
+    std::optional<fs::path> originalSave;  // WORLDNNN.DAT of a game saved by the original game
     float zoom = 0;  // 0 = pick from display density
     std::optional<std::pair<int, int>> center;
     std::optional<std::string> screenshot;
@@ -317,6 +321,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--screenshot") o.screenshot = *v;
         else if (a == "--ticks") o.demoTicks = std::stoi(*v);
         else if (a == "--load") o.load = *v;
+        else if (a == "--original-save") o.originalSave = fs::path(*v);
         else if (a == "--save") o.save = *v;
         else if (a == "--mission") o.mission = std::stoi(*v);
         else if (a == "--campaign-start") o.campaignStart = std::stoi(*v);
@@ -461,7 +466,26 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                     if (auto t = app->vfs->tryRead(path)) app->missionTexts = s2::parseTextArchive(*t);
                 }
         }
-        app->map = s2::parseMap(app->vfs->read(mapPath));
+        std::optional<s2::OriginalSave> originalSave;
+        if (opts->originalSave) {
+            // WORLDNNN.DAT and its CNTRLNNN.DAT and TRANSNNN.DAT next to it.
+            auto readFile = [](const fs::path& p) {
+                std::ifstream f(p, std::ios::binary);
+                if (!f) throw std::runtime_error("cannot read " + p.string());
+                return s2::Bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+            };
+            const fs::path w = *opts->originalSave;
+            std::string name = w.filename().string();
+            auto sibling = [&](const char* kind) {
+                std::string n = name;
+                n.replace(0, 5, kind);
+                return w.parent_path() / n;
+            };
+            originalSave = s2::parseOriginalSave(readFile(w), readFile(sibling("CNTRL")), readFile(sibling("TRANS")));
+            app->map = s2::mapFileOf(*originalSave);
+        } else {
+            app->map = s2::parseMap(app->vfs->read(mapPath));
+        }
         if (opts->fightDemo) {
             // A flat meadow with two headquarters, 28 nodes apart.
             s2::MapFile& m = app->map;
@@ -480,7 +504,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->nations = s2::loadNationSprites(*app->vfs, app->map.landscape);
         app->jobs = s2::parseBob(app->vfs->read("DATA/BOBS/JOBS.BOB"));
         app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/CARRIER.BOB"));
-        app->game = std::make_unique<s2::Game>(app->map, 1);
+        if (originalSave) {
+            app->game = std::make_unique<s2::Game>(*originalSave, 1);
+            for (const auto& hq : app->game->headquarters())
+                if (hq.player >= 0 && hq.player < 7) app->map.hqX[static_cast<std::size_t>(hq.player)] = hq.pos.x, app->map.hqY[static_cast<std::size_t>(hq.player)] = hq.pos.y;
+        } else {
+            app->game = std::make_unique<s2::Game>(app->map, 1);
+        }
         if (!script.empty()) app->game->startMission(script);
         if (auto t = app->vfs->tryRead("DATA/TXT/NAMES.ENG")) app->names = s2::parseTextArchive(*t);
         if (auto t = app->vfs->tryRead("DATA/TXT/ONGAME.ENG")) app->texts = s2::parseTextArchive(*t);

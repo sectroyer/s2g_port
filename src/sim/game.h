@@ -302,6 +302,8 @@ class Game {
 public:
 
     Game(const MapFile& map, std::uint32_t seed);
+    // A game saved by the original game, carried on (see game_original.cpp).
+    Game(const OriginalSave& save, std::uint32_t seed);
     // The road network and the figures refer to this game's world: no copies.
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
