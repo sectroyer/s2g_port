@@ -1790,8 +1790,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
                 float us = app->ui->scale();
                 bool inside = false;
-                if (auto c = app->settings.click(sx / us, sy / us, *app->game, 0, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
-                    app->game->submit(std::move(*c));
+                for (auto& c : app->settings.click(sx / us, sy / us, *app->game, 0, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
+                    app->game->submit(std::move(c));
                 if (inside) break;
             }
             if (app->info.isOpen()) {

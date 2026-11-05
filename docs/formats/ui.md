@@ -289,3 +289,18 @@ Button backs by the game's style number s: IO textures 2s, 2s + 1 (0 grey,
 1 red, 3 green). The demolish window opens from a building's window and the
 activity window; the end-game window from Alt-Q and the game menu's quit.
 *In the port* the main menu's quit leaves without asking, as in the game.
+
+## The economy windows
+
+Four windows from the main selection; values move only with their − and +
+buttons (the bars show them: a sunken frame filled to (w − 6) · value / 100,
+palette 0x89 below 15, 5 below 50, 45 from 50). Each has a help button
+(io207) and "Use default values" (io173, 543). Positions from the window's
+top-left:
+
+| window | size, title | contents |
+|---|---|---|
+| distribution | 226 × 256, 174 | six group tabs (11 + 34 g, 21) 34 × 34: io062 food, io072 grain, io063 iron, io073 coal, io064 boards, io074 water (300, 303, 301, 304, 302, 305); the group's name (15, 53, 200, 20); per building j at y = 78 + 34 j: − io121 (25, y) 26 × 26, bar (53, y + 6) 120 × 16 with the building's name over it, + io120 (176, y); steps of 10; help (16, 209), default (178, 208), 30 × 32: the group's defaults |
+| military | 168 × 298, 176 | seven rows at y = 25 + 32 i: − (17, y) 26 × 26, bar (45, y + 4) 76 × 16, + (124, y); icons io101/102, 103/104, 105/106, 191/192, 111/112, 109/110, 107/108, texts 500/501, 510/511, 512/513, 514/515, 516, 517, 518; steps 10, 25, 25, 25, 10, 10, 10; help (18, 250), default (120, 250) |
+| tools | 166 × 432, 184 | twelve rows at y = 25 + 28 i: − (15, y), bar (43, y + 4) 80 × 16, + (126, y), icons io123/122 … (the hammer io125/124), named by the tool (NAMES 16..27); steps of 10; a help line (11, 364) 144 × 16 naming what the pointer is over; help (18, 384), default (118, 384) |
+| transport | 166 × 333, 189 | the 14 places as a zig-zag: (x, 25 + 17 i) 30 × 30, x = 20, 52, 84, 116, 84, 52 repeating, each the group's ware picture (food io062, weapons io093), named NAMES 180 + group, the selected one pressed (the fifth at first); top io197, up io015, down io016, bottom io198 at (118, 235 + 20 k) 30 × 20 (261..264), moving the selected group one place at a time; help (18, 285) 30 × 30, default (60, 285) 48 × 30 |
