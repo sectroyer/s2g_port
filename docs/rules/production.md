@@ -143,8 +143,10 @@ Woodcutter, forester, quarry, fisher and farm work as above:
   storehouse.
 - The quarry worker brings stones, the fisher fish (standing on the shore
   next to the water node), the farmer grain; sowing places field stage 0.
-- The forester plants a seedling of species 0, 1, 2, 6, 7 or 8, picked at
-  random.
+- The forester plants a seedling of species 0, 1, 2, 6, 7 or 8 (those the
+  tree table marks plantable), on every landscape: the game draws 1..199 for
+  each and takes the highest (*in the port* one draw among them, the same
+  odds).
 
 With the game's animations loaded ([../formats/anim.md](../formats/anim.md)),
 the woodcutter, stonemason, forester, sower, farmer and fisher work for as
@@ -160,11 +162,10 @@ next round.
 
 *Approximations:*
 - Work times (felling 64 steps, falling 4 × 6 steps, planting 48 steps).
-- The planted species per landscape.
 - The same-region check, which is replaced by the path search.
 
-The donkey breeder's donkey goes to the storehouse (roads that need donkeys
-are not modelled yet).
+The donkey breeder's donkey goes to a road that needs one, or else to the
+storehouse (see above).
 
 The hunter is described in [animals.md](animals.md).
 
