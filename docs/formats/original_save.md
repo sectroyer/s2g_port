@@ -1,21 +1,64 @@
 # Saved games of the original game
 
-A save slot `NNN` is a set of files in the game's `SAVE` folder:
+The original game keeps its saved games in its `SAVE` folder: eleven slots
+(900–910), each a set of files named after the slot number, plus one list of
+all slots. All numbers are little-endian. Offsets are in bytes from the start
+of a file or record; "u16" and "u32" are 2- and 4-byte unsigned values.
 
-| file | contents |
+| file | size (example) | contents |
+|---|---|---|
+| `DIR.DAT` | 631 | the slots: in use, their names, which is newest |
+| `WORLDNNN.DAT` | ~76 KB | the map layers (an object, class 10001) |
+| `TRANSNNN.DAT` | ~213 KB | flags, roads, wares, figures, buildings, stocks, settings… (an object, class 11100) |
+| `CNTRLNNN.DAT` | 578 | the control block: clock, landscape, music, players |
+| `CONTINNN.DAT` | 2250 | a second raw block of game state |
+| `DESKTNNN.DAT` | 916 | the open map windows |
+| `MAILSNNN.DAT` | 16 | the player's letters |
+| `COMPYNNN.DAT` | ~18 KB | the computer players |
+
+Loading reads WORLD, TRANS, CONTI, CNTRL, DESKT, MAILS and COMPY in that
+order, then loads the graphics the game needs (landscape set, nations,
+mission sprites, ships) and works out again what is not saved: the road
+step from each building to its flag, the seas, the views.
+
+## The object stream
+
+WORLD and TRANS are written by the game's object stream. An object is a u16
+class id followed by the fields its class writes; 0 stands for "no object".
+Objects may hold other objects, each again with its class id. Classes seen in
+saves:
+
+| id | class | on disk |
+|---|---|---|
+| 1 | memory block | u32 n, then n bytes |
+| 10001 | the world | see WORLD |
+| 11100 | the transport system | see TRANS |
+
+**Generic record tables.** Most of TRANS is in tables of fixed-size records,
+saved as seven u32 and a memory block holding every record, used or free:
+
+| u32 | meaning |
 |---|---|
-| `WORLDNNN.DAT` | the map layers (an object, class 10001) |
-| `TRANSNNN.DAT` | flags, roads, buildings, figures, wares and the rest of the economy (an object, class 11100) |
-| `CONTINNN.DAT` | a raw block of 2250 bytes of game state |
-| `CNTRLNNN.DAT` | a raw block of 578 bytes: control state |
-| `DESKTNNN.DAT` | the open windows |
-| `MAILSNNN.DAT` | the player's messages |
-| `COMPYNNN.DAT` | the computer players |
-| `DIR.DAT` | the list of slots and their names |
+| 1 | capacity (records in the block) |
+| 2 | largest capacity it may grow to |
+| 3 | growth step |
+| 4 | record size |
+| 5 | records in use |
+| 6 | where the search for a free record starts |
+| 7 | highest record in use |
 
-Objects are written by the game's object stream: a u16 class id, then the
-object's own fields, all little-endian. An object may contain other objects,
-each again with its class id.
+Whether a record is in use is not saved; each table has its own test (below).
+
+## DIR.DAT
+
+| offset | size | meaning |
+|---|---|---|
+| 0 | 4 | (a counter) |
+| 4 | 11 × 57 | one entry per slot 900…910 |
+
+Entry: +0 u16 in use, +3 u32 save counter (the slot with the highest is the
+newest: "resume" loads it), +7 the slot's name (zero-terminated game text,
+e.g. `'Skorpion'-2:59`). Unused bytes are left as 0xCD.
 
 ## WORLD
 
@@ -36,60 +79,153 @@ is the escape byte itself; every other byte stands for itself.
 |---|---|
 | 0 | altitude |
 | 1, 2 | terrain of the upward and downward triangle (bit 0x80 of 2: border node) |
-| 3 | roads (2 bits each towards E, SE, SW) |
-| 4, 5 | object index and type |
+| 3 | roads (2 bits each towards E, SE, SW; bits 6–7 a road touches the node) |
+| 4, 5 | object index and type (0x40xx building, 0x80xx flag, others map objects) |
 | 6, 7 | first figure on the node, low and high byte (0xFFFF none) |
-| 8 | building quality |
+| 8 | building quality and its status bits |
 | 9 | owner (bits 0–2, 7 = nobody); bits 6–7 seen by player 0, 4–5 by player 1 (one per triangle) |
-| 10 | influence: strength, border edge bits |
+| 10 | influence: strength (bits 0–3), border edges (bits 4–6) |
 | 11 | resources |
 | 12 | shading |
 | 13 | (a scratch layer, not saved) |
 | 14 | sea / land region |
 
-There is no landscape in this file: it is in `CNTRL`.
+There is no landscape in this file: it is in CNTRL.
 
 ## CNTRL
+
+A raw copy of the game's control block.
 
 | offset | size | meaning |
 |---|---|---|
 | 0 | 4 | the game clock |
+| 0x0A | 2 | ships' graphics needed (1: load the ship sprites) |
+| 0x0C | 2 | the mission's extra sprite set (0xFFFF none) |
 | 0x20 | 1 | landscape (0 greenland, 1 wasteland, 2 winter) |
+| 0x29 | 2 | music source (1 MIDI, 2 CD) |
+| 0x2B | 2 | the song or track playing |
+| 0x49 | 4 | CD player order (0 repeat, 1 random, 2 next) |
+| 0x6D | 8 × 8 | the players |
+
+Player entry: +0 u16 in use, +2 nation (as in map files), +3 kind (0 the
+human player, others the computer).
+
+## CONTI
+
+2250 raw bytes of further game state, not decoded yet.
 
 ## TRANS
 
-After the class id: width, height and the sizes of the flag and road tables,
-then the tables in this order. Most are generic record tables, saved as
-seven u32 (capacity, maximum, growth step, record size, used count, free
-search start, highest used index) and a memory-block object (class 1: a u32
-size and the bytes of every record, used or not).
+| offset | size | meaning |
+|---|---|---|
+| 0 | 2 | class id 11100 (0x2B5C) |
+| 2 | 4 | width, height |
+| 6 | 4 | sizes of the flag and road tables |
+| 10 | … | the tables below, in this order |
 
-| table | record | used when | contents (as far as the port reads it) |
-|---|---|---|---|
-| flags | 36 | a u16 before each record ≠ 0 | +2 x, +4 y, +6 neighbour flag per direction (E, SE, SW, W, NW, NE), +18 road per direction, +30 first ware lying there, +33 owner |
-| roads | 18 + 4n | a u16 before each record ≠ 0 | +0 in use, +1, start flag, end flag, +2 type (1 normal, 2 donkey, 0 water), +3, +4, +16, n, then n nodes (x, y words) between the flags |
-| wares | 9 | +1 ≠ 0xFF | +0 type, +1 state (4, 7 at a flag, 5 carried), +2 place at the flag, +7 next ware at the flag |
-| figures | 18 | +0 ≠ 0 | +0 owner (bits 0–2, 7 none), class (bits 3–5: 1 on the roads), 0x40 walking; +1 job (0xFF carrier); +2 x, +4 y, or 0xFFFF and +4 the next figure on the same node; +12 road, +14 ware carried (or about to be fetched) |
-| requests | 12 | +0 ≠ 0xFFFF | |
-| buildings | 28 | +0 ≠ 0xFF | preceded by the claim counter (u16). +0 type, +1 flag, +3 owner, +7 status (1 door open, 2 a product waiting, 4 worker inside, 8 waiting, 16 has its worker, 64 under construction, 256 finished), +16 inputs / storehouse, +20 outputs / military record / the headquarters' reserve (per rank: high nibble wanted, low nibble held), +26 claim order. A site: +5 construction counter, +16 / +17 boards / stones (high nibble ordered, low nibble lying there unused), +20 / +21 built in |
-| storehouses | 141 | +138 ≠ 0xFFFF | 31 ware counts, 30 people counts (u16), +138 building |
-| (harbours?) | 259 | | |
-| (unknown) | 31 | | |
-| military | 13 | +0 ≠ 0xFFFF | +0 building, +2 zone, +4 owner, +5 soldiers coming, +6 inside, +7..+11 per rank, +12 room for |
-| (routes?) | 36 | | |
-| economy settings | 1116 | | a u8 count, then that many records (not a generic table); layout in [economy.md](../rules/economy.md) |
-| (fights?) | 12 | | |
-| (ships?) | 170 | | |
-| (node figures?) | 4 | | |
-| player blocks | 10053 | | 8 raw records; +9974 the 7 military settings |
-| | 40 | | 40 raw bytes |
-| catapult stones | 42 | +0 ≠ 0 | 50 raw records |
-| | | | seven u16 (the step counter among them) |
+| # | table | record | stored as | in use when |
+|---|---|---|---|---|
+| 1 | flags | 36 | own (below) | a u16 ≠ 0 before the record |
+| 2 | roads | 18 + 4n | own (below) | a u16 ≠ 0 before the record |
+| 3 | wares | 9 | generic | +1 ≠ 0xFF |
+| 4 | figures | 18 | generic | +0 ≠ 0 |
+| 5 | requests | 12 | generic | +0 ≠ 0xFFFF |
+| 6 | buildings | 28 | u16 claim counter, then generic | +0 ≠ 0xFF |
+| 7 | storehouses | 141 | generic | +138 ≠ 0xFFFF |
+| 8 | (harbours, expeditions?) | 259 | generic | +0 ≠ 0xFFFF |
+| 9 | (not known) | 31 | generic | +0 ≠ 0xFF |
+| 10 | military buildings | 13 | generic | +0 ≠ 0xFFFF |
+| 11 | (routes?) | 36 | generic | +1 ≠ 0xFF |
+| 12 | economy settings | 1116 | u8 count, then that many records | |
+| 13 | (fights?) | 12 | generic | +0 ≠ 0xFF |
+| 14 | (ships?) | 170 | generic | (+0 & 7) ≠ 1 |
+| 15 | (figures drawn at nodes?) | 4 | generic | +0 ≠ 0xFFFF |
+| 16 | player blocks | 10053 | 8 records, raw | |
+| 17 | (an index into table 9) | 40 | raw | |
+| 18 | catapult stones in flight | 42 | 50 records, raw | +0 ≠ 0 |
+| 19 | | | seven u16 (the step counter among them) | |
 
-## CNTRL players
+The file ends right after the last of these.
 
-From offset 0x6D, eight 8-byte entries: u16 active, nation (as in map files),
-kind (0 the human player).
+**Flags and roads** are not generic tables: each starts with four u16 (the
+table size, records in use, free search start, highest in use), then for
+every record a u16 "in use" and, if set, the record.
+
+Flag record (36 bytes):
+
+| offset | meaning |
+|---|---|
+| +1 | (flag kind) |
+| +2, +4 | node x, y |
+| +6 | 6 × u16: the flag at the other end of the road in each direction (E, SE, SW, W, NW, NE; 0xFFFF none) |
+| +18 | 6 × u16: the road leaving in each direction |
+| +30 | the first ware lying there (the others follow through the wares' +7) |
+| +32 | (count) |
+| +33 | owner |
+
+Road record, read field by field: u8 in use, u8 (+1), u16 start flag, u16
+end flag, u8 type (1 normal, 2 donkey road, 0 water way), u8, u16 (+4), u16
+(+16), u16 n, then n × (u16 x, u16 y): the nodes between the two flags.
+
+Ware (9 bytes): +0 type, +1 state (4 or 7 lying at a flag, 5 carried), +2 its
+place at the flag (0–7), +3 / +5 (where it goes), +7 the next ware at the
+same flag.
+
+Figure (18 bytes):
+
+| offset | meaning |
+|---|---|
+| +0 | owner (bits 0–2, 7 none: animals), class (bits 3–5; 1 = on the roads), bit 6 walking |
+| +1 | job (0xFF a carrier, 22–26 the soldier ranks) |
+| +2, +4 | the node x, y; or 0xFFFF and the next figure on the same node (the last of a node's figures holds the node) |
+| +12 | its road |
+| +14 | the ware it carries, or is about to fetch (0xFFFF none) |
+
+Building (28 bytes):
+
+| offset | meaning |
+|---|---|
+| +0 | type |
+| +1 | its flag |
+| +3 | owner |
+| +4 | (counter) |
+| +5 | a site's construction counter (0xFF waiting for material) |
+| +6 | productivity |
+| +7 | status: 1 door open, 2 a product waiting, 4 the worker inside, 8 waiting, 16 has its worker, 64 under construction, 256 finished |
+| +9 | (figure: a site's builder) |
+| +16 | inputs (4 bytes); the headquarters: its storehouse record. A site: boards, stones (high nibble ordered, low nibble lying there unused) |
+| +20 | outputs (4 bytes, 0xFF empty); a military building: its military record; the headquarters: its reserve per rank (high nibble wanted, low nibble held). A site: boards, stones built in |
+| +26 | claim order (land is claimed in this order) |
+
+Storehouse (141 bytes): 31 × u16 ware counts, then from +62 30 × u16 people
+counts (by job), +138 its building.
+
+Military building (13 bytes): +0 u16 its building, +2 zone (0 inland, 1
+centre, 2 border), +4 owner, +5 soldiers on their way, +6 soldiers inside,
++7…+11 soldiers per rank, +12 room for.
+
+Economy settings (1116 bytes per player): the weights of every building type
+for every ware, the construction sites' weights, tool weights, the
+distribution sliders and the transport order; see
+[economy.md](../rules/economy.md#settings).
+
+Player block (10053 bytes): statistics, stock totals and more; +9974 the 7
+military settings (recruits, defence strength, defenders, attackers,
+occupation inland, centre, border; 0–100 each).
+
+## DESKT
+
+Per open map window: a u32, 900 bytes and 12 bytes of its state (916 bytes
+= one window). Not decoded further.
+
+## MAILS
+
+The letters waiting for the player (a list). Not decoded yet.
+
+## COMPY
+
+The computer players: a common part, then one record per computer player.
+Not decoded yet.
 
 ## In the port
 
@@ -98,9 +234,9 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 
 - the map layers are taken as they are, without the flags, buildings and
   roads, which are placed again through the port's own network;
-- buildings keep their owner, finished state, worker inside, claim order,
-  the headquarters' reserve, stocks and soldiers; sites keep the materials
-  built in and lying there (materials on their way are ordered again);
+- buildings keep their owner, finished state, worker, claim order, the
+  headquarters' reserve, stocks and soldiers; sites keep the materials built
+  in and lying there (materials on their way are ordered again);
 - wares lying at flags stay there and find their destinations again; a
   ware being carried is put down at the nearer end of its carrier's road;
 - soldiers and builders walking the roads go back into a storehouse;
@@ -108,5 +244,8 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - every road gets a carrier at once (none is taken from a storehouse);
 - land is worked out again by the port's rules;
 - other figures under way (workers out, soldiers in the field, geologists,
-  scouts), requests, statistics and the computer players' state are not
-  carried over yet.
+  scouts), requests, statistics, letters, windows and the computer players'
+  state are not carried over yet.
+
+The port's own saved games are a different format: see
+[savegame.md](savegame.md).
