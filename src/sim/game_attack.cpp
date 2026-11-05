@@ -161,34 +161,27 @@ void Game::interceptAttackers() {
             }
         }
         if (!other) continue;
+        // The one that found the other (x) stops and waits; the one found
+        // (y) walks onto its node and, as in the game, fights as side 0 and
+        // strikes first.
         Figure& x = figures_.at(static_cast<u16>(i));
         Figure& y = figures_.at(static_cast<u16>(*other));
         x.path.clear();  // stops after its step and waits
         x.hunter = static_cast<u16>(*other);
-        x.state = FigureState::Fighting;
-        x.workTimer = kFightRoundSteps;
-        x.task = 0;
+        x.task = x.state == FigureState::Attacking ? kFieldAttacker : 0;
+        x.state = FigureState::Defending;
         y.hunter = static_cast<u16>(i);
-        if (y.state == FigureState::Attacking) y.task = kFieldAttacker;
-        y.state = FigureState::Defending;
+        y.state = FigureState::Fighting;
+        y.workTimer = kFightRoundSteps;
+        y.task = 0;
         std::vector<Dir> step;
         for (int d = 0; d < kDirections; ++d)
             if (world_.neighbour(y.pos, static_cast<Dir>(d)) == x.pos) step.push_back(static_cast<Dir>(d));
         step.resize(std::min<std::size_t>(step.size(), 1));
         setPath(figures_, y, step);
     }
-    // Interceptors follow the attacker they were sent for.
-    if (tick_ % 8 == 0)
-        for (std::size_t i = 0; i < figures_.all().size(); ++i) {
-            Figure& f = figures_.at(static_cast<u16>(i));
-            if (!freeInField(f) || f.state != FigureState::Defending) continue;
-            const Figure* t = static_cast<std::size_t>(f.target) < figures_.all().size() ? &figures_.all()[static_cast<std::size_t>(f.target)] : nullptr;
-            if (!t || !freeInField(*t) || t->player == f.player) {
-                interceptorHome(f);
-                continue;
-            }
-            if (auto p = offRoadPath(f.pos, t->pos, 40)) setPath(figures_, f, *p);
-        }
+    // Interceptors follow the attacker they were sent for one node at a time
+    // (interceptorStep, each time they arrive at a node).
     // New interceptors.
     for (std::size_t i = 0; i < figures_.all().size(); ++i) {
         Figure& a = figures_.at(static_cast<u16>(i));
@@ -256,6 +249,45 @@ bool Game::attackerNear(const Figure& d) const {
     return false;
 }
 
+// An interceptor at a node, after its attacker (the game's chase): one step
+// toward it, trying the direction straight at it, then d+1, d+4, d+3, d+2,
+// d+5. With its attacker gone it takes another free attacker within 8
+// nodes, or goes home.
+void Game::interceptorStep(Figure& f) {
+    const Figure* t = static_cast<std::size_t>(f.target) < figures_.all().size() ? &figures_.all()[static_cast<std::size_t>(f.target)] : nullptr;
+    if (!t || !t->used || !freeInField(*t) || friends(t->player, f.player) || t->state != FigureState::Attacking) {
+        int best = 9, pick = -1;
+        for (std::size_t j = 0; j < figures_.all().size(); ++j) {
+            const Figure& o = figures_.all()[j];
+            if (!o.used || o.state != FigureState::Attacking || !freeInField(o) || friends(o.player, f.player)) continue;
+            const int d = world_.distance(o.pos, f.pos);
+            if (d < best) best = d, pick = static_cast<int>(j);
+        }
+        if (pick < 0) {
+            interceptorHome(f);
+            return;
+        }
+        f.target = pick;
+        t = &figures_.all()[static_cast<std::size_t>(pick)];
+    }
+    if (t->pos == f.pos) return;  // the meeting check pairs them
+    int straight = 0, nearest = 1 << 30;
+    for (int d = 0; d < kDirections; ++d) {
+        const int dist = world_.distance(world_.neighbour(f.pos, static_cast<Dir>(d)), t->pos);
+        if (dist < nearest) nearest = dist, straight = d;
+    }
+    static constexpr int kTry[6] = {0, 1, 4, 3, 2, 5};
+    for (int k : kTry) {
+        const Dir dir = static_cast<Dir>((straight + k) % kDirections);
+        const NodePos q = world_.neighbour(f.pos, dir);
+        if (!nodePassable(world_, q) || !landStepPossible(world_, f.pos, dir)) continue;
+        if ((world_.object(q) & 0xC000) == kObjectBuilding) continue;
+        figures_.walk(f, dir);
+        return;
+    }
+    interceptorHome(f);
+}
+
 void Game::interceptorHome(Figure& f) {
     f.target = -1;
     f.hunter = kNone;
@@ -306,10 +338,7 @@ void Game::soldierReady(u16 id, Figure& f) {
         case FigureState::Defending: {
             // An interceptor at the end of its way: on after its attacker.
             if (f.hunter == kNone && f.species == 2 && f.target >= 0) {
-                const Figure* t = static_cast<std::size_t>(f.target) < figures_.all().size() ? &figures_.all()[static_cast<std::size_t>(f.target)] : nullptr;
-                auto p = t && freeInField(*t) && t->player != f.player && !(t->pos == f.pos) ? offRoadPath(f.pos, t->pos, 40) : std::nullopt;
-                if (p && !p->empty()) figures_.go(f, *p);
-                else if (!t || !freeInField(*t)) interceptorHome(f);
+                interceptorStep(f);
                 return;
             }
             // A defender that won at the flag stays while an attacker of its
@@ -472,7 +501,7 @@ void Game::fightRound(u16 id, Figure& f) {
     Figure& d = figures_.at(f.hunter);
     const bool animated = animations_ != nullptr;
     // The defender first steps out to the flag (or walks up to meet the attacker).
-    if (d.distance > 0 || !d.path.empty() || f.distance > 0) return;
+    if (d.distance > 0 || !d.path.empty() || f.distance > 0 || !f.path.empty()) return;
     if (animated) {
         for (Figure* x : {&f, &d})
             if (x->animating) {

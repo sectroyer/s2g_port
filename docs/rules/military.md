@@ -144,7 +144,7 @@ The game's rules:
   at its node and the six around it, every node it walks onto, for an enemy
   soldier of the same kind. The two are paired: the one that looked stops,
   the one found walks onto its node, and they fight there (the one that
-  looked is side 0). Enemy attackers on their way meet each other the same
+  walked in is side 0 and strikes first). Enemy attackers on their way meet each other the same
   way. After the fight a winning attacker walks on to its target, a winning
   interceptor goes home (as does one whose attacker is gone).
 - **Capture:** with no defender left, the winner walks in through the door
@@ -187,8 +187,10 @@ The game's rules:
   steps; an attacker waiting its turn steps back off the flag the way it
   came (the game's waits on its way before the flag) and comes back when the
   fight there is over; meetings are looked for
-  every 2 steps at the node a soldier walks to, and interceptors re-plan
-  their way to the attacker every 8 steps; alliances (unlimited play's
+  every 2 steps at the node a soldier walks to; an interceptor chases its
+  attacker one node at a time, as in the game (the direction straight at it,
+  else d+1, d+4, d+3, d+2, d+5), and with its attacker gone takes another
+  free attacker within 8 nodes before it goes home; alliances (unlimited play's
   teams, a mission's alliance commands) count both ways.
 
 ## Burning

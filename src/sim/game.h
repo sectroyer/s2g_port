@@ -620,6 +620,7 @@ private:
     // Soldiers out in the field without an opponent: attackers and chasing interceptors.
     bool freeInField(const Figure& f) const;
     void interceptorHome(Figure& f);
+    void interceptorStep(Figure& f);
     // A soldier's task bit: an attacker that met an enemy in the field (it fights as side 1).
     static constexpr u8 kFieldAttacker = 0x80;
     // An attacker walking into a building it has won (taken on arrival).
