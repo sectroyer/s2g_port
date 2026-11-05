@@ -91,6 +91,10 @@ public:
     SDL_FPoint pictureSize(const ItemArchive& a, int index, const Palette* pal = nullptr);
     // A picture placed by its own origin at (x, y), as on the map, in player colour `color`.
     void sprite(const ItemArchive& a, int index, float x, float y, int color, const Palette* pal);
+    // A picture of the map archive placed by its origin.
+    void mapSprite(int index, float x, float y) {
+        if (map_ && mapPalette_) sprite(*map_, index, x, y, 128, mapPalette_);
+    }
     // A texture filling `r` (UI pixels).
     void texture(SDL_Texture* t, SDL_FRect r);
     // The size of an IO.DAT picture (0, 0 if there is none).
@@ -104,6 +108,7 @@ public:
     void line(float x0, float y0, float x1, float y1, int paletteIndex);
     void fill(SDL_FRect r, int paletteIndex);
     static constexpr int kTextYellow = 1;  // palette 1..4: yellow to orange
+    static constexpr int kTextRed = 136;   // red (the inventory's empty counts)
 
     // Tooltips (the game's texts for its buttons): a window names the
     // control at `r` while it draws; the one under the mouse is drawn by

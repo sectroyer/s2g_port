@@ -51,6 +51,13 @@ constexpr u16 kObjectBuilding = 0x4000;
 constexpr int kWareTypes = 31;
 constexpr int kJobTypes = 30;
 
+// The picture of each job in the map archive (2300 + value).
+inline int jobPicture(int job) {
+    static constexpr int kPicture[kJobTypes] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14,
+                                                15, 16, 17, 18, 19, 20, 26, 21, 22, 23, 24, 25, 28, 27, 29};
+    return 2300 + (job >= 0 && job < kJobTypes ? kPicture[job] : 0);
+}
+
 struct Inventory {
     std::array<int, kWareTypes> wares{};
     std::array<int, kJobTypes> people{};

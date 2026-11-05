@@ -362,3 +362,27 @@ campaign a type not allowed yet shows io170. The help button takes the
 last place of the left column, (18, h − 68); a help line along the bottom
 names what the pointer is over. *In the port* each icon has its count
 under it (sites in brackets).
+
+## The inventory
+
+The window is 167×370, titled *Inventory* (148), and shows the stock of all
+the player's storehouses together: either the 31 wares, in their own order,
+or the 30 jobs, in the game's order of job numbers (strings 120 + job):
+0, 19, 20, 1, 3, 5, 2, 6, 4, 7, 13, 14, 8, 9, 10, 12, 11, 15, 18, 16, 17,
+28, 21, 27, 29, then the five soldier ranks 22–26.
+
+Items sit in blocks of nine, 80 pixels high: a row of four (x = 14 + 28k)
+over a row of five 40 lower (x = 28k). Each is a 28×40 box from (15, 21)
+plus that place. Its pictures come from the map archive and are drawn by
+their origin inside the item panel (which starts at (11, 22)), at the box
+plus (0, −8): first the frame 2298, then the ware (2200 + the ware table's
+graphic) or the job (2300 + the job table's picture), then the count's
+plate 2299 18 lower. The count is right-aligned 12 pixels in and 15 down,
+yellow, or red when there is none. Pointing at an item puts its name on
+the help line at (12, 306).
+
+At the bottom (h − 47): the help button (io207, 30×32, at x = 16) and the
+wares/people switch (io066, 64×32, at x = 50, tooltip 502).
+
+Job pictures follow the job numbers, except for jobs 21–28: scout and
+the ranks are 2326, 2321–2325, and 27, 28 are swapped (2328, 2327).

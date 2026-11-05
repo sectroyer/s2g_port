@@ -20,7 +20,6 @@ constexpr int kIconGeologist = 20; // a settler: send a geologist
 constexpr int kIconScout = 96;     // a scout: send scouts
 constexpr int kIconPeople = 20;    // the same settler: the people page
 constexpr int kIconHelp = 225;    // IO.DAT: a question mark
-constexpr int kJobIcons = 2300;    // map archive: one picture per job
 // The reserve page: the ranks' pictures on their background (map archive),
 // less and more (IO.DAT) on red and green buttons.
 constexpr int kRankBack = 2298, kRankIcons = 2321, kIconMore = 138, kIconLess = 139, kBackRed = 2, kBackGreen2 = 6;
@@ -168,7 +167,7 @@ void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const Te
                 if (set & Building::kStoreOut) ui.ioIcon(kMarkOut, {cx + 38, cy, 12, 12});
                 if (set & Building::kStoreNot) ui.ioIcon(kMarkNot, {cx + 38, cy + 10, 12, 12});
                 if (page_ == 0) ui.wareIcon(i, {cx, cy, 20, kLine});
-                else ui.mapIcon(kJobIcons + i, {cx, cy, 20, kLine});
+                else ui.mapIcon(jobPicture(i), {cx, cy, 20, kLine});
                 ui.text(cx + 22, cy + 4, std::to_string(page_ == 0 ? b.stock.wares[k] : b.stock.people[k]), Ui::FontSize::Small);
             }
         } else if (info.military()) {

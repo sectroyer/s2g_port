@@ -225,7 +225,7 @@ struct Options {
     bool midiMusic = false;       // the songs even when the CD's music is there
     std::optional<SDL_FPoint> pointer;  // --pointer X,Y
     int world = -1;               // start the world campaign's continent N (0 Europe .. 8 Japan)
-    std::string openWindow;    // open a window by name (for screenshots): menu, inventory, ships, expedition, buildings, productivity, wares
+    std::string openWindow;    // open a window by name (for screenshots): menu, inventory, people, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
     bool music = true;
@@ -790,6 +790,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             if (b.used && b.player != 0 && !app->action.isOpen() && app->game->attackersAvailable(0, {b.pos[0], b.pos[1]}) > 0)
                 app->action.openAttack(*app->game, 0, {b.pos[0], b.pos[1]}, 40, 40);
     if (opts->openWindow == "inventory") app->inventory.open();
+    if (opts->openWindow == "people") app->inventory.open(1);
     if (opts->openWindow == "ships") app->shipList.open();
     if (opts->openWindow == "post") app->post.open();
     if (opts->openWindow == "expedition") app->expedition.open(0);
@@ -2131,7 +2132,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             statLeaders[static_cast<std::size_t>(p)] = l;
         }
         app->stats.draw(*app->ui, *app->game, 0, &app->texts, statLeaders, uw, uh);
-        app->inventory.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
+        app->inventory.draw(*app->ui, *app->game, 0, &app->texts, &app->names, uw, uh);
         app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, &app->names, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);

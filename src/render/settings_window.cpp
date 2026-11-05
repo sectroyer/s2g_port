@@ -10,7 +10,7 @@ namespace {
 
 constexpr int kBackStone = 0;  // the game's windows' buttons: grey stone
 // IO icons (ioNNN = IO.DAT NNN + 18).
-constexpr int kIconHelp = 225, kIconDefault = 191;  // io207, io173 ("Use default values", 543)
+constexpr int kIconDefault = 191;  // io173 ("Use default values", 543)
 constexpr int kTipDefault = 543;
 
 std::string gameName(const TextArchive* names, std::size_t i) {

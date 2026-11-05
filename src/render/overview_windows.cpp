@@ -14,7 +14,6 @@ namespace {
 // use grey stone, the options green (kBackOptions), the volume bars a
 // green fill.
 constexpr int kBackGreen = 0, kBackStone = 0, kBackOptions = 6;
-constexpr int kJobIcons = 2300;  // map archive: one picture per job
 
 std::string gameText(const TextArchive* t, std::size_t i) {
     if (t && i < t->strings.size() && t->strings[i]) return *t->strings[i];
@@ -66,30 +65,49 @@ std::optional<MainMenuWindow::Item> MainMenuWindow::click(float x, float y, floa
     return std::nullopt;
 }
 
-void InventoryWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh) {
+SDL_FPoint InventoryWindow::item(int i) {
+    const int block = i / 9, k = i % 9;
+    const int x = k >= 4 ? 28 * (k - 4) : 28 * k + 14, y = 80 * block + (k >= 4 ? 40 : 0);
+    return {static_cast<float>(x + 15), static_cast<float>(y + 21)};
+}
+
+// Each item: a frame, the ware's or job's picture and its count under it
+// (red when none), in the game's order of the people; pointing at one
+// names it on the help line.
+void InventoryWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
     if (!open_) return;
+    static constexpr int kPeopleOrder[kJobTypes] = {0,  19, 20, 1,  3,  5,  2,  6,  4,  7,  13, 14, 8,  9,  10,
+                                                    12, 11, 15, 18, 16, 17, 28, 21, 27, 29, 22, 23, 24, 25, 26};
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 148), this);
-    ui.helpButton(f, 1010);  // the game's help
     Inventory total;
     for (const Building& b : game.buildings())
         if (b.used && b.finished && b.player == viewer && buildingType(b.type).category() == 2) {
             for (std::size_t k = 0; k < total.wares.size(); ++k) total.wares[k] += b.stock.wares[k];
             for (std::size_t k = 0; k < total.people.size(); ++k) total.people[k] += b.stock.people[k];
         }
-    const float x0 = f.x + Ui::kSideWidth + 6, y0 = f.y + Ui::kTitleHeight + 6;
     const int n = page_ == 0 ? kWareTypes : kJobTypes;
     for (int i = 0; i < n; ++i) {
-        float cx = x0 + static_cast<float>(i % 4) * 52, cy = y0 + static_cast<float>(i / 4) * 22;
-        const auto k = static_cast<std::size_t>(i);
-        if (page_ == 0) ui.wareIcon(i, {cx, cy, 20, 22});
-        else ui.mapIcon(kJobIcons + i, {cx, cy, 20, 22});
-        ui.text(cx + 22, cy + 4, std::to_string(page_ == 0 ? total.wares[k] : total.people[k]), Ui::FontSize::Small);
+        const SDL_FPoint p = item(i);
+        // The pictures are drawn in the item panel (from (11, 22)), 8 higher.
+        const float x = f.x + 11 + p.x, y = f.y + 22 + p.y - 8;
+        const int what = page_ == 0 ? i : kPeopleOrder[i];
+        const auto k = static_cast<std::size_t>(what);
+        ui.mapSprite(2298, x, y);
+        ui.mapSprite(page_ == 0 ? 2250 + wareGraphic(what) : jobPicture(what), x, y);
+        ui.mapSprite(2299, x, y + 18);
+        const int count = page_ == 0 ? total.wares[k] : total.people[k];
+        const std::string label = std::to_string(count);
+        ui.text(x + 12 - ui.textWidth(label, Ui::FontSize::Small), y + 15, label, Ui::FontSize::Small, count ? Ui::kTextYellow : Ui::kTextRed);
+        ui.tip({f.x + p.x, f.y + p.y, 28, 40}, gameText(names, static_cast<std::size_t>(page_ == 0 ? what : 120 + what)));
     }
+    ui.helpButtonAt({f.x + 16, f.y + f.h - 47, 30, 32}, 1010);  // the game's help
     SDL_FRect r = pageButton(f);
-    ui.button(r, kBackGreen);
-    if (page_ == 0) ui.ioIcon(20, r);  // a settler: the people
-    else ui.wareIcon(1, r);
+    ui.button(r, 0);
+    ui.ioIcon(84, r);  // io066
+    ui.tip(r, gameText(texts, 502));
+    const std::string tip = ui.currentTip();
+    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + 306, tip, Ui::FontSize::Small);
 }
 
 void InventoryWindow::click(float x, float y, float sw, float sh, bool* inside) {
@@ -548,7 +566,7 @@ void ShipListWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchiv
     auto item = [&](bool ware, int i, int n) {
         float cx = x0 + static_cast<float>(k % 4) * 56, cy = y + static_cast<float>(k / 4) * 22;
         if (ware) ui.wareIcon(i, {cx, cy, 20, 22});
-        else ui.mapIcon(2300 + i, {cx, cy, 20, 22});
+        else ui.mapIcon(jobPicture(i), {cx, cy, 20, 22});
         ui.text(cx + 22, cy + 4, std::to_string(n), Ui::FontSize::Small);
         ++k;
     };

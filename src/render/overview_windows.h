@@ -300,19 +300,23 @@ private:
 };
 
 // The inventory: wares or people in all of the player's storehouses
-// together.
+// together (the game's layout: 167 x 370, the items in blocks of nine, a
+// row of four over a row of five; the help and wares/people buttons at the
+// bottom over a help line).
 class InventoryWindow : public Movable {
 public:
-    void open() { open_ = true, page_ = 0; }
+    void open(int page = 0) { open_ = true, page_ = page; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
-    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);
+    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, const TextArchive* names, float sw, float sh);
     void click(float x, float y, float sw, float sh, bool* inside);
+    // Where item `i` sits in the window (28 x 40, from its top-left).
+    static SDL_FPoint item(int i);
 
 private:
-    static constexpr float kW = 240, kH = 270;
+    static constexpr float kW = 167, kH = 370;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    static SDL_FRect pageButton(SDL_FRect f) { return {f.x + Ui::kSideWidth + 6, f.y + f.h - Ui::kBottomHeight - 38, 36, 34}; }
+    static SDL_FRect pageButton(SDL_FRect f) { return {f.x + 50, f.y + f.h - 47, 64, 32}; }
     bool open_ = false;
     int page_ = 0;  // 0 wares, 1 people
 };
