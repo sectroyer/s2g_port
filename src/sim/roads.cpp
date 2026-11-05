@@ -149,10 +149,15 @@ void updateBuildQualityNeighbourhood(World& w, NodePos p) {
     // Node first, then NW, NE, E, SE, SW, W (the order the game uses).
     updateBuildQuality(w, p);
     NodePos c = w.neighbour(p, Dir::NorthWest);
+    std::array<NodePos, 7> done{p};
     for (int d = 0; d < kDirections; ++d) {
         updateBuildQuality(w, c);
+        done[static_cast<std::size_t>(d + 1)] = c;
         c = w.neighbour(c, static_cast<Dir>(d));
     }
+    // Then the nodes whose south-east neighbour is one of these: what they
+    // can take depends on whether that neighbour may now have a flag.
+    for (NodePos q : done) updateBuildQuality(w, w.neighbour(q, Dir::NorthWest));
 }
 
 void placeRoad(World& w, NodePos from, const std::vector<Dir>& steps, RoadType type) {
@@ -181,8 +186,12 @@ bool placeFlag(World& w, NodePos p, u16 id) {
 void updateBuildQualityAround(World& w, NodePos p, int radius) {
     // Bounding rows/columns around p; quality of a node only depends on
     // nodes within 2 steps, so this region covers every change.
-    for (int dy = -radius; dy <= radius; ++dy)
-        for (int dx = -radius; dx <= radius; ++dx) updateBuildQuality(w, w.wrap(p.x + dx, p.y + dy));
+    // Twice: a node's sizes depend on whether its south-east neighbour may
+    // take a flag, which this update may have just changed (rows further
+    // down are only done after it in the first pass).
+    for (int pass = 0; pass < 2; ++pass)
+        for (int dy = -radius; dy <= radius; ++dy)
+            for (int dx = -radius; dx <= radius; ++dx) updateBuildQuality(w, w.wrap(p.x + dx, p.y + dy));
 }
 
 }  // namespace s2

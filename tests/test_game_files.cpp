@@ -692,3 +692,72 @@ TEST_CASE("game: a game saved by the original game carries on" * doctest::test_s
     MESSAGE("after 3000 steps: " << after << " buildings");
     CHECK(after > 300);
 }
+
+TEST_CASE("game: in the first mission a hut can go wherever the action window offers one" * doctest::test_suite("game_tables")) {
+    REQUIRE_GAME_DIR(vfs);
+    auto script = parseRtx(vfs->read("DATA/MISSIONS/MIS_0000.RTX"));
+    int mapNo = -1;
+    for (const auto& c : script)
+        if (c.name == "GLOBAL_SET_MAP") mapNo = c.arg(0);
+    char path[40];
+    std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", mapNo);
+    MapFile m = parseMap(vfs->read(path));
+    int refused = 0, offered = 0;
+    for (int y = 0; y < m.height; ++y)
+        for (int x = 0; x < m.width; ++x) {
+            Game g(m, 4);
+            g.startMission(script);
+            g.tick();
+            REQUIRE(g.buildingAllowed(0, 0));  // a woodcutter: a hut, like the forester
+            const NodePos p{x, y};
+            if (g.world().owner(p) != 0 || !g.buildingFits(p, 0)) continue;
+            ++offered;
+            const std::size_t before = g.buildings().size();
+            g.submit(cmd::PlaceBuilding{0, p, 0});
+            g.tick();
+            if (g.buildings().size() == before) {
+                if (refused < 5) MESSAGE("refused at " << x << "," << y);
+                ++refused;
+            }
+        }
+    MESSAGE(offered << " offered, " << refused << " refused");
+    CHECK(refused == 0);
+}
+
+TEST_CASE("game: after flags and buildings are placed, every spot offered for a hut can take its flag" * doctest::test_suite("game_tables")) {
+    REQUIRE_GAME_DIR(vfs);
+    auto script = parseRtx(vfs->read("DATA/MISSIONS/MIS_0000.RTX"));
+    int mapNo = -1;
+    for (const auto& c : script)
+        if (c.name == "GLOBAL_SET_MAP") mapNo = c.arg(0);
+    char path[40];
+    std::snprintf(path, sizeof path, "DATA/MAPS/MISS%03d.WLD", mapNo);
+    MapFile m = parseMap(vfs->read(path));
+    Game g(m, 4);
+    g.startMission(script);
+    g.tick();
+    int stale = 0, flags = 0;
+    for (int y = 0; y < m.height; y += 1)
+        for (int x = (y * 3) % 4; x < m.width; x += 4) {
+            if (g.world().owner({x, y}) != 0 || !flagAllowed(g.world(), {x, y})) continue;
+            if ((x + y) % 3 == 0) {
+                // Now and then a building instead (its flag included).
+                if (!g.buildingFits({x, y}, 0) || !g.addBuildingForTesting(0, {x, y}, 0, false)) continue;
+            } else if (!g.networkForTesting().addFlag({x, y}, 0)) {
+                continue;
+            }
+            ++flags;
+            for (int qy = 0; qy < m.height; ++qy)
+                for (int qx = 0; qx < m.width; ++qx) {
+                    const NodePos p{qx, qy};
+                    if (g.world().owner(p) != 0 || !g.buildingFits(p, 0)) continue;
+                    const NodePos se = g.world().neighbour(p, Dir::SouthEast);
+                    if (!g.network().flagAt(se) && !flagAllowed(g.world(), se)) {
+                        if (stale < 5) MESSAGE("hut offered at " << qx << "," << qy << " but no flag can go at its south-east, after a flag at " << x << "," << y);
+                        ++stale;
+                    }
+                }
+        }
+    MESSAGE(flags << " flags placed, " << stale << " stale spots");
+    CHECK(stale == 0);
+}
