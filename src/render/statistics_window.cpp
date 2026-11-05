@@ -13,12 +13,12 @@ namespace {
 constexpr int kBackGreen = 0, kBackStone = 0;  // the game's windows: grey stone
 // IO.DAT icons of the statistics, in Stat order.
 constexpr std::array<int, kStats> kStatIcon = {167, 168, 169, 170, 171, 172, 173, 217};
-// The time spans, as the samples cover them (40 samples, 180 steps each at
-// the finest scale; about 20 steps a second at normal speed).
-constexpr std::array<const char*, kStatScales> kScaleLabel = {"15 m", "1 h", "4 h", "16 h"};
 // One ware shown for each transport group, and the colour of its line.
-constexpr std::array<int, kTransportGroups> kGroupWare = {0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 20, 28, 30};
-constexpr std::array<int, kTransportGroups> kGroupColour = {129, 133, 137, 141, 145, 149, 153, 157, 61, 31, 71, 21, 41, 181};
+// (food and weapons have the game's own pictures, io062 and io093: given as -IO index)
+constexpr std::array<int, kTransportGroups> kGroupWare = {0, 1, 2, -80, 9, 10, 11, 12, 13, 14, 15, 20, -111, 30};
+// The colour of each group's line (the game's group table).
+constexpr std::array<int, kTransportGroups> kGroupColour = {128, 4, 58, 45, 109, 141, 121, 61, 27, 138, 41, 105, 143, 96};
+constexpr SDL_FRect kDeselectAll{50, 264, 30, 28};  // io088, "Deselect all" (146)
 
 bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
 
@@ -29,12 +29,14 @@ bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y 
 // time spans; the ware statistics keep the port's layout.
 SDL_FRect StatisticsWindow::frame(float sw, float sh) const {
     if (!wares_) return moved({std::max(4.0f, (sw - 252) / 2), std::max(4.0f, (sh - 336) / 2), 252, 336});
+    if (wares_) return moved({std::max(4.0f, (sw - 252) / 2), std::max(4.0f, (sh - 310) / 2), 252, 310});
     float h = Ui::kTitleHeight + 6 + kGraphH + 8 + 2 * 30 + 4 + 22 + 6 + Ui::kBottomHeight;
     return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
 }
 
 SDL_FRect StatisticsWindow::graph(SDL_FRect f) const {
     if (!wares_) return {f.x + 11, f.y + 84, 230, 160};
+    if (wares_) return {f.x + 11, f.y + 24, 230, 160};
     return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6, f.w - 2 * Ui::kSideWidth - 12, kGraphH};
 }
 
@@ -45,12 +47,14 @@ SDL_FRect StatisticsWindow::statButton(SDL_FRect f, int i) const {
 }
 
 SDL_FRect StatisticsWindow::groupButton(SDL_FRect f, int i) const {
+    return {f.x + 18 + 31.0f * static_cast<float>(i % 7), f.y + 193 + 35.0f * static_cast<float>(i / 7), 30, 30};
     SDL_FRect g = graph(f);
     return {g.x + static_cast<float>(i % 7) * 32, g.y + g.h + 8 + static_cast<float>(i / 7) * 30, 30, 28};
 }
 
 SDL_FRect StatisticsWindow::scaleButton(SDL_FRect f, int i) const {
     if (!wares_) return {f.x + 51 + 45.0f * static_cast<float>(i), f.y + 288, 43, 28};
+    if (wares_) return {f.x + 82 + 38.0f * static_cast<float>(i), f.y + 264, 36, 28};
     SDL_FRect g = graph(f);
     return {g.x + static_cast<float>(i) * 48, g.y + g.h + 8 + 2 * 30 + 4, 44, 22};  // (room for the help button)
 }
@@ -60,7 +64,7 @@ void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArch
     SDL_FRect f = frame(sw, sh);
     const std::size_t title = wares_ ? 178 : 185;
     ui.window(f, texts && title < texts->strings.size() && texts->strings[title] ? *texts->strings[title] : std::string(), this);
-    if (wares_) ui.helpButton(f, 1001);  // the game's help
+    if (wares_) ui.helpButtonAt({f.x + 18, f.y + 262, 30, 32}, 1001);  // the game's help
     else ui.helpButtonAt({f.x + 18, f.y + 288, 30, 32}, 1003);
     auto gameText = [&](std::size_t i) { return texts && i < texts->strings.size() && texts->strings[i] ? *texts->strings[i] : std::string(); };
     if (!wares_) {
@@ -117,15 +121,23 @@ void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArch
             SDL_FRect r = groupButton(f, gr);
             const bool on = groups_ >> gr & 1;
             ui.button(r, on ? kBackGreen : kBackStone, on);
-            ui.wareIcon(kGroupWare[static_cast<std::size_t>(gr)], r);
-            if (on) ui.fill({r.x + 2, r.y + r.h - 4, r.w - 4, 2}, kGroupColour[static_cast<std::size_t>(gr)]);
+            const int ware = kGroupWare[static_cast<std::size_t>(gr)];
+            if (ware < 0) ui.ioIcon(-ware, r);
+            else ui.wareIcon(ware, r);
+            ui.fill({r.x, r.y - 5, r.w, 4}, kGroupColour[static_cast<std::size_t>(gr)]);  // the group's line colour
+        }
+        {
+            const SDL_FRect r{f.x + kDeselectAll.x, f.y + kDeselectAll.y, kDeselectAll.w, kDeselectAll.h};
+            ui.button(r, kBackStone);
+            ui.ioIcon(106, r);
+            ui.tip(r, gameText(146));
         }
         for (int i = 0; i < kStatScales; ++i) {
             SDL_FRect r = scaleButton(f, i);
             const bool on = scale_ == i;
             ui.button(r, on ? kBackGreen : kBackStone, on);
-            const char* label = kScaleLabel[static_cast<std::size_t>(i)];
-            ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + 5, label);
+            const std::string label = gameText(static_cast<std::size_t>(310 + i));
+            ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 9, label, Ui::FontSize::Small);
         }
         return;
     }
@@ -193,6 +205,7 @@ void StatisticsWindow::click(float x, float y, float sw, float sh, bool* inside)
     if (wares_) {
         for (int gr = 0; gr < kTransportGroups; ++gr)
             if (hit(groupButton(f, gr), x, y)) groups_ = static_cast<u16>(groups_ ^ (1u << gr));
+        if (hit({f.x + kDeselectAll.x, f.y + kDeselectAll.y, kDeselectAll.w, kDeselectAll.h}, x, y)) groups_ = 0;
         return;
     }
     for (int i = 0; i < kStats; ++i)

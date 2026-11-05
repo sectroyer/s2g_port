@@ -56,3 +56,11 @@ of the player's colour with "#1", "Comp" or "---" for a player that is
 out), the graph at (11, 84), the eight statistic buttons at (18 + 27 i,
 250) 26 × 30 (io149..155, io199; texts 520..527), the four time spans at
 (51 + 45 i, 288) 43 × 28 (texts 310..313) and the help button at (18, 288).
+
+The ware statistics window is the game's too (title 178, 252 × 310): the
+graph at (11, 24), the 14 transport groups in two rows of seven at (18 +
+31 i, 193 + 35 row) 30 × 30 (each group's picture, NAMES 180 + group, a
+4-pixel strip of its line colour above it: 128, 4, 58, 45, 109, 141, 121,
+61, 27, 138, 41, 105, 143, 96), "Deselect all" (io088, 146) at (50, 264),
+the time spans at (82 + 38 i, 264) 36 × 28 and the help button at (18,
+262).
