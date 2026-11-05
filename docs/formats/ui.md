@@ -234,6 +234,12 @@ bottom; with a gate, *Continue* and *Enter gate* (145) side by side
 (150 pixels left and 50 right of the centre). Without a picture the window
 is 500×300.
 
+
+The diary has two more forms in the game: 500 × 300 without the picture,
+and Continue with a second button "Enter gate" (145). A mission event never
+asks for them (the event's field for it is set by no script command), so
+mission messages always come in the large form with Continue alone.
+
 ## The activity window
 
 A click on a node of the player's land opens the activity window (156) in
