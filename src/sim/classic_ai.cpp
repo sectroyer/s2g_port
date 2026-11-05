@@ -760,8 +760,10 @@ struct ClassicAccess {
     // Military strength of the others within r.
     int enemyStrength(NodePos p, int r) const {
         int n = 0;
+        const u8 land = g.landAt(w.wrap(p.x, p.y));  // the game floods within one land region
         for (const Building& x : g.buildings_) {
             if (!x.used || g.friends(x.player, me()) || w.distance(nodeOf(x), p) > r) continue;
+            if (g.landAt(nodeOf(x)) != land) continue;
             switch (x.type) {
                 case 24: n += 12; break;
                 case 25: n += 1; break;
@@ -873,6 +875,7 @@ struct ClassicAccess {
             const int radius = x.f[4] ? x.f[4] : P(166);
             clearMarks();
             mark(origin) = 1;
+            const u8 land = g.landAt(w.wrap(origin.x, origin.y));
             std::vector<NodePos> found, frontier{w.wrap(origin.x, origin.y)};
             for (int k = 1; k <= radius && found.size() < 20 && !frontier.empty(); ++k) {
                 std::vector<NodePos> next;
@@ -881,6 +884,10 @@ struct ClassicAccess {
                     for (int i = 0; i < 6 && found.size() < 20; ++i) {
                         q = step(q, i);
                         if (mark(q)) continue;
+                        if (g.landAt(q) != land) {  // the game's flood stays in the origin's region
+                            mark(q) = 1;
+                            continue;
+                        }
                         const BuildQuality b = bq(q);
                         if (owner(q) == me() || b < BuildQuality::Hut || b == BuildQuality::Mine) {
                             mark(q) = 1;
@@ -909,6 +916,7 @@ struct ClassicAccess {
                     const int cx = sx + dx, cy = sy + dy;
                     if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h) continue;
                     if (owner({8 * cx + 4, 8 * cy + 4}) == me()) continue;
+                    if (g.landAt(w.wrap(8 * cx + 4, 8 * cy + 4)) != g.landAt(w.wrap(origin.x, origin.y))) continue;  // same continent
                     const ClassicMapCell& c = map.at(cx, cy);
                     const int v = x.f[2] == 0 ? c.gold : x.f[2] == 1 ? c.iron : c.coal;
                     int score = 0;

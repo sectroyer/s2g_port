@@ -113,8 +113,9 @@ in (or working for) its building.
 ## In the port
 
 *Approximations:*
-- "Same land" (island) checks are left out; mission no-build zones are not
-  used.
+- The "same land" checks use the port's land regions (worked out from the
+  terrain, as the game's region layer); a mission's barriers keep it from
+  building military buildings near the marked places.
 - A building counts as working when finished and occupied (military), with
   its worker or productive (others), or always (storehouses).
 - Roads, flags and placement go through the port's road network, so nodes
@@ -124,7 +125,7 @@ in (or working for) its building.
 - Its road searches avoid every object, decorations too (allowing removable
   decorations, as players' roads do, made it play clearly worse).
 - Attacks use the port's count of available soldiers; the bonus for a
-  building the attacker once owned is not used; there are no alliances.
+  building the attacker once owned is not used; alliances count both ways.
 
 The game's oddities are kept: the shortcut job always reports failure, and
 the "already planned" check matches placement jobs of *other* buildings.
