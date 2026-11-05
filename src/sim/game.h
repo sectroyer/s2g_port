@@ -342,6 +342,7 @@ public:
     void startMission(const std::vector<RtxCommand>& script);
     const MissionState& mission() const { return mission_; }
     std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
+    bool missionMessagePending() const { return !missionMessages_.empty(); }
     // Computer players a mission asks for (player numbers).
     const std::vector<int>& missionComputers() const { return missionComputers_; }
     // The leader (character 0..11) a mission gives a computer player, or -1.

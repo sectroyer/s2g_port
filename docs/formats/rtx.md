@@ -78,12 +78,13 @@ each watched event is checked, for the human player:
 - The map's own headquarters is kept: a SET_HOUSE for a headquarters the
   player already has is skipped.
 - The mission's stock replaces the usual start stock.
-- Messages appear one after another in a window.
+- Messages appear one after another in a window; the game is paused while
+  one is shown, and an event with a text waits until none is (as in the
+  game).
 
 *Approximations:*
 - Explored and contact use the player's fog of war (land seen).
 - People are counted in the storehouses only.
-- The game does not wait for an open message.
 - The graphics-set, barrier, alliance and free-play commands are ignored.
 
 ## Campaign

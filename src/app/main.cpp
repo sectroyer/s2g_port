@@ -2029,6 +2029,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
     if (app->paused) steps = 0;  // the clock runs on, the game does not
+    // A mission message stops the game until it is closed, as in the game.
+    if (app->messages.isOpen() || app->game->missionMessagePending()) steps = 0;
     // Faster: each step runs the game `speed` times; above 5 times the game
     // takes one step a frame.
     if (steps > 0 && app->speed > 5) steps = 1;
@@ -2036,6 +2038,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     for (int i = 0; i < steps; ++i) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
+        if (app->game->missionMessagePending()) break;  // shown before the game goes on
         if (app->sound && app->effectsOn) {
             const auto& v = app->view->visible();
             app->sound->ambient(v.trees, v.ducks, v.sheep, v.water, v.pigs);

@@ -164,7 +164,11 @@ bool Game::missionEventDone(MissionEvent& e) {
 // has come true shows its texts, allows its buildings, counts for its next
 // event, starts the events that follow (end events) and is no longer watched;
 // the final one wins the mission.
+// As in the game, a story text waits while another is shown (the game is
+// paused then): an event with a text stays watched until no message is
+// open. A message counts as open until the app has taken it.
 void Game::checkMission() {
+    bool open = !missionMessages_.empty();
     for (u8& slot : mission_.current) {
         if (slot == 0xFF) continue;
         MissionEvent* e = missionEvent(slot);
@@ -173,7 +177,11 @@ void Game::checkMission() {
             continue;
         }
         if (!missionEventDone(*e)) continue;
-        if (e->textA != -1) missionMessages_.push_back({e->textA, e->textB});
+        if (e->textA != -1) {
+            if (open) continue;
+            missionMessages_.push_back({e->textA, e->textB});
+            open = true;
+        }
         for (u8 t : e->enable)
             if (t != 0xFF && !allowed_[0][t & 31]) {
                 allowed_[0][t & 31] = true;
