@@ -384,9 +384,15 @@ public:
             io(a, radius), io(a, x), io(a, y);
         }
     };
+    // (The game's distance here: the square root of dx² + dy², rounded down,
+    // on the plain coordinates.)
     bool inBarrier(NodePos p) const {
-        for (const Barrier& b : barriers_)
-            if (world_.distance(p, world_.wrap(b.x, b.y)) < b.radius) return true;
+        for (const Barrier& b : barriers_) {
+            const long dx = p.x - b.x, dy = p.y - b.y, n = dx * dx + dy * dy;
+            long r = 0;
+            while ((r + 1) * (r + 1) <= n) ++r;
+            if (r < b.radius) return true;
+        }
         return false;
     }
     void setObjective(Objective o) { objective_ = o; }

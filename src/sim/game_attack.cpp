@@ -12,6 +12,25 @@ namespace s2 {
 
 namespace {
 
+// The game's ring walk: the nodes exactly `r` steps from `centre`, from the
+// corner `r` steps north-west, each looked at before the next step (east,
+// south-east, south-west, west, north-west, north-east, `r` steps each).
+template <typename F>
+void walkRing(const World& w, NodePos centre, int r, F&& f) {
+    NodePos p = centre;
+    for (int i = 0; i < r; ++i) p = w.neighbour(p, Dir::NorthWest);
+    for (int d = 0; d < kDirections; ++d)
+        for (int k = 0; k < r; ++k) {
+            f(p);
+            p = w.neighbour(p, static_cast<Dir>(d));
+        }
+}
+
+}  // namespace
+
+
+namespace {
+
 
 int rankOf(const Figure& f) { return std::clamp(static_cast<int>(f.job) - kFirstSoldierJob, 0, 4); }
 
@@ -32,16 +51,18 @@ void Game::attack(const cmd::Attack& a) {
     if (!targetFlag) return;
     // The attacker's occupied military buildings in rings 2..47 around the
     // target, nearest first.
-    std::vector<std::pair<int, std::size_t>> from;
-    for (std::size_t i = 0; i < buildings_.size(); ++i) {
-        const Building& b = buildings_[i];
-        if (!b.used || !b.finished || !b.occupied || b.player != a.player || !buildingType(b.type).military()) continue;
-        int d = world_.distance({b.pos[0], b.pos[1]}, tp);
-        if (d >= 2 && d <= kAttackRange) from.emplace_back(d, i);
-    }
-    std::stable_sort(from.begin(), from.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+    std::vector<std::size_t> from;
+    for (int r = 2; r <= kAttackRange; ++r)
+        walkRing(world_, tp, r, [&](NodePos q) {
+            const u16 o = world_.object(q);
+            if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return;
+            const Building& b = buildings_[o & 0x3FFF];
+            if (b.used && b.finished && b.occupied && b.player == a.player && buildingType(b.type).military() &&
+                std::find(from.begin(), from.end(), o & 0x3FFF) == from.end())  // (a small map's rings come round again)
+                from.push_back(o & 0x3FFF);
+        });
     int left = a.soldiers;
-    for (auto [dist, i] : from) {
+    for (std::size_t i : from) {
         if (left <= 0) break;
         Building& b = buildings_[i];
         const Flag* fl = network_.flag(b.flag);
@@ -75,14 +96,19 @@ void Game::attack(const cmd::Attack& a) {
 int Game::attackersAvailable(int player, NodePos target) const {
     NodePos tp = world_.wrap(target.x, target.y);
     int n = 0;
-    for (const Building& b : buildings_) {
-        if (!b.used || !b.finished || !b.occupied || b.player != player || !buildingType(b.type).military()) continue;
-        const int d = world_.distance({b.pos[0], b.pos[1]}, tp);
-        if (d < 2 || d > kAttackRange) continue;
-        int inside = 0;
-        for (int k : b.soldiers) inside += k;
-        if (inside >= 2) n += (inside - 1) * settings(player).military[kAttackers] / 100;
-    }
+    std::vector<u16> seen;
+    for (int r = 2; r <= kAttackRange; ++r)
+        walkRing(world_, tp, r, [&](NodePos q) {
+            const u16 o = world_.object(q);
+            if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return;
+            const Building& b = buildings_[o & 0x3FFF];
+            if (!b.used || !b.finished || !b.occupied || b.player != player || !buildingType(b.type).military()) return;
+            if (std::find(seen.begin(), seen.end(), o & 0x3FFF) != seen.end()) return;
+            seen.push_back(o & 0x3FFF);
+            int inside = 0;
+            for (int k : b.soldiers) inside += k;
+            if (inside >= 2) n += (inside - 1) * settings(player).military[kAttackers] / 100;
+        });
     return n;
 }
 
@@ -174,18 +200,12 @@ void Game::interceptAttackers() {
         const int defender = target.player;
         // The target first, then the rings around it.
         std::vector<u16> candidates{a.building};
-        NodePos p{target.pos[0], target.pos[1]};
-        p = world_.neighbour(p, Dir::NorthWest);
-        for (int r = 2; r < 12; ++r) {
-            p = world_.neighbour(p, Dir::NorthWest);
-            for (int d = 0; d < 6; ++d)
-                for (int k = 0; k < r; ++k) {
-                    p = world_.neighbour(p, static_cast<Dir>(d));
-                    if (world_.owner(p) != defender) continue;
-                    const u16 o = world_.object(p);
-                    if ((o & 0xC000) == kObjectBuilding && (o & 0x3FFF) < buildings_.size()) candidates.push_back(o & 0x3FFF);
-                }
-        }
+        for (int r = 2; r < 12; ++r)
+            walkRing(world_, {target.pos[0], target.pos[1]}, r, [&](NodePos q) {
+                if (world_.owner(q) != defender) return;
+                const u16 o = world_.object(q);
+                if ((o & 0xC000) == kObjectBuilding && (o & 0x3FFF) < buildings_.size()) candidates.push_back(o & 0x3FFF);
+            });
         for (u16 bi : candidates) {
             Building& b = buildings_[bi];
             if (!b.used || !b.finished || b.player != defender) continue;
