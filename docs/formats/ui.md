@@ -326,3 +326,15 @@ building's picture (30 × 32), its name and a bar of the type's productivity
 (70 × 12, coloured like the other bars). In a campaign a type not allowed
 yet shows io170 instead. A help line at (12, h − 34) names what the pointer
 is over.
+
+## Game over
+
+Title 561, 240 × 240: "Winner" (564), or "Winners" (565) with allies, at
+y 40; the portraits of the winner and its allies side by side in the middle
+(36 × 48 each from y 70, x from (240 − 36 n) / 2), each with an 8-pixel
+strip of the player's colour under it; Continue (562) at (50, 170) and End
+(563, red) at (50, 194), 140 × 22.
+
+The portraits come from the game's leader table (12 bytes per leader:
+nation, difficulty, picture name): leaders 0..11 (NAMES 250..261) show IO.DAT
+cast_30, 18, 19, 28, 23, 22, 21, 20, 27, 25, 29 and 24.

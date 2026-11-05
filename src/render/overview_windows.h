@@ -208,13 +208,15 @@ public:
     void open(int winner, int message = -1) { open_ = true, winner_ = winner, message_ = message; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
-    void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
+    // `leaders`: each player's leader (NAMES 250 + leader; -1 none), for the winners' portraits.
+    void draw(Ui& ui, const Game& game, const std::array<int, 7>& leaders, const TextArchive* texts, float sw, float sh);
     std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 260, kH = 130;
+    // The game's: 240 x 240.
+    static constexpr float kW = 240, kH = 240;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 40 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
+    static SDL_FRect button(SDL_FRect f, int i) { return {f.x + 50, f.y + 170 + 24.0f * static_cast<float>(i), 140, 22}; }
     bool open_ = false;
     int winner_ = -1, message_ = -1;
 };

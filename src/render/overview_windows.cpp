@@ -347,24 +347,39 @@ std::optional<cmd::Attack> AttackWindow::click(float x, float y, const Game& gam
 
 // Texts (ONGAME.ENG): 561 game over, 564 the winner, 349 "player %ld",
 // 562 go on playing, 563 end the game.
-void GameOverWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
+// The game over: "Winner" (564) or "Winners" (565) with the portraits of
+// the winner and its allies (36 x 48 each, side by side in the middle, a
+// strip of the player's colour under each), then Continue and End (red).
+void GameOverWindow::draw(Ui& ui, const Game& game, const std::array<int, 7>& leaders, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
-    SDL_FRect f = frame(sw, sh);
+    const SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 561), this);
+    auto centred = [&](float y, const std::string& t) { ui.text(f.x + (f.w - ui.textWidth(t)) / 2, y, t); };
     if (message_ >= 0) {
-        const std::string line = gameText(texts, static_cast<std::size_t>(message_));
-        ui.text(f.x + (f.w - ui.textWidth(line)) / 2, f.y + Ui::kTitleHeight + 12, line);
+        centred(f.y + 44, gameText(texts, static_cast<std::size_t>(message_)));
     } else if (winner_ >= 0) {
-        std::string who = gameText(texts, 349);
-        if (auto p = who.find("%ld"); p != std::string::npos) who.replace(p, 3, std::to_string(winner_ + 1));
-        const std::string line = gameText(texts, 564) + " " + who;
-        ui.text(f.x + (f.w - ui.textWidth(line)) / 2, f.y + Ui::kTitleHeight + 12, line);
+        // Each leader's portrait (IO.DAT cast_18..30, the game's leader table).
+        static constexpr int kPortrait[12] = {30, 18, 19, 28, 23, 22, 21, 20, 27, 25, 29, 24};
+        std::vector<int> winners;
+        for (const auto& hq : game.headquarters())
+            if (hq.player >= 0 && hq.player < 7 && (hq.player == winner_ || game.friends(winner_, hq.player)) &&
+                std::find(winners.begin(), winners.end(), hq.player) == winners.end())
+                winners.push_back(hq.player);
+        std::sort(winners.begin(), winners.end());
+        centred(f.y + 44, gameText(texts, winners.size() > 1 ? 565 : 564));
+        float x = f.x + (kW - 36.0f * static_cast<float>(winners.size())) / 2;
+        for (int p : winners) {
+            const int l = leaders[static_cast<std::size_t>(p)];
+            if (l >= 0 && l < 12) ui.ioIcon(233 + kPortrait[l], {x, f.y + 70, 36, 48});
+            ui.fill({x, f.y + 118, 36, 8}, 129 + 4 * p);
+            x += 36;
+        }
     }
     for (int i = 0; i < 2; ++i) {
-        SDL_FRect r = button(f, i);
-        ui.button(r, kBackGreen);
+        const SDL_FRect r = button(f, i);
+        ui.button(r, i == 0 ? kBackGreen : 2);
         const std::string label = gameText(texts, i == 0 ? 562 : 563);
-        ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + 6, label);
+        ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + 5, label);
     }
 }
 

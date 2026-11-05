@@ -2176,7 +2176,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             }
             app->gameOver.open(app->game->winner(), message);
         }
-        app->gameOver.draw(*app->ui, &app->texts, uw, uh);
+        std::array<int, 7> overLeaders{};
+        for (int p = 0; p < 7; ++p) {
+            int l = app->game->missionLeader(p);
+            if (l < 0) l = app->leaders[static_cast<std::size_t>(p)];
+            if (l < 0) l = 3 * (app->map.nation[static_cast<std::size_t>(p)] & 3) + p % 3;  // as unlimited play picks them
+            overLeaders[static_cast<std::size_t>(p)] = l;
+        }
+        app->gameOver.draw(*app->ui, *app->game, overLeaders, &app->texts, uw, uh);
         app->saveLoad.draw(*app->ui, &app->texts, uw, uh);
         std::array<int, 7> confirmNations{};
         for (std::size_t i = 0; i < 7; ++i) confirmNations[i] = app->map.nation[i] & 3;
