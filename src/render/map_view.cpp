@@ -983,30 +983,17 @@ std::optional<NodePos> MapView::nodeAtScreen(float sx, float sy, int screenW, in
 
 void MapView::drawBorders(int x0, int y0, int x1, int y1) {
     // Border stones (sprite 0 of the owner's nation archive, in the owner's
-    // colour): on every node of a territory that touches another owner's (or
-    // nobody's) node, and halfway along each edge between two such nodes of
-    // the same owner when a triangle beside the edge has a corner of someone
-    // else. (The influence layer's edge bits miss the edges whose outside
-    // triangle points up or down, so the edges are worked out here.)
-    auto ownerAt = [&](int x, int y) { return world_.owner({wrapX(x), wrapY(y)}); };
+    // colour), drawn like the game's terrain pass: for each border edge bit of
+    // a node (0x10 to E, 0x20 to SE, 0x40 to SW, see territory.cpp) three
+    // stones along the edge, at both ends and halfway, when the edge is seen.
     auto at = [&](int x, int y, int d) {
-        // Neighbour of unwrapped (x, y) in direction d (E, SE, SW, W, NW, NE).
-        const int l = (y & 1) ? x : x - 1;  // the column of the row below / above to the left
+        // Neighbour of unwrapped (x, y) in direction d (E, SE, SW).
+        const int l = (y & 1) ? x : x - 1;  // the column of the row below to the left
         switch (d) {
             case 0: return std::pair{x + 1, y};
             case 1: return std::pair{l + 1, y + 1};
-            case 2: return std::pair{l, y + 1};
-            case 3: return std::pair{x - 1, y};
-            case 4: return std::pair{l, y - 1};
-            default: return std::pair{l + 1, y - 1};
+            default: return std::pair{l, y + 1};
         }
-    };
-    auto onBorder = [&](int x, int y, u8 owner) {
-        for (int d = 0; d < kDirections; ++d) {
-            auto [nx, ny] = at(x, y, d);
-            if (ownerAt(nx, ny) != owner) return true;
-        }
-        return false;
     };
     auto stoneAt = [&](const Sprite* stone, SDL_FPoint p) {
         SDL_FRect dst{(p.x - static_cast<float>(stone->nx) - camX_) * zoom_, (p.y - static_cast<float>(stone->ny) - camY_) * zoom_,
@@ -1015,26 +1002,20 @@ void MapView::drawBorders(int x0, int y0, int x1, int y1) {
     };
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
-            const u8 owner = ownerAt(x, y);
-            if (owner >= 7 || hidden(x, y) || !onBorder(x, y, owner)) continue;
+            const NodePos n{wrapX(x), wrapY(y)};
+            const u8 edges = world_.influence(n) & 0x70;
+            const u8 owner = world_.owner(n);
+            if (!edges || owner >= 7 || hidden(x, y)) continue;
             SpriteCache* cache = nationCaches_[static_cast<std::size_t>(playerNation_[owner] & 3)].get();
             const Sprite* stone = cache ? cache->get(0, kPlayerColorBase + 4 * owner) : nullptr;
             if (!stone) continue;
             const SDL_FPoint a = nodePos(x, y);
-            stoneAt(stone, a);
-            // Edges towards E, SE, SW (each edge once); the corners beside each.
-            static constexpr int kBeside[3][2] = {{1, 5}, {0, 2}, {1, 3}};
             for (int d = 0; d < 3; ++d) {
+                if (!(edges & (0x10 << d))) continue;
                 auto [mx, my] = at(x, y, d);
-                if (ownerAt(mx, my) != owner || !onBorder(mx, my, owner)) continue;
-                bool edge = false;
-                for (int k : kBeside[d]) {
-                    auto [cx, cy] = at(x, y, k);
-                    edge |= ownerAt(cx, cy) != owner;
-                }
-                if (!edge) continue;
+                if (hidden(mx, my)) continue;
                 const SDL_FPoint b = nodePos(mx, my);
-                stoneAt(stone, {(a.x + b.x) / 2, (a.y + b.y) / 2});
+                for (int k = 0; k <= 2; ++k) stoneAt(stone, {a.x + (b.x - a.x) * k / 2, a.y + (b.y - a.y) * k / 2});
             }
         }
 }

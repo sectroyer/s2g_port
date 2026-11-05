@@ -54,6 +54,9 @@ public:
     u8 quality(NodePos p) const { return quality_[idx(p)]; }           // building quality + flag bits
     u8 shading(NodePos p) const { return shading_[idx(p)]; }           // 0..128, 64 = neutral
     u8 owner(NodePos p) const { return owner_[idx(p)]; }               // player 0..6, 7 = nobody
+    // A node on the territory's edge (bit 0x80 of the downward terrain byte,
+    // set by the border computation): no roads, flags or buildings there.
+    bool borderNode(NodePos p) const { return (terrainDown_[idx(p)] & 0x80) != 0; }
     u8 influence(NodePos p) const { return influence_[idx(p)]; }       // bits 0-3 strength, 4-6 border edges
     // Resources (map layer 11): bits 5-7 kind (0x20 water, 0x40 mountain, 0x80 fish),
     // bits 3-4 mountain resource (coal, iron, gold, granite), bits 0-2 amount.

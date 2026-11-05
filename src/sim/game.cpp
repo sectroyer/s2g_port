@@ -172,11 +172,11 @@ void Game::execute(const Command& c) {
             auto route = r.steps.empty() ? findRoadRoute(g.world_, g.network_.flag(*from)->pos, r.to, r.type)
                                          : std::optional<std::vector<Dir>>(r.steps);
             if (!route) return;
-            // Roads may only be built on the player's own land.
+            // Roads may only be built on the player's own land, off its edge.
             NodePos p = g.network_.flag(*from)->pos;
             for (Dir d : *route) {
                 p = g.world_.neighbour(p, d);
-                if (g.world_.owner(p) != r.player) return;
+                if (g.world_.owner(p) != r.player || g.world_.borderNode(p)) return;
             }
             u16 road = kNone;
             RoadError err = r.steps.empty() ? g.network_.connect(*from, r.to, r.type, &road)
@@ -311,6 +311,7 @@ void Game::load(ByteSpan data) {
     // What older saves do not have starts afresh.
     harbours_.clear(), ships_.clear(), shipsBuilt_ = {}, personRequests_.clear(), emergency_ = {}, shots_.clear(), team_ = {};
     serialize(r);
+    if (version < 20) recomputeBorders(world_);  // older saves miss some edge bits
     soundEvents_.clear();
     notices_.clear();
     computeSeas();

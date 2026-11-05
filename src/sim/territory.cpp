@@ -36,14 +36,15 @@ void forRing(const World& w, NodePos p, int r, F&& f) {
         }
 }
 
-constexpr u8 kBorderNodeBit = 0x80;  // in the downward terrain byte
+constexpr u8 kBorderNodeBit = 0x80;  // in the downward terrain byte, see World::borderNode
 
 // Border bits 4..6 of the influence layer, as the game computes them. For the
 // node's downward triangle (N, E, SE) and upward triangle (N, SE, SW): when
 // exactly two corners share an owner (not "nobody") and the third differs,
-// the edge between the two equal corners lies on the territory's edge. Bits on
-// N: 0x10 edge N-E, 0x20 edge N-SE, 0x40 edge N-SW. Nodes of such pairs get the
-// runtime "border node" bit 0x80 in their downward terrain byte.
+// the edge between the two equal corners lies on the territory's edge. An
+// edge's bit is kept on its left / upper end: 0x10 edge to E, 0x20 edge to SE,
+// 0x40 edge to SW. Both ends get the "border node" bit 0x80 in their downward
+// terrain byte. The bits are only ever added here (cleared beforehand).
 void markBorders(World& w, NodePos n) {
     NodePos e = w.neighbour(n, Dir::East);
     NodePos se = w.neighbour(n, Dir::SouthEast);
@@ -57,21 +58,21 @@ void markBorders(World& w, NodePos n) {
         return -1;
     };
     auto mark = [&](NodePos p) { w.setTerrain(p, w.terrainUp(p), static_cast<u8>(w.terrainDown(p) | kBorderNodeBit)); };
+    auto addBits = [&](NodePos p, u8 bits) { w.setInfluence(p, static_cast<u8>(w.influence(p) | bits)); };
     u8 bits = 0;
     switch (pairOf(on, oe, ose)) {  // downward triangle
         case 0: bits |= 0x10; break;
         case 1: bits |= 0x20; break;
-        case 2: mark(e), mark(se); break;
+        case 2: addBits(e, 0x40), mark(e), mark(se); break;
         default: break;
     }
     switch (pairOf(on, ose, osw)) {  // upward triangle
         case 0: bits |= 0x20; break;
         case 1: bits |= 0x40, mark(sw); break;
-        case 2: mark(sw); break;
+        case 2: addBits(sw, 0x10), mark(sw); break;
         default: break;
     }
-    w.setInfluence(n, static_cast<u8>((w.influence(n) & 0x8F) | bits));
-    if (bits) mark(n);
+    if (bits) addBits(n, bits), mark(n);
 }
 
 void updateBorders(World& w) {
@@ -104,5 +105,7 @@ void recomputeTerritory(World& w, std::vector<TerritorySource> sources) {
     }
     updateBorders(w);
 }
+
+void recomputeBorders(World& w) { updateBorders(w); }
 
 }  // namespace s2

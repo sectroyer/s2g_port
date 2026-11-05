@@ -25,7 +25,7 @@ bool RoadPlan::extendTo(NodePos target) {
         p = world_.neighbour(p, d);
         // The plan may not cross itself (or come back to its start flag).
         if (std::find(nodes_.begin(), nodes_.end(), p) != nodes_.end()) return false;
-        if (world_.owner(p) != player_) return false;
+        if (world_.owner(p) != player_ || world_.borderNode(p)) return false;
         added.push_back(p);
     }
     nodes_.insert(nodes_.end(), added.begin(), added.end());

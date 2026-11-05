@@ -48,8 +48,13 @@ After a change the game:
 3. recomputes the border bits,
 4. marks border nodes with the runtime bit 0x80 of the downward terrain
    byte (building quality then refuses them),
-5. destroys flags, buildings and road segments that are no longer on
-   their owner's land.
+5. destroys flags, buildings and roads that are no longer on their
+   owner's land or stand on a border node.
+
+When a military building is taken over, its flag passes to the new owner
+(its roads go) and flags on the seven nodes around the building's footprint
+are removed: walking from the building SW, NW, NW, NE, SE, NE, SE, i.e. the
+nodes SW, W, W+NW, NW+NW, NW, NW+NE and NE.
 
 Node updates:
 
@@ -68,44 +73,39 @@ edge of the territory:
 |---|---|---|
 | downward | N, E | bit 0x10 on N (edge N–E), N marked |
 | downward | N, SE | bit 0x20 on N (edge N–SE), N marked |
-| downward | E, SE | E and SE marked |
+| downward | E, SE | bit 0x40 on E (edge E–SE), E and SE marked |
 | upward | N, SE | bit 0x20 on N, N marked |
 | upward | N, SW | bit 0x40 on N (edge N–SW), N and SW marked |
-| upward | SE, SW | SW marked |
+| upward | SE, SW | bit 0x10 on SW (edge SW–SE), SW marked |
 
 "Marked" sets the runtime border-node bit 0x80 of the node's downward terrain
-byte (building quality refuses such nodes).
+byte. The bits are only added (the recompute clears them first), so every
+outer edge ends up with its bit on its west / upper end. Building quality
+refuses border nodes, a road may not cross one, and after a change of land
+whatever stands on a border node goes as if the land were lost.
 
 Border recompute around a building of radius r: rings 1..r+1 get their
 influence rewritten and the border-node bit 0x80 of the downward terrain byte
 cleared; rings 1..r+3 then set that bit where three owners meet; rings 1..r+2
 get building quality recomputed (node and south-east neighbour).
 
-Each outer edge is drawn with sprite 0 of the owner's nation archive (a
-border stone) at its start, middle and end, in the owner's colour. The per-player
+Each outer edge is drawn in the terrain pass with sprite 0 of the owner's
+nation archive (a border stone) at its start, middle and end, in the
+owner's colour, when the edge is seen. The per-player
 sprite table holds each player's nation archive.
-
-*In the port* the stones are placed from the owner layer rather than the
-edge bits (which only cover edges whose outside triangle has the pair in two
-of the three corner patterns, so edges along the top and bottom of a
-territory would get none): a stone on every node that has a neighbour of
-another owner, and one halfway to each neighbour of the same owner that is
-such a node too, when a triangle beside that edge has a corner of another
-owner.
 
 ## In the port
 
 `recomputeTerritory()` recomputes everything from a list of sources. Each
 start position of a map is a headquarters (radius 10) with its flag on the
-south-east node. Flags and roads may only be placed on the player's own land.
+south-east node. Flags and roads may only be placed on the player's own land,
+off its border nodes.
 
 After every change of land (a military building occupied or taken, a
 colony founded, a building destroyed) what stands on land its player no
-longer owns goes: buildings burn, roads crossing such land and flags on it
+longer owns (or that ends up on a border node) goes: buildings burn, roads crossing such land and flags on it
 are removed, with their wares.
 
-*Open:* the building footprint marking around a building's node (nine nodes
-from a direction table).
 
 ## Fog of war
 

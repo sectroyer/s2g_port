@@ -24,4 +24,7 @@ struct TerritorySource {
 // afterwards. See docs/rules/territory.md.
 void recomputeTerritory(World& w, std::vector<TerritorySource> sources);
 
+// Recomputes only the border edge bits and border nodes from the owners.
+void recomputeBorders(World& w);
+
 }  // namespace s2

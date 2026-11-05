@@ -501,6 +501,19 @@ void Game::captureBuilding(u16 id, Figure& winner) {
         b.defendersOut = 0;
         b.occupied = true;
         network_.takeOverFlag(b.flag, winner.player);
+        // Flags on the seven nodes around the building's footprint (SW, W,
+        // W+NW, 2·NW, NW, NW+NE, NE) go, with their roads and wares.
+        static constexpr Dir kAround[7] = {Dir::SouthWest, Dir::NorthWest, Dir::NorthWest, Dir::NorthEast,
+                                           Dir::SouthEast, Dir::NorthEast, Dir::SouthEast};
+        NodePos q{b.pos[0], b.pos[1]};
+        for (Dir d : kAround) {
+            q = world_.neighbour(q, d);
+            if (auto fl = network_.flagAt(q); fl && *fl != b.flag) {
+                for (Ware& w : wares_)
+                    if (w.used && w.flag == *fl) w = Ware{};
+                network_.removeFlag(*fl);
+            }
+        }
         post(b, Notice::BuildingTaken);
         winner = Figure{};
     }
@@ -510,19 +523,20 @@ void Game::captureBuilding(u16 id, Figure& winner) {
     resolveLandLoss();
 }
 
-// What stands on land its player no longer owns goes (the game's rule after
-// a territory change): buildings burn, roads crossing such land and flags on
-// it are removed, with the wares there.
+// What stands on land its player no longer owns, or on the territory's edge,
+// goes (the game's rule after a territory change): buildings burn, roads
+// crossing such land and flags on it are removed, with the wares there.
 void Game::resolveLandLoss() {
+    auto lostTo = [&](int player, NodePos p) { return world_.owner(p) != player || world_.borderNode(p); };
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         const Building& b = buildings_[i];
-        if (b.used && world_.owner({b.pos[0], b.pos[1]}) != b.player) destroyBuilding(static_cast<u16>(i));
+        if (b.used && lostTo(b.player, {b.pos[0], b.pos[1]})) destroyBuilding(static_cast<u16>(i));
     }
     for (std::size_t i = 0; i < network_.roadCount(); ++i) {
         const Road* r = network_.road(static_cast<u16>(i));
         const Flag* start = r ? network_.flag(r->startFlag) : nullptr;
         if (!start) continue;
-        const bool lost = std::any_of(r->nodes.begin(), r->nodes.end(), [&](NodePos n) { return world_.owner(n) != start->player; });
+        const bool lost = std::any_of(r->nodes.begin(), r->nodes.end(), [&](NodePos n) { return lostTo(start->player, n); });
         if (!lost) continue;
         network_.removeRoad(static_cast<u16>(i));
         for (Ware& w : wares_)
@@ -530,7 +544,7 @@ void Game::resolveLandLoss() {
     }
     for (std::size_t i = 0; i < network_.flagCount(); ++i) {
         const Flag* fl = network_.flag(static_cast<u16>(i));
-        if (!fl || world_.owner(fl->pos) == fl->player) continue;
+        if (!fl || !lostTo(fl->player, fl->pos)) continue;
         for (Ware& w : wares_)
             if (w.used && w.flag == i) w = Ware{};
         network_.removeFlag(static_cast<u16>(i));
