@@ -21,6 +21,8 @@ big-endian). `u8/u16/u32` are unsigned, `s16` signed.
 | [sound.md](sound.md) | `SOUND.LST` effects, `SNG_*.DAT` music |
 | [cd_audio.md](cd_audio.md) | the CD's music: cue sheets, CD images, the import into MP3 |
 | [exe_tables.md](exe_tables.md) | the tables imported from `S2.EXE`, and their cache |
+| [original_save.md](original_save.md) | the original game's saved games (`SAVE/*.DAT`), **partial**: WORLD and TRANS read exactly to the end |
+| [savegame.md](savegame.md) | the port's own saved games |
 
 Status legend used in the documents: **verified** = all shipped files parse
 with this description and the result is consumed exactly to the end;
