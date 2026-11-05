@@ -2123,7 +2123,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->menu.setTexts(&app->texts);
     {
         const float uw = static_cast<float>(w) / app->ui->scale(), uh = static_cast<float>(h) / app->ui->scale();
-        app->stats.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
+        std::array<int, 7> statLeaders{};
+        for (int p = 0; p < 7; ++p) {
+            int l = app->game->missionLeader(p);
+            if (l < 0) l = app->leaders[static_cast<std::size_t>(p)];
+            if (l < 0) l = 3 * (app->map.nation[static_cast<std::size_t>(p)] & 3) + p % 3;
+            statLeaders[static_cast<std::size_t>(p)] = l;
+        }
+        app->stats.draw(*app->ui, *app->game, 0, &app->texts, statLeaders, uw, uh);
         app->inventory.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, &app->names, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);

@@ -47,4 +47,12 @@ values; the port counts them from the game state when it takes a sample
 (the same totals). The statistics window (T) shows one statistic over one
 time span, a line per player in the player's colour, with the game's icons
 (IO.DAT 167–173 and 217). *Approximations:* the productivity of a type is
-the average of its buildings; the window's grid and labels are the port's.
+the average of its buildings.
+
+The general statistics window is the game's (title 185, 252 × 336): the
+players' portraits along the top (33 × 46 from y 21, centred; the leader's
+picture, small marks of its allies' colours in the corner, under it a strip
+of the player's colour with "#1", "Comp" or "---" for a player that is
+out), the graph at (11, 84), the eight statistic buttons at (18 + 27 i,
+250) 26 × 30 (io149..155, io199; texts 520..527), the four time spans at
+(51 + 45 i, 288) 43 × 28 (texts 310..313) and the help button at (18, 288).

@@ -19,18 +19,20 @@ public:
     bool isOpen() const { return open_; }
     void show(Stat stat, int scale) { stat_ = stat, scale_ = scale; }
 
-    // `texts`: ONGAME.ENG (the title: 185 general statistics, 178 ware statistics).
-    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);
+    // `texts`: ONGAME.ENG (the title: 185 general statistics, 178 ware
+    // statistics); `leaders`: each player's leader (NAMES 250 + leader), for
+    // the general statistics' portraits.
+    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, const std::array<int, 7>& leaders, float sw, float sh);
     // A click; `inside` tells whether it belonged to the window.
     void click(float x, float y, float sw, float sh, bool* inside);
 
 private:
     static constexpr float kW = 260, kGraphH = 120;
     SDL_FRect frame(float sw, float sh) const;
-    static SDL_FRect graph(SDL_FRect f);
-    static SDL_FRect statButton(SDL_FRect f, int i);
-    static SDL_FRect scaleButton(SDL_FRect f, int i);
-    static SDL_FRect groupButton(SDL_FRect f, int i);
+    SDL_FRect graph(SDL_FRect f) const;
+    SDL_FRect statButton(SDL_FRect f, int i) const;
+    SDL_FRect scaleButton(SDL_FRect f, int i) const;
+    SDL_FRect groupButton(SDL_FRect f, int i) const;
 
     bool open_ = false;
     Stat stat_ = Stat::Land;

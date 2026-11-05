@@ -2,6 +2,8 @@
 #include "render/statistics_window.h"
 
 #include <algorithm>
+#include <array>
+#include <vector>
 #include <string>
 
 namespace s2 {
@@ -22,36 +24,70 @@ bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y 
 
 }  // namespace
 
+// The general statistics are the game's window: 252 x 336, the players'
+// portraits along the top, the graph, eight statistic buttons and the four
+// time spans; the ware statistics keep the port's layout.
 SDL_FRect StatisticsWindow::frame(float sw, float sh) const {
+    if (!wares_) return moved({std::max(4.0f, (sw - 252) / 2), std::max(4.0f, (sh - 336) / 2), 252, 336});
     float h = Ui::kTitleHeight + 6 + kGraphH + 8 + 2 * 30 + 4 + 22 + 6 + Ui::kBottomHeight;
     return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
 }
 
-SDL_FRect StatisticsWindow::graph(SDL_FRect f) {
+SDL_FRect StatisticsWindow::graph(SDL_FRect f) const {
+    if (!wares_) return {f.x + 11, f.y + 84, 230, 160};
     return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6, f.w - 2 * Ui::kSideWidth - 12, kGraphH};
 }
 
-SDL_FRect StatisticsWindow::statButton(SDL_FRect f, int i) {
+SDL_FRect StatisticsWindow::statButton(SDL_FRect f, int i) const {
+    if (!wares_) return {f.x + 18 + 27.0f * static_cast<float>(i), f.y + 250, 26, 30};
     SDL_FRect g = graph(f);
     return {g.x + static_cast<float>(i % 4) * 56, g.y + g.h + 8 + static_cast<float>(i / 4) * 30, 52, 28};
 }
 
-SDL_FRect StatisticsWindow::groupButton(SDL_FRect f, int i) {
+SDL_FRect StatisticsWindow::groupButton(SDL_FRect f, int i) const {
     SDL_FRect g = graph(f);
     return {g.x + static_cast<float>(i % 7) * 32, g.y + g.h + 8 + static_cast<float>(i / 7) * 30, 30, 28};
 }
 
-SDL_FRect StatisticsWindow::scaleButton(SDL_FRect f, int i) {
+SDL_FRect StatisticsWindow::scaleButton(SDL_FRect f, int i) const {
+    if (!wares_) return {f.x + 51 + 45.0f * static_cast<float>(i), f.y + 288, 43, 28};
     SDL_FRect g = graph(f);
     return {g.x + static_cast<float>(i) * 48, g.y + g.h + 8 + 2 * 30 + 4, 44, 22};  // (room for the help button)
 }
 
-void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh) {
+void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, const std::array<int, 7>& leaders, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     const std::size_t title = wares_ ? 178 : 185;
     ui.window(f, texts && title < texts->strings.size() && texts->strings[title] ? *texts->strings[title] : std::string(), this);
-    ui.helpButton(f, wares_ ? 1001 : 1003);  // the game's help
+    if (wares_) ui.helpButton(f, 1001);  // the game's help
+    else ui.helpButtonAt({f.x + 18, f.y + 288, 30, 32}, 1003);
+    auto gameText = [&](std::size_t i) { return texts && i < texts->strings.size() && texts->strings[i] ? *texts->strings[i] : std::string(); };
+    if (!wares_) {
+        // The players along the top: each one's portrait (33 x 46; its
+        // allies' colours in its corner), under it a strip of its colour
+        // with "#1" for the player, "Comp" for a computer, "---" for one out.
+        static constexpr int kPortrait[12] = {30, 18, 19, 28, 23, 22, 21, 20, 27, 25, 29, 24};
+        std::vector<int> players;
+        for (const auto& hq : game.headquarters())
+            if (hq.player >= 0 && hq.player < 7 && std::find(players.begin(), players.end(), hq.player) == players.end()) players.push_back(hq.player);
+        std::sort(players.begin(), players.end());
+        std::array<int, 8> buildings{};
+        for (const Building& b : game.buildings())
+            if (b.used) ++buildings[static_cast<std::size_t>(b.player & 7)];
+        float x = f.x + 126 - 33.0f * static_cast<float>(players.size()) / 2;
+        for (int p : players) {
+            const int l = leaders[static_cast<std::size_t>(p)];
+            if (l >= 0 && l < 12) ui.ioIcon(233 + kPortrait[l], {x, f.y + 21, 33, 46});
+            float ax = x + 1;
+            for (int q : players)
+                if (q != p && game.friends(p, q)) ui.fill({ax, f.y + 22, 4, 6}, 129 + 4 * q), ax += 5;
+            ui.fill({x, f.y + 67, 33, 12}, 129 + 4 * p);
+            const std::string label = !buildings[static_cast<std::size_t>(p)] ? "---" : p == viewer ? "#1" : "Comp";
+            ui.text(x + (33 - ui.textWidth(label, Ui::FontSize::Small)) / 2, f.y + 69, label, Ui::FontSize::Small);
+            x += 33;
+        }
+    }
     SDL_FRect g = graph(f);
     ui.button(g, kBackStone, true);
     const SDL_FRect area{g.x + 4, g.y + 14, g.w - 8, g.h - 18};
@@ -130,13 +166,15 @@ void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArch
         const bool on = static_cast<int>(stat_) == i;
         ui.button(r, on ? kBackGreen : kBackStone, on);
         ui.ioIcon(kStatIcon[static_cast<std::size_t>(i)], r);
+        ui.tip(r, gameText(static_cast<std::size_t>(520 + i)));
     }
     for (int i = 0; i < kStatScales; ++i) {
         SDL_FRect r = scaleButton(f, i);
         const bool on = scale_ == i;
         ui.button(r, on ? kBackGreen : kBackStone, on);
-        const char* label = kScaleLabel[static_cast<std::size_t>(i)];
-        ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + 5, label);
+        // The game's time span texts (310..313).
+        const std::string label = gameText(static_cast<std::size_t>(310 + i));
+        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 9, label, Ui::FontSize::Small);
     }
 }
 
