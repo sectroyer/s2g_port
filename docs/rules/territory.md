@@ -25,7 +25,7 @@ territory radius and byte 19 the view radius:
 | 23 | 5 | 6 | (harbour, to be confirmed) |
 | 29 | 0 | 20 | lookout tower |
 
-The full table is in `src/sim/building_types.cpp`.
+The building records are imported from the player's S2.EXE ([../formats/exe_tables.md](../formats/exe_tables.md)).
 
 ## Spreading
 
@@ -33,8 +33,13 @@ A building's node starts with strength = radius. From a node of the
 player with strength `s >= 2`, each neighbour that is not excluded (bit 7)
 and is unowned, or holds less than `s - 1`, gets owner = player and
 strength `s - 1`. Land therefore reaches `radius - 1` steps. When several
-buildings claim land, the game applies them in the order of a building
-field (sorted), ring by ring from 1 to the radius.
+buildings claim land, the game applies them in the order they began to
+claim it, ring by ring from 1 to the radius: each building record holds a
+number from a counter of the game's, given to a headquarters when it is
+placed and to a military building when its first soldier arrives, and the
+buildings are sorted by it, lowest first. A later claim only takes a node
+where it is stronger, so on a tie the land stays with the building that
+was manned first.
 
 After a change the game:
 
@@ -100,7 +105,7 @@ longer owns goes: buildings burn, roads crossing such land and flags on it
 are removed, with their wares.
 
 *Open:* the building footprint marking around a building's node (nine nodes
-from a direction table) and the building field used for sorting.
+from a direction table).
 
 ## Fog of war
 

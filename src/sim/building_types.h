@@ -125,6 +125,10 @@ struct Building {
     std::array<u8, 5> reserveWanted{}, reserveHeld{};
     // Construction sites: the spot (0..5) the builder goes to next.
     u8 builderSpot = 5;
+    // When it began to claim land (the game's counter: a headquarters when
+    // placed, a military building at its first soldier); land is claimed in
+    // this order, earliest first.
+    u16 claimOrder = 0;
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, type), io(a, player), io(a, pos), io(a, flag), io(a, finished), io(a, stock), io(a, ordered), io(a, delivered);
@@ -137,6 +141,7 @@ struct Building {
         if (a.version >= 13) io(a, storeWares), io(a, storePeople), io(a, takeOutTurn);
         if (a.version >= 17) io(a, reserveWanted), io(a, reserveHeld);
         if (a.version >= 18) io(a, builderSpot);
+        if (a.version >= 19) io(a, claimOrder);
     }
 };
 

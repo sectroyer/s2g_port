@@ -409,7 +409,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 18;
+    static constexpr u32 kSaveVersion = 19;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -457,6 +457,7 @@ private:
         if (a.version >= 14) io(a, emergency_);
         if (a.version >= 15) io(a, shots_);
         if (a.version >= 16) io(a, team_);
+        if (a.version >= 19) io(a, claimCounter_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -671,6 +672,7 @@ private:
     Figures figures_;
     Rng rng_;
     std::uint64_t tick_ = 0;
+    u16 claimCounter_ = 0;  // the next claim order (see Building::claimOrder)
     std::deque<ScheduledCommand> pending_;
     std::vector<World::StartPos> headquarters_;
     std::vector<Building> buildings_;

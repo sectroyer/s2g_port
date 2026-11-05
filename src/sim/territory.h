@@ -14,7 +14,7 @@ struct TerritorySource {
     NodePos pos;
     int player;
     int radius;
-    int order;  // sources are applied in increasing order (the game sorts by a building field)
+    int order;  // sources are applied in increasing order, ties as listed (the game: the order buildings began to claim land)
 };
 
 // Recomputes the owner and influence layers from scratch: every node is

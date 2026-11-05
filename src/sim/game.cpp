@@ -80,7 +80,7 @@ std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool fin
     b.flag = *flag;
     b.finished = finished;
     // A headquarters wants one soldier of each rank in its reserve (the game's start).
-    if (type == kBuildingHeadquarters) b.reserveWanted.fill(1);
+    if (type == kBuildingHeadquarters) b.reserveWanted.fill(1), b.claimOrder = claimCounter_++;
     auto id = static_cast<u16>(buildings_.size());
     buildings_.push_back(b);
     world_.setObject(pos, static_cast<u16>(kObjectBuilding | id));

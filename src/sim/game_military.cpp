@@ -102,6 +102,7 @@ void Game::soldierArrived(Building& b, int job) {
     if (!b.occupied) {
         post(b, Notice::MilitaryOccupied);
         b.occupied = true;  // the first soldier: the building claims its land
+        b.claimOrder = claimCounter_++;
         updateTerritory(&b);
         resolveLandLoss();  // what the neighbours had on the land taken goes
     }
@@ -120,13 +121,13 @@ void Game::updateTerritory(const Building* cause, int spared) {
         if (!b.used) continue;
         if (!b.finished) {
             // A harbour site claims the land right around it (a colony's first land).
-            if (b.type == 23) sources.push_back({{b.pos[0], b.pos[1]}, b.player, 1, static_cast<int>(i)});
+            if (b.type == 23) sources.push_back({{b.pos[0], b.pos[1]}, b.player, 1, static_cast<int>(b.claimOrder)});
             continue;
         }
         const BuildingTypeInfo& info = buildingType(b.type);
         if (info.territoryRadius() <= 0) continue;
         if (info.military() && !b.occupied) continue;
-        sources.push_back({{b.pos[0], b.pos[1]}, b.player, info.territoryRadius(), static_cast<int>(i)});
+        sources.push_back({{b.pos[0], b.pos[1]}, b.player, info.territoryRadius(), static_cast<int>(b.claimOrder)});
     }
     recomputeTerritory(world_, sources);
     updateBuildQualityAll(world_);
