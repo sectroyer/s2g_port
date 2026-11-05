@@ -118,10 +118,18 @@ void Game::checkObjective() {
     switch (objective_) {
         case Objective::None: return;
         case Objective::Domination: {
-            int alive = -1, count = 0;
-            for (int p = 0; p < 7; ++p)
-                if (buildings[static_cast<std::size_t>(p)]) alive = p, ++count;
-            if (count == 1) winner_ = alive, over_ = true;
+            // The game's rule: the first player none of whose enemies (not
+            // its allies) has a building left wins.
+            for (int p = 0; p < 7; ++p) {
+                if (!buildings[static_cast<std::size_t>(p)]) continue;
+                int enemies = 0;
+                for (int q = 0; q < 7; ++q)
+                    if (q != p && !friends(p, q)) enemies += buildings[static_cast<std::size_t>(q)];
+                if (enemies == 0) {
+                    winner_ = p, over_ = true;
+                    return;
+                }
+            }
             return;
         }
         case Objective::Headquarters: {
@@ -142,16 +150,23 @@ void Game::checkObjective() {
             return;
         }
         case Objective::ThreeQuarters: {
+            // The game's rule: the first player whose land with its allies'
+            // is three quarters of all the players' land wins.
             std::array<int, 8> land{};
             int total = 0;
             for (int y = 0; y < world_.height(); ++y)
-                for (int x = 0; x < world_.width(); ++x) {
-                    if (terrainMaskAround(world_, {x, y}) & terrain_mask::kAllWater) continue;
-                    ++total;
-                    if (int o = world_.owner({x, y}); o >= 0 && o < 7) ++land[static_cast<std::size_t>(o)];
+                for (int x = 0; x < world_.width(); ++x)
+                    if (int o = world_.owner({x, y}); o >= 0 && o < 7) ++land[static_cast<std::size_t>(o)], ++total;
+            for (int p = 0; p < 7 && total > 0; ++p) {
+                if (!buildings[static_cast<std::size_t>(p)]) continue;
+                int own = 0;
+                for (int q = 0; q < 7; ++q)
+                    if (q == p || friends(p, q)) own += land[static_cast<std::size_t>(q)];
+                if (100 * own / total >= 75) {
+                    winner_ = p, over_ = true;
+                    return;
                 }
-            for (int p = 0; p < 7; ++p)
-                if (total > 0 && 4 * land[static_cast<std::size_t>(p)] >= 3 * total) winner_ = p, over_ = true;
+            }
             return;
         }
     }

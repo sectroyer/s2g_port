@@ -32,6 +32,8 @@ payload exactly as in an LST slot (without the `used` field).
 `DATA/REMAP.DAT` (260 bytes) is written by the game itself, as an object of
 class 6: a 256-entry colour table that maps each colour of `PAL5.BBM` to
 the one nearest its mix with grey (128, 128, 128), for drawing things
-dimmed. It is a cache: the port works out what it needs from the palettes.
+dimmed (the world campaign map darkens the continents not open yet with
+it). The installation carries it, and the port reads it as it is: a 4-byte
+header, then the new colour of each of the 256.
 `DATA/MASKS/MASKS000.DAT` (12 bytes) holds one small object (class 10100);
 the port does not need it.
