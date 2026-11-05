@@ -135,6 +135,7 @@ struct App {
     s2::SaveLoadWindow saveLoad;
     s2::TextFileWindow textFile;       // F8 the keyboard layout, F9 the ReadMe
     s2::HelpLineWindow helpLine;       // I: the tooltip of what the pointer is over, in a window
+    s2::ConfirmWindow confirm;         // the game's questions: demolish? end game?
     bool showNames = false, showStatus = false;  // C, S: the houses' names and status on the map
     std::optional<SDL_FPoint> lastPlace;          // B: where the view was before the last jump
     bool overNoted = false;
@@ -757,6 +758,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openWindow == "help")
         if (auto d = app->vfs->tryRead("DATA/ONLINE/HELP0000.ENG")) app->textFile.openHelp(ongameText(*app, 183), *d, 280);
     if (opts->openWindow == "helpline") app->helpLine.toggle();
+    if (opts->openWindow == "endgame") app->confirm.openEndGame(false);
+    if (opts->openWindow == "demolish")
+        for (std::size_t i = 0; i < app->game->buildings().size(); ++i)
+            if (app->game->buildings()[i].used && app->game->buildings()[i].type != s2::kBuildingHeadquarters) {
+                app->confirm.openDemolish(static_cast<s2::u16>(i));
+                break;
+            }
     if (opts->openWindow == "fast") app->speed = 2, app->cheat = true;
     if (opts->openWindow == "start") app->start->show(s2::StartScreens::Screen::Main);
     if (opts->openWindow == "options") app->options.open();
@@ -1277,7 +1285,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     break;
                 }
             }
-            if (ev->key.key == SDLK_Q && (ev->key.mod & SDL_KMOD_ALT)) return SDL_APP_SUCCESS;  // Alt-Q: out of the game
+            if (ev->key.key == SDLK_Q && (ev->key.mod & SDL_KMOD_ALT)) {  // Alt-Q: out of the game (asked in a game)
+                if (!app->game || app->start->screen() != s2::StartScreens::Screen::None) return SDL_APP_SUCCESS;
+                app->confirm.openEndGame(app->game->mission().active);
+                break;
+            }
             // The game's cheat: "winter" typed switches it on or off.
             if (ev->key.key >= SDLK_A && ev->key.key <= SDLK_Z && !(ev->key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
                 app->typed += static_cast<char>('a' + (ev->key.key - SDLK_A));
@@ -1309,7 +1321,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         app->start->show(s2::StartScreens::Screen::Main);
                     } else if (app->roadPlan) {
                         app->roadPlan.reset();
-                    } else if (app->textFile.isOpen()) app->textFile.close();
+                    } else if (app->confirm.isOpen()) app->confirm.close();
+                    else if (app->textFile.isOpen()) app->textFile.close();
                     else if (app->observe.isOpen()) app->observe.close();
                     else if (app->helpLine.isOpen()) app->helpLine.close();
                     else if (app->musicWindow.isOpen()) app->musicWindow.close();
@@ -1559,6 +1572,23 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 break;
             }
+            if (app->confirm.isOpen()) {
+                int cw = 0, ch = 0;
+                SDL_GetRenderOutputSize(app->renderer, &cw, &ch);
+                const float us = app->ui->scale();
+                bool inside = false;
+                using C = s2::ConfirmWindow::Choice;
+                const C c = app->confirm.click(sx / us, sy / us, static_cast<float>(cw) / us, static_cast<float>(ch) / us, &inside);
+                if (app->confirm.endGame()) {
+                    if (c == C::DoIt) return SDL_APP_SUCCESS;
+                    if (c == C::Save) app->saveLoad.open(true, saveSlots(*app, true));
+                } else if (app->confirm.building() < app->game->buildings().size()) {
+                    const s2::Building& b = app->game->buildings()[app->confirm.building()];
+                    if (c == C::DoIt && b.used) app->game->submit(s2::cmd::DestroyBuilding{0, {b.pos[0], b.pos[1]}});
+                    if (c == C::GoTo && b.used) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), cw, ch);
+                }
+                if (inside) break;
+            }
             if (app->messages.isOpen()) {
                 int ow = 0, oh = 0;
                 SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
@@ -1612,7 +1642,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 SDL_SetWindowFullscreen(app->window, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) == 0);
                                 break;
                             case O::MainMenu: app->options.close(); openStartMenu(*app); break;
-                            case O::Quit: return SDL_APP_SUCCESS;
+                            case O::Quit: app->options.close(); app->confirm.openEndGame(app->game->mission().active); break;
                             case O::CdPlayer:
                             case O::MidiPlayer:
                                 app->options.close();
@@ -1779,8 +1809,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::RemoveFlag:
                             if (fl) game.submit(s2::cmd::RemoveFlag{0, fl->pos});
                             break;
-                        case s2::InfoWindow::Action::Demolish:
-                            if (b) game.submit(s2::cmd::DestroyBuilding{0, {b->pos[0], b->pos[1]}});
+                        case s2::InfoWindow::Action::Demolish:  // the game asks first
+                            if (b) app->confirm.openDemolish(static_cast<s2::u16>(b - game.buildings().data()));
                             break;
                         case s2::InfoWindow::Action::Attack:
                             if (b) app->action.openAttack(game, 0, {b->pos[0], b->pos[1]}, sx / us, sy / us);
@@ -2127,6 +2157,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
         app->gameOver.draw(*app->ui, &app->texts, uw, uh);
         app->saveLoad.draw(*app->ui, &app->texts, uw, uh);
+        std::array<int, 7> confirmNations{};
+        for (std::size_t i = 0; i < 7; ++i) confirmNations[i] = app->map.nation[i] & 3;
+        std::array<const s2::ItemArchive*, 4> confirmSprites{};
+        for (std::size_t i = 0; i < 4 && i < app->nations.size(); ++i) confirmSprites[i] = &app->nations[i];
+        app->confirm.draw(*app->ui, *app->game, confirmNations, confirmSprites, &app->landscape.palette, &app->names, &app->texts, uw, uh);
     }
     app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

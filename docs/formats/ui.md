@@ -275,3 +275,17 @@ settings 330×270, the comparison 260×160, the ship register 260×145, the
 tools 290×100, the distribution 290×100, the post 290×100, the building
 statistics, the transport and the inventory 320×100. *In the port* the question mark sits in each of those windows' bottom right corner.
 
+
+## Questions
+
+Two windows ask before something cannot be undone:
+
+| window | size | title | contents |
+|---|---|---|---|
+| demolish | 200 × 200 | 197 "Demolish?" | the building as on the map (with its shadow, standing at x 100, y 107 of the window), its name below (y 120); buttons at (14, 140) 66 × 40 yes (io014, red, "Do it!" 216), (82, 140) 66 × 40 no (io022, grey, "Cancel!" 217), (150, 140) 36 × 40 go to (io089, grey, "Go to" 219: moves the view there, the window stays) |
+| end game | 240 × 100 | 190 "End game?" (198 "End chapter?" in a campaign mission) | (16, 24) 70 × 56 yes (io014, green, 216), (88, 24) 70 × 56 no (io022, red, 217), (160, 24) 64 × 56 save (io029, grey: the save window) |
+
+Button backs by the game's style number s: IO textures 2s, 2s + 1 (0 grey,
+1 red, 3 green). The demolish window opens from a building's window and the
+activity window; the end-game window from Alt-Q and the game menu's quit.
+*In the port* the main menu's quit leaves without asking, as in the game.

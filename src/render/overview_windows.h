@@ -324,3 +324,34 @@ private:
 };
 
 }  // namespace s2
+
+namespace s2 {
+
+// The game's two questions: "Demolish?" (200 x 200: the building's picture
+// and name; do it, cancel, go to) and "End game?" ("End chapter?" in a
+// campaign; 240 x 100: do it, cancel, save first).
+class ConfirmWindow : public Movable {
+public:
+    enum class Choice { None, DoIt, Cancel, GoTo, Save };
+    void openDemolish(u16 building) { open_ = true, endGame_ = false, building_ = building; }
+    void openEndGame(bool chapter) { open_ = true, endGame_ = true, chapter_ = chapter; }
+    void close() { open_ = false; }
+    bool isOpen() const { return open_; }
+    bool endGame() const { return endGame_; }
+    u16 building() const { return building_; }
+    // `nationSprites`: each nation's building archive (in `palette`).
+    void draw(Ui& ui, const Game& game, const std::array<int, 7>& nations, const std::array<const ItemArchive*, 4>& nationSprites,
+              const Palette* palette, const TextArchive* names, const TextArchive* texts, float sw, float sh);
+    // A press: what was chosen (the window closes itself on do it and cancel).
+    Choice click(float x, float y, float sw, float sh, bool* inside);
+
+private:
+    SDL_FRect frame(float sw, float sh) const {
+        const float w = endGame_ ? 240 : 200, h = endGame_ ? 100 : 200;
+        return moved({std::max(4.0f, (sw - w) / 2), std::max(4.0f, (sh - h) / 2), w, h});
+    }
+    bool open_ = false, endGame_ = false, chapter_ = false;
+    u16 building_ = 0xFFFF;
+};
+
+}  // namespace s2

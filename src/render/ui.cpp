@@ -288,6 +288,10 @@ SDL_FPoint Ui::picture(const ItemArchive& a, int index, float x, float y, const 
     return {static_cast<float>(t->w), static_cast<float>(t->h)};
 }
 
+void Ui::sprite(const ItemArchive& a, int index, float x, float y, int color, const Palette* pal) {
+    if (const Tex* t = tex(a, static_cast<std::size_t>(index), color, pal)) blit(t, x - static_cast<float>(t->nx), y - static_cast<float>(t->ny));
+}
+
 SDL_FPoint Ui::pictureSize(const ItemArchive& a, int index, const Palette* pal) {
     const Tex* t = tex(a, static_cast<std::size_t>(index), 128, pal);
     return t ? SDL_FPoint{static_cast<float>(t->w), static_cast<float>(t->h)} : SDL_FPoint{0, 0};

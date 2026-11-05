@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 #include <string>
 
 namespace s2 {
@@ -809,6 +810,78 @@ void HelpLineWindow::click(float x, float y, float sw, float sh, bool* inside) {
     const SDL_FRect f = frame(sw, sh);
     *inside = open_ && hit(f, x, y);
     if (*inside && closeHit(f, x, y)) close();
+}
+
+}  // namespace s2
+
+namespace s2 {
+
+namespace {
+// IO icons (ioNNN = IO.DAT NNN + 18): yes, no, save, go to; button backs
+// grey 0, red 2, green 6 (the game's button styles 0, 1, 3).
+constexpr int kIconYes = 32, kIconNo = 40, kIconSave = 47, kIconGoTo = 107;
+constexpr int kConfirmGrey = 0, kConfirmRed = 2, kConfirmGreen = 6;
+struct ConfirmButton {
+    SDL_FRect r;  // from the window's top-left
+    int icon, back, tip;
+    ConfirmWindow::Choice choice;
+};
+constexpr ConfirmButton kDemolishButtons[] = {
+    {{14, 140, 66, 40}, kIconYes, kConfirmRed, 216, ConfirmWindow::Choice::DoIt},
+    {{82, 140, 66, 40}, kIconNo, kConfirmGrey, 217, ConfirmWindow::Choice::Cancel},
+    {{150, 140, 36, 40}, kIconGoTo, kConfirmGrey, 219, ConfirmWindow::Choice::GoTo},
+};
+constexpr ConfirmButton kEndGameButtons[] = {
+    {{16, 24, 70, 56}, kIconYes, kConfirmGreen, 216, ConfirmWindow::Choice::DoIt},
+    {{88, 24, 70, 56}, kIconNo, kConfirmRed, 217, ConfirmWindow::Choice::Cancel},
+    {{160, 24, 64, 56}, kIconSave, kConfirmGrey, -1, ConfirmWindow::Choice::Save},
+};
+SDL_FRect at(SDL_FRect f, SDL_FRect r) { return {f.x + r.x, f.y + r.y, r.w, r.h}; }
+}  // namespace
+
+void ConfirmWindow::draw(Ui& ui, const Game& game, const std::array<int, 7>& nations, const std::array<const ItemArchive*, 4>& nationSprites,
+                         const Palette* palette, const TextArchive* names, const TextArchive* texts, float sw, float sh) {
+    if (!open_) return;
+    const SDL_FRect f = frame(sw, sh);
+    if (!endGame_ && (building_ >= game.buildings().size() || !game.buildings()[building_].used)) {
+        open_ = false;  // gone meanwhile
+        return;
+    }
+    ui.window(f, gameText(texts, endGame_ ? (chapter_ ? 198 : 190) : 197), this);
+    if (!endGame_) {
+        const Building& b = game.buildings()[building_];
+        // The building as on the map (with its shadow), standing at the middle
+        // of its picture area 35 pixels above the bottom; its name below.
+        if (const ItemArchive* a = nationSprites[static_cast<std::size_t>(nations[static_cast<std::size_t>(b.player % 7)] & 3)]) {
+            const int picture = 250 + 5 * buildingType(b.type).gfx(), color = 128 + 4 * (b.player % 7);
+            ui.sprite(*a, picture + 1, f.x + 100, f.y + 107, color, palette);
+            ui.sprite(*a, picture, f.x + 100, f.y + 107, color, palette);
+        }
+        const std::string name = gameText(names, static_cast<std::size_t>(50 + b.type));
+        ui.text(f.x + 100 - ui.textWidth(name) / 2, f.y + 124, name);
+    }
+    for (const ConfirmButton& c : endGame_ ? std::span<const ConfirmButton>(kEndGameButtons) : std::span<const ConfirmButton>(kDemolishButtons)) {
+        const SDL_FRect r = at(f, c.r);
+        ui.button(r, c.back);
+        ui.ioIcon(c.icon, r);
+        if (c.tip >= 0) ui.tip(r, gameText(texts, static_cast<std::size_t>(c.tip)));
+    }
+}
+
+ConfirmWindow::Choice ConfirmWindow::click(float x, float y, float sw, float sh, bool* inside) {
+    const SDL_FRect f = frame(sw, sh);
+    *inside = open_ && hit(f, x, y);
+    if (!*inside) return Choice::None;
+    if (closeHit(f, x, y)) {
+        open_ = false;
+        return Choice::Cancel;
+    }
+    for (const ConfirmButton& c : endGame_ ? std::span<const ConfirmButton>(kEndGameButtons) : std::span<const ConfirmButton>(kDemolishButtons))
+        if (hit(at(f, c.r), x, y)) {
+            if (c.choice != Choice::GoTo) open_ = false;
+            return c.choice;
+        }
+    return Choice::None;
 }
 
 }  // namespace s2
