@@ -115,8 +115,10 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             for (std::size_t r = 0; r < 5; ++r) b.soldiers[r] = m->second->ranks[r];
             b.zone = m->second->zone;
             b.occupied = m->second->present > 0;
-        } else if (finished && !info.military() && ob.type != kBuildingHeadquarters && (ob.status & 4)) {
-            b.workerHome = true;  // the worker is inside
+        } else if (finished && !info.military() && ob.type != kBuildingHeadquarters && (ob.status & 16)) {
+            // Status bit 16: it has its worker (bit 4: inside just now). One out
+            // at work is not carried over as a figure, so it is taken as inside.
+            b.workerHome = true;
         }
         if (ob.type == kBuildingHeadquarters) headquarters_.push_back({ob.owner, pos});
     }

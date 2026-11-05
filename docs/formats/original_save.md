@@ -71,7 +71,7 @@ size and the bytes of every record, used or not).
 | wares | 9 | +1 ≠ 0xFF | +0 type, +1 state (4, 7 at a flag, 5 carried), +2 place at the flag, +7 next ware at the flag |
 | figures | 18 | +0 ≠ 0 | |
 | requests | 12 | +0 ≠ 0xFFFF | |
-| buildings | 28 | +0 ≠ 0xFF | preceded by the claim counter (u16). +0 type, +1 flag, +3 owner, +7 status (4 worker inside, 8 waiting, 64 under construction, 256 finished), +16 inputs / storehouse, +20 outputs / military record / the headquarters' reserve (per rank: high nibble wanted, low nibble held), +26 claim order. A site: +5 construction counter, +16 / +17 boards / stones (high nibble ordered, low nibble lying there unused), +20 / +21 built in |
+| buildings | 28 | +0 ≠ 0xFF | preceded by the claim counter (u16). +0 type, +1 flag, +3 owner, +7 status (1 door open, 2 a product waiting, 4 worker inside, 8 waiting, 16 has its worker, 64 under construction, 256 finished), +16 inputs / storehouse, +20 outputs / military record / the headquarters' reserve (per rank: high nibble wanted, low nibble held), +26 claim order. A site: +5 construction counter, +16 / +17 boards / stones (high nibble ordered, low nibble lying there unused), +20 / +21 built in |
 | storehouses | 141 | +138 ≠ 0xFFFF | 31 ware counts, 30 people counts (u16), +138 building |
 | (harbours?) | 259 | | |
 | (unknown) | 31 | | |
