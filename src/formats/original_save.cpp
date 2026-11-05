@@ -202,8 +202,19 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
         for (int k = 0; k < 5; ++k) m.ranks[k] = b[7 + k];
         t.military.push_back(m);
     }
-    // The rest (routes, economy settings, fights, ships, player blocks, ...)
-    // is not used yet.
+    readTable(r);  // routes
+    const u8 economyCount = r.u8_();
+    for (u8 i = 0; i < economyCount; ++i) {
+        ByteSpan b = r.bytes(1116);
+        t.economy.emplace_back(b.begin(), b.end());
+    }
+    readTable(r), readTable(r), readTable(r);  // fights, ships, figures at nodes
+    constexpr std::size_t kPlayerBlock = 10053, kMilitaryAt = 9974;
+    for (std::size_t p = 0; p < 8; ++p) {
+        ByteSpan b = r.bytes(kPlayerBlock);
+        std::copy_n(b.begin() + kMilitaryAt, 7, t.militarySettings[p].begin());
+    }
+    // The rest (statistics, catapult stones, the step counter) is not used yet.
     return t;
 }
 

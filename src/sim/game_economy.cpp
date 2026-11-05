@@ -291,7 +291,7 @@ void Game::dispatch() {
         --stock.people[kJobBuilder];
         const BuildingTypeInfo& info = buildingType(site.type);
         for (int k = 0; k < 2; ++k)
-            for (int n = 0; n < info.material(k); ++n) {
+            for (int n = site.ordered[static_cast<std::size_t>(k)]; n < info.material(k); ++n) {  // what is not ordered yet
                 addRequest(static_cast<u16>(si), k == 0 ? kWareBoards : kWareStones);
                 ++site.ordered[static_cast<std::size_t>(k)];
             }

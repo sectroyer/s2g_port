@@ -115,6 +115,10 @@ struct OriginalTransport {
     std::vector<Military> military;
     u16 claimCounter = 0;
     Table wares, figures, requests;
+    // Per player: the 1116-byte economy settings block, and the military
+    // settings (7 bytes of the player block, the game's order).
+    std::vector<Bytes> economy;
+    std::array<std::array<u8, 7>, 8> militarySettings{};
 };
 
 OriginalTransport parseOriginalTransport(ByteSpan data);

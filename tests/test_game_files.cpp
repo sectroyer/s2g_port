@@ -677,6 +677,15 @@ TEST_CASE("game: a game saved by the original game carries on" * doctest::test_s
     CHECK(flags == 589);
     CHECK(roads >= 680);
     CHECK(buildings == 356);
+    int wares = 0, built = 0;
+    for (const s2::Ware& w : g.wares()) wares += w.used;
+    for (const s2::Building& b : g.buildings())
+        if (b.used && !b.finished) built += b.builtIn[0] + b.builtIn[1];
+    MESSAGE(wares << " wares at flags, " << built << " materials built into sites");
+    CHECK(wares >= 70);
+    CHECK(built > 0);
+    CHECK(g.settings(0).military[s2::kOccupyCentre] == 70);  // the save's, not the default 30
+    CHECK(g.settings(1).tools[3] == 100);
     for (int i = 0; i < 3000; ++i) g.tick();
     int after = 0;
     for (const s2::Building& b : g.buildings()) after += b.used;

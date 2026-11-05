@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Carrying on a game saved by the original game: its map layers are taken
 // as they are; flags, roads and buildings are placed again through the port's
-// own network, with the buildings' state, stocks and soldiers. Figures under
-// way and wares in transit are not carried over: the port sends carriers to
-// the roads at once and the economy starts again from the stocks.
+// own network, with the buildings' state, stocks, soldiers, site progress and
+// the wares lying at flags. Figures under way and wares being carried are not
+// carried over: the port puts carriers on the roads at once.
 // See docs/formats/original_save.md.
 #include "sim/build_quality.h"
 #include "sim/game.h"
 #include "sim/territory.h"
 
+#include <algorithm>
 #include <unordered_map>
 
 namespace s2 {
@@ -42,6 +43,22 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     : world_(save.world, save.control.landscape), network_(world_), figures_(world_, network_), rng_(seed) {
     const OriginalTransport& t = save.transport;
     for (std::size_t i = 0; i < 7; ++i) nations_[i] = static_cast<u8>(save.control.players[i].nation & 3);
+
+    // The players' economy and military settings.
+    for (std::size_t p = 0; p < settings_.size(); ++p) {
+        PlayerSettings& ps = settings_[p];
+        if (p < t.economy.size()) {
+            const Bytes& e = t.economy[p];
+            for (std::size_t b = 0; b < ps.weight.size(); ++b)
+                for (std::size_t w = 0; w < ps.weight[b].size(); ++w) ps.weight[b][w] = e[31 * b + w];
+            for (std::size_t w = 0; w < ps.construction.size(); ++w) ps.construction[w] = e[992 + w];
+            for (std::size_t k = 0; k < ps.tools.size(); ++k) ps.tools[k] = e[1023 + k];
+            for (std::size_t g = 0; g < ps.distribution.size(); ++g)
+                for (std::size_t k = 0; k < ps.distribution[g].size(); ++k) ps.distribution[g][k] = e[1036 + 6 * g + k];
+            for (std::size_t k = 0; k < ps.transport.size(); ++k) ps.transport[k] = e[1071 + k];
+        }
+        ps.military = t.militarySettings[p];
+    }
 
     // Flags, buildings and roads are placed again below.
     for (int y = 0; y < world_.height(); ++y)
@@ -82,6 +99,18 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             for (std::size_t k = 0; k < st->second->wares.size() && k < b.stock.wares.size(); ++k) b.stock.wares[k] = st->second->wares[k];
             for (std::size_t k = 0; k < st->second->people.size() && k < b.stock.people.size(); ++k) b.stock.people[k] = st->second->people[k];
         }
+        if (!finished) {
+            // A site: per material (boards, stones) the high nibble of +16/+17
+            // is what was ordered, the low nibble what lies there unused, +20/+21
+            // what is built in; +5 the construction counter. Materials on their
+            // way are not carried over, so they are ordered again.
+            for (std::size_t k = 0; k < 2; ++k) {
+                b.builtIn[k] = std::min<int>(ob.raw[20 + k], info.material(static_cast<int>(k)));
+                b.delivered[k] = std::min<int>(b.builtIn[k] + (ob.raw[16 + k] & 15), info.material(static_cast<int>(k)));
+                b.ordered[k] = b.delivered[k];
+            }
+            b.counter = ob.raw[5] == 0xFF || ob.raw[5] <= 9 ? ob.raw[5] : 0;
+        }
         if (auto m = militaryOf.find(ob.index); m != militaryOf.end()) {
             for (std::size_t r = 0; r < 5; ++r) b.soldiers[r] = m->second->ranks[r];
             b.zone = m->second->zone;
@@ -105,6 +134,24 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         u16 road = kNone;
         if (network_.buildAlong(a->second, *steps, type, &road) != RoadError::None) continue;
         if (type != RoadType::Sea) figures_.sendCarrier(from->player, from->pos, road);
+    }
+
+    // Wares lying at flags (the chain from flag +30); they find their
+    // destinations again in the next round. Wares being carried are not
+    // carried over.
+    std::unordered_map<u16, const Bytes*> wareOf;
+    for (const auto& [i, rec] : t.wares.records) wareOf[i] = &rec;
+    for (const auto& f : t.flags) {
+        auto fl = flagOf.find(f.index);
+        if (fl == flagOf.end()) continue;
+        u16 w = f.firstWare;
+        for (int guard = 0; w != 0xFFFF && guard < 8; ++guard) {
+            auto it = wareOf.find(w);
+            if (it == wareOf.end()) break;
+            const Bytes& rec = *it->second;
+            if (rec[0] < kWareTypes) newWare(f.owner, rec[0], fl->second, kNone);
+            w = static_cast<u16>(rec[7] | rec[8] << 8);
+        }
     }
 
     updateTerritory();
