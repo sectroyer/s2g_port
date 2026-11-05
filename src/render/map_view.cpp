@@ -309,6 +309,7 @@ void MapView::drawObjects(int x0, int y0, int x1, int y1, std::uint64_t timeMs) 
             if (obj.kind == MapObjectKind::Tree) ++visible_.trees;
             // Desynchronize trees a little so a forest doesn't sway in lockstep.
             MapObjectSprite ms = mapObjectSprite(obj, animFrame + wx * 3 + wy * 5);
+            if (obj.kind == MapObjectKind::Fire && ((animFrame + wx * 3 + wy * 5) & 7) == 0) ++visible_.fires;
             SpriteCache* cache = sprites_.get();
             if (ms.sprite.archive == SpriteArchive::Mission)
                 cache = ms.sprite.missionSet >= 0 && ms.sprite.missionSet < 6 ? missionSprites_[static_cast<std::size_t>(ms.sprite.missionSet)].get() : nullptr;
@@ -687,6 +688,9 @@ void MapView::drawFigure(const Figure& f) {
         if (std::abs(dx) > geom::kTriangleWidth * 2 || std::abs(dy) > geom::kTriangleHeight * 8) dx = dy = 0;
         at = {to.x + dx * t, to.y + dy * t};
         frame = ((256 - f.distance) * 8 / 256) & 7;
+        // A boat carrier's stroke (the game's sound at its frame 1).
+        if (frame == 1 && f.road != kNone && network_)
+            if (const Road* r = network_->road(f.road); r && r->type == RoadType::Sea) ++visible_.boats;
     }
     at = nearCamera(at);
     // A builder at work: at his place in front of the site, walking to his
@@ -875,7 +879,14 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
     // owner's nation archive; its door open (+4) while someone goes in, and
     // while it waits for its worker, as the game shows it.
-    withShadow(250 + 5 * buildingType(b.type).gfx());
+    // The mill's sails turn while it works (pictures gfx + 0..7).
+    int picture = 250 + 5 * buildingType(b.type).gfx();
+    if (b.type == 10 && b.workerHome && b.waiting) {
+        const int f = (animFrame_ + id) & 7;
+        picture += 5 * f;
+        if (f == 6) ++visible_.mills;
+    }
+    withShadow(picture);
     // (A new building opens its door and keeps it open until its first
     // settler is in: a workshop its worker, a military building a soldier;
     // storehouses and buildings without a worker shut it at once.)
@@ -904,6 +915,39 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         if (sprites_ && e[0] && b.workerHome && b.waiting)
             at(sprites_->get(700 + 8 * (id & 3) + ((animFrame_ + id) & 7)), p.x + e[1], p.y + e[2]);
         if (sprites_ && e[3]) at(sprites_->get(740 + ((animFrame_ + id) & 7), kPlayerColorBase + 4 * (b.player % 7)), p.x + e[4], p.y + e[5]);
+        // A harbour's animated part (pictures gfx 50..57 of the nation).
+        if (b.type == 23) blit(cache->get(250 + 5 * (50 + ((animFrame_ + id) & 7)), kPlayerColorBase + 4 * (b.player % 7)));
+        // A donkey breeder's donkeys: one for every 26 points of productivity
+        // (at most 3), at the nation's places (map 2180 + the frame sequence).
+        if (sprites_ && b.type == 8) {
+            static constexpr std::int8_t kDonkeyAt[4][3][2] = {{{3, -20}, {16, -21}, {29, -21}},
+                                                               {{7, -17}, {18, -17}, {28, -17}},
+                                                               {{5, -17}, {17, -18}, {30, -18}},
+                                                               {{13, -8}, {26, -9}, {39, -9}}};
+            static constexpr u8 kDonkeyFrame[40] = {2, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 6, 6, 6, 7, 7, 7, 6, 5,
+                                                    5, 4, 3, 2, 1, 1, 2, 3, 4, 5, 6, 7, 7, 7, 6, 7, 6, 5, 4, 3};
+            const int n = std::min(b.productivity / 26, 3);
+            for (int i = 0; i < n; ++i)
+                at(sprites_->get(2180 + kDonkeyFrame[static_cast<std::size_t>((animFrame_ + 7 * i) % 40)]), p.x + kDonkeyAt[nation][i][0],
+                   p.y + kDonkeyAt[nation][i][1]);
+        }
+        // An occupied military building's pennant for its zone (inland,
+        // centre, border: map 3150 + 4 * zone + frame, player colour).
+        if (sprites_ && b.type >= 25 && b.type <= 28 && b.occupied) {
+            static constexpr std::int8_t kPennantAt[4][4][2] = {{{28, -17}, {29, -17}, {-26, -10}, {-2, -71}},
+                                                                {{21, -18}, {21, -18}, {15, -51}, {-37, -31}},
+                                                                {{17, -43}, {-3, -47}, {36, -50}, {22, -51}},
+                                                                {{-8, -37}, {7, -46}, {-20, -25}, {-46, -61}}};
+            const auto* pos = kPennantAt[nation][b.type - 25];
+            at(sprites_->get(3150 + 4 * std::clamp(b.zone, 0, 2) + (animFrame_ & 3), kPlayerColorBase + 4 * (b.player % 7)), p.x + pos[0], p.y + pos[1]);
+        }
+        // Production stopped: the sign (map 46) at the nation's place for it
+        // (the building records' bytes 30, 31).
+        if (sprites_ && b.stopped) {
+            const std::size_t rec = static_cast<std::size_t>((nation * 32 + b.type % 32) * 36);
+            const auto s8 = [&](std::size_t k) { return static_cast<float>(static_cast<std::int8_t>(exeTableU8(ExeTable::BuildingSpots, rec + k))); };
+            at(sprites_->get(46), p.x + s8(30), p.y + s8(31));
+        }
         // A pig farm's pigs: one more for every 15 points of productivity (at
         // most 5), each with its shadow, at the nation's places (map 2100+).
         if (sprites_ && b.type == 7) {

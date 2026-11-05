@@ -99,6 +99,20 @@ From the owner's nation archive, at `250 + 5 * gfx`:
 
 ## Drawing by state
 
+Per type, while finished:
+
+- the mill (10), while it works: its sails turn (pictures gfx + 0..7, frame
+  = step + building number);
+- the harbour (23): an animated part (nation pictures gfx 50..57);
+- the donkey breeder (8): one donkey for every 26 points of productivity (at
+  most 3), map sprites 2180 + a 40-step frame sequence, at the nation's places;
+- the pig farm (7): its pigs (see below);
+- an occupied military building (25–28): a pennant for its zone (inland,
+  centre, border: map 3150 + 4 × zone + frame, four frames) at the nation's
+  place for the type, in the player's colour;
+- production stopped: a sign (map 46) at the building records' bytes 30, 31.
+
+
 - ruin: nation sprite 450 (shadow 451);
 - construction site: nation sprite 455 (shadow 456) with the delivered
   materials stacked next to it (ware sprites 2200+); once work has started,

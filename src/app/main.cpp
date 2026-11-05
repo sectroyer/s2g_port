@@ -97,6 +97,9 @@ SDL_FRect mapWindowButton(SDL_FRect f, int i) {
 }
 
 struct App {
+    // Chances of sounds while drawing (not the game's state).
+    std::uint32_t drawSeed = 12345;
+    std::uint32_t drawRng() { return (drawSeed = drawSeed * 1103515245u + 12345u) >> 16; }
     std::unique_ptr<s2::Vfs> vfs;
     s2::MapFile map;
     s2::LandscapeAssets landscape;
@@ -1985,6 +1988,13 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         if (app->sound && app->effectsOn) {
             const auto& v = app->view->visible();
             app->sound->ambient(v.trees, v.ducks, v.sheep, v.water, v.pigs);
+            // What the game sounds while drawing: fire, a turning mill (one
+            // time in four), a boat carrier's stroke.
+            if (i == 0) {  // once a frame, also when the game runs faster
+                if (v.fires) app->sound->play(46);
+                if (v.mills && app->drawRng() % 4 == 0) app->sound->play(27);
+                if (v.boats) app->sound->play(34);
+            }
         }
     }
     if (app->cdImported.exchange(false)) {

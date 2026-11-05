@@ -60,6 +60,13 @@ Effect n is `SOUND.LST` item n + 50 (slots 51–114 hold effects 1–64).
 - 51 and 53: blows in fights;
 - 55: being hit.
 
+**Drawing sounds**: while drawing, the game also sounds
+- 46 for a fire at its frame 0;
+- 27 for a mill whose sails are at frame 6, one time in four;
+- 34 for a boat carrier at its stroke (frame 1);
+- 27 for ships, one time in 30 (not in the port yet).
+*In the port* each plays at most once a frame.
+
 **Ambient sounds** depend on what is on screen. While drawing, the game
 counts visible trees, ducks (animal species 6), sheep (species 8), water
 triangles (terrain groups 7 and 8) and the pigs it draws at pig farms. Then:
