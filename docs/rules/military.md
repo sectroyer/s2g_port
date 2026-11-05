@@ -181,8 +181,8 @@ The game's rules:
   flag (south-west first) and come back when the fight there is over (the
   game's fighters walk up to each other instead); meetings are looked for
   every 2 steps at the node a soldier walks to, and interceptors re-plan
-  their way to the attacker every 8 steps; the game's alliance table is not
-  used (every other player is an enemy).
+  their way to the attacker every 8 steps; alliances (unlimited play's
+  teams, a mission's alliance commands) count both ways.
 
 ## Burning
 
