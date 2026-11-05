@@ -42,6 +42,29 @@ World::World(const MapFile& map) : World(map.width, map.height, map.landscape) {
     }
 }
 
+World::World(const OriginalWorld& save, int landscape) : World(save.width, save.height, landscape) {
+    using L = OriginalWorld;
+    altitude_ = save.layers[L::Altitude];
+    terrainUp_ = save.layers[L::TerrainUp];
+    terrainDown_ = save.layers[L::TerrainDown];
+    for (u8& t : terrainUp_) t &= 0x7F;
+    for (u8& t : terrainDown_) t &= 0x7F;  // the border-node bit is worked out again
+    roads_ = save.layers[L::Roads];
+    quality_ = save.layers[L::BuildQuality];
+    shading_ = save.layers[L::Shading];
+    resources_ = save.layers[L::Resources];
+    influence_ = save.layers[L::Influence];
+    const Bytes& idx = save.layers[L::ObjectIndex];
+    const Bytes& type = save.layers[L::ObjectType];
+    const Bytes& owner = save.layers[L::Owner];
+    for (std::size_t i = 0; i < objects_.size(); ++i) {
+        objects_[i] = static_cast<u16>(type[i] << 8 | idx[i]);
+        owner_[i] = owner[i] & 7;
+        // Seen by player 0: bits 6-7 (one per triangle); player 1: bits 4-5.
+        seen_[i] = static_cast<u8>(((owner[i] & 0xC0) ? 1 : 0) | ((owner[i] & 0x30) ? 2 : 0));
+    }
+}
+
 NodePos World::wrap(int x, int y) const { return {((x % w_) + w_) % w_, ((y % h_) + h_) % h_}; }
 
 NodePos World::neighbour(NodePos p, Dir d) const {

@@ -4,10 +4,15 @@
 #include "formats/archive.h"
 #include "formats/iff.h"
 #include "formats/map.h"
+#include "formats/original_save.h"
 #include "formats/text.h"
+#include "sim/world.h"
 #include "test_util.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 using namespace s2;
 using s2test::Buf;
@@ -111,4 +116,46 @@ TEST_CASE("palette cycling advances ranges with a rate") {
     CHECK(p1.colors[11].r == 10);
     CHECK(p1.colors[10].r == 13);
     CHECK(p1.colors[21].r == 21);
+}
+
+TEST_CASE("original save: layer packing") {
+    // escape 0x00: a run of 5 x 7, a literal 3, the escape itself, 9
+    const s2::Bytes packed{0x00, 0x00, 5, 7, 3, 0x00, 0, 9};
+    CHECK(s2::unpackSaveLayer(packed) == s2::Bytes{7, 7, 7, 7, 7, 3, 0, 9});
+}
+
+TEST_CASE("original save: a saved world with packed and plain layers") {
+    s2test::Buf b;
+    b.u16(10001).u32(0xFFFFFFFFu).u16(0).u16(0).u16(3).u16(2);
+    for (int i = 0; i < s2::OriginalWorld::kLayers; ++i) {
+        if (i == s2::OriginalWorld::Scratch) continue;
+        if (i % 2) b.u32(6).bytes({i, i, i, i, i, i});  // plain: as many bytes as nodes
+        else b.u32(4).bytes({0xFF, 0xFF, 6, i});        // packed: 6 x i
+    }
+    s2::OriginalWorld w = s2::parseOriginalWorld(b.b);
+    CHECK(w.width == 3);
+    CHECK(w.at(s2::OriginalWorld::Owner, 2, 1) == 9);
+    CHECK(w.at(s2::OriginalWorld::Sea, 0, 1) == 14);
+    CHECK(w.layers[s2::OriginalWorld::Scratch].size() == 6);
+}
+
+TEST_CASE("original save: the world of a real saved game") {
+    const char* dir = std::getenv("S2_ORIGINAL_SAVES");
+    if (!dir) return;  // a folder with an original game's SAVE files (slot 909)
+    std::ifstream f(std::string(dir) + "/WORLD909.DAT", std::ios::binary);
+    REQUIRE(f);
+    const s2::Bytes data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    s2::OriginalWorld w = s2::parseOriginalWorld(data);
+    CHECK(w.width == 144);
+    CHECK(w.height == 144);
+    std::ifstream fc(std::string(dir) + "/CNTRL909.DAT", std::ios::binary);
+    const s2::Bytes cntrl((std::istreambuf_iterator<char>(fc)), std::istreambuf_iterator<char>());
+    const s2::OriginalControl c = s2::parseOriginalControl(cntrl);
+    CHECK(c.landscape == 0);
+    const s2::World world(w, c.landscape);
+    int owned = 0;
+    for (int y = 0; y < 144; ++y)
+        for (int x = 0; x < 144; ++x) owned += world.owner({x, y}) != 7;
+    MESSAGE("owned nodes in the saved game: " << owned);
+    CHECK(owned > 0);
 }

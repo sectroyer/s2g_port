@@ -3,6 +3,7 @@
 
 #include "core/serialize.h"
 #include "formats/map.h"
+#include "formats/original_save.h"
 
 #include <array>
 
@@ -29,6 +30,8 @@ enum class BuildQuality : u8 { Nothing = 0, Flag = 1, Hut = 2, House = 3, Castle
 class World {
 public:
     explicit World(const MapFile& map);
+    // From a saved game of the original (its landscape is kept elsewhere).
+    World(const OriginalWorld& save, int landscape);
     World(int width, int height, int landscape);
 
     int width() const { return w_; }

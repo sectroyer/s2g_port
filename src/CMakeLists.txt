@@ -13,6 +13,7 @@ add_library(s2formats STATIC
   formats/bob.cpp
   formats/iff.cpp
   formats/map.cpp
+  formats/original_save.cpp
   formats/text.cpp
   formats/smacker.cpp
   formats/xmidi.cpp
