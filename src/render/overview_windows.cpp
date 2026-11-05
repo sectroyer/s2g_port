@@ -139,70 +139,112 @@ void BuildingsWindow::click(float x, float y, float sw, float sh, bool* inside) 
     if (*inside && closeHit(f, x, y)) close();
 }
 
-// Texts (ONGAME.ENG) of the options: save, load, effects, music, picture
-// options (full screen), back to the main menu, quit.
+namespace {
+// The game menu's places (from the window's top-left) and pictures (ioNNN
+// = IO.DAT NNN + 18): four rows of a button and its label, the effects and
+// music switches, the two players, the volumes and back to the main menu.
+struct MenuRow {
+    SDL_FRect button, label;
+    int icon, text;
+    OptionsWindow::Item item;
+};
+constexpr MenuRow kMenuRows[4] = {
+    {{17, 108, 36, 36}, {55, 108, 162, 36}, 79, 182, OptionsWindow::Item::Keyboard},  // io061
+    {{17, 148, 36, 36}, {55, 148, 162, 36}, 79, 251, OptionsWindow::Item::ReadMe},    // io061
+    {{17, 192, 36, 36}, {55, 192, 134, 36}, 48, 129, OptionsWindow::Item::Load},      // io030
+    {{17, 232, 36, 36}, {55, 232, 134, 36}, 47, 128, OptionsWindow::Item::Save},      // io029
+};
+constexpr SDL_FRect kMenuEffects{17, 280, 36, 40}, kMenuMusic{58, 280, 36, 40};  // io096/097, io098/099
+constexpr SDL_FRect kMenuMidi{99, 280, 128, 20}, kMenuCd{99, 300, 128, 20};
+constexpr SDL_FRect kMenuMainMenu{39, 385, 168, 24};
+// Volume rows: the label, left arrow (io020), bar, right arrow (io021).
+constexpr float kVolumeY[2] = {330, 352};  // music (223), effects (221)
+SDL_FRect menuAt(SDL_FRect f, SDL_FRect r) { return {f.x + r.x, f.y + r.y, r.w, r.h}; }
+// The port's own, under the game's: autosave, full screen, quit.
+constexpr SDL_FRect kMenuAutosave{17, 430, 210, 20}, kMenuFullscreen{17, 454, 104, 20}, kMenuQuit{123, 454, 104, 20};
+constexpr int kMenuRed = 2;
+void centredText(Ui& ui, SDL_FRect r, const std::string& t, Ui::FontSize size = Ui::FontSize::Small) {
+    ui.text(r.x + (r.w - ui.textWidth(t, size)) / 2, r.y + (r.h - (size == Ui::FontSize::Small ? 9.0f : 11.0f)) / 2, t, size);
+}
+}  // namespace
+
 void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
-    SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 389), this);
-    constexpr std::array<int, 7> kText = {128, 129, 220, 222, 252, 211, 125};
-    // The volumes (221 effects, 223 music) under the switches.
+    const SDL_FRect f = frame(sw, sh);
+    ui.window(f, gameText(texts, 155), this);
+    // The game's name, edition, copyright and version (texts 0..3).
+    for (int i = 0; i < 4; ++i) centredText(ui, menuAt(f, {12, 46.0f + 12.0f * static_cast<float>(i), 222, 16}), gameText(texts, static_cast<std::size_t>(i)));
+    for (const MenuRow& r : kMenuRows) {
+        ui.button(menuAt(f, r.button), kBackOptions);
+        ui.ioIcon(r.icon, menuAt(f, r.button));
+        ui.tip(menuAt(f, r.button), gameText(texts, static_cast<std::size_t>(r.text)));
+        centredText(ui, menuAt(f, r.label), gameText(texts, static_cast<std::size_t>(r.text)), Ui::FontSize::Normal);
+    }
+    ui.button(menuAt(f, kMenuEffects), kBackOptions);
+    ui.ioIcon(effects_ ? 114 : 115, menuAt(f, kMenuEffects));
+    ui.tip(menuAt(f, kMenuEffects), gameText(texts, 220));
+    ui.button(menuAt(f, kMenuMusic), kBackOptions);
+    ui.ioIcon(music_ ? 116 : 117, menuAt(f, kMenuMusic));
+    ui.tip(menuAt(f, kMenuMusic), gameText(texts, 222));
+    ui.button(menuAt(f, kMenuMidi), kBackOptions);
+    centredText(ui, menuAt(f, kMenuMidi), gameText(texts, 188));
+    ui.button(menuAt(f, kMenuCd), kBackOptions);
+    centredText(ui, menuAt(f, kMenuCd), gameText(texts, 181));
     for (int k = 0; k < 2; ++k) {
-        SDL_FRect r = button(f, 7 + k);
-        const int v = k == 0 ? effectsVolume_ : musicVolume_;
-        ui.button(r, kBackOptions, true);
-        const float w = (r.w - 4) * static_cast<float>(v) / 100.0f;
-        if (w >= 1) ui.button({r.x + 2, r.y + 2, w, r.h - 4}, kBackFill);
-        const std::string label = gameText(texts, k == 0 ? 221 : 223);
-        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
+        const float y = kVolumeY[k];
+        const int v = k == 0 ? musicVolume_ : effectsVolume_;
+        centredText(ui, menuAt(f, {17, y, 120, 20}), gameText(texts, k == 0 ? 223 : 221));
+        ui.button(menuAt(f, {137, y, 20, 20}), kBackOptions);
+        ui.ioIcon(38, menuAt(f, {137, y, 20, 20}));
+        const SDL_FRect bar = menuAt(f, {157, y, 50, 20});
+        ui.button(bar, 0, true);
+        const float w = (bar.w - 6) * static_cast<float>(std::clamp(v, 0, 100)) / 100.0f;
+        if (w >= 1) ui.fill({bar.x + 3, bar.y + 3, w, bar.h - 6}, v < 15 ? 0x89 : v < 50 ? 5 : 45);
+        ui.button(menuAt(f, {207, y, 20, 20}), kBackOptions);
+        ui.ioIcon(39, menuAt(f, {207, y, 20, 20}));
     }
-    // The autosave (555; 556 off, 557..560 the minutes): a click takes the next choice.
-    {
-        SDL_FRect r = button(f, 9);
-        ui.button(r, kBackOptions, autosave_ != 0);
-        int k = 0;
-        for (std::size_t i = 0; i < kAutosave.size(); ++i)
-            if (kAutosave[i] == autosave_) k = static_cast<int>(i);
-        const std::string label = gameText(texts, 555) + ": " + gameText(texts, static_cast<std::size_t>(556 + k));
-        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
-    }
-    // The CD player and the MIDI player (also F10, F11), side by side.
-    for (int k = 0; k < 2; ++k) {
-        const SDL_FRect r = playerButton(f, k);
-        ui.button(r, kBackOptions);
-        const std::string label = gameText(texts, k == 0 ? 181 : 188);
-        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
-    }
-    for (int i = 0; i < 7; ++i) {
-        SDL_FRect r = button(f, i);
-        // The switches show their state: green on, stone off.
-        const bool* toggle = i == 2 ? &effects_ : i == 3 ? &music_ : i == 4 ? &fullscreen_ : nullptr;
-        ui.button(r, kBackOptions, toggle && *toggle);
-        std::string label = gameText(texts, static_cast<std::size_t>(kText[static_cast<std::size_t>(i)]));
-        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 8, label, Ui::FontSize::Small);
-    }
+    ui.button(menuAt(f, kMenuMainMenu), kMenuRed);
+    centredText(ui, menuAt(f, kMenuMainMenu), gameText(texts, 211), Ui::FontSize::Normal);
+    // The port's own: the autosave (555; 556 off, 557..560 the minutes; a
+    // click takes the next), full screen (252) and quit (125).
+    int k = 0;
+    for (std::size_t i = 0; i < kAutosave.size(); ++i)
+        if (kAutosave[i] == autosave_) k = static_cast<int>(i);
+    ui.button(menuAt(f, kMenuAutosave), kBackOptions, autosave_ != 0);
+    centredText(ui, menuAt(f, kMenuAutosave), gameText(texts, 555) + ": " + gameText(texts, static_cast<std::size_t>(556 + k)));
+    ui.button(menuAt(f, kMenuFullscreen), kBackOptions, fullscreen_);
+    centredText(ui, menuAt(f, kMenuFullscreen), gameText(texts, 252));
+    ui.button(menuAt(f, kMenuQuit), kMenuRed);
+    centredText(ui, menuAt(f, kMenuQuit), gameText(texts, 125));
 }
 
 std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float sw, float sh, bool* inside) {
     *inside = false;
     if (!open_) return std::nullopt;
-    SDL_FRect f = frame(sw, sh);
+    const SDL_FRect f = frame(sw, sh);
     *inside = hit(f, x, y);
     if (!*inside) return std::nullopt;
     if (closeHit(f, x, y)) {
         close();
         return std::nullopt;
     }
+    for (const MenuRow& r : kMenuRows)
+        if (hit(menuAt(f, r.button), x, y) || hit(menuAt(f, r.label), x, y)) return r.item;
+    if (hit(menuAt(f, kMenuEffects), x, y)) return Item::Effects;
+    if (hit(menuAt(f, kMenuMusic), x, y)) return Item::Music;
+    if (hit(menuAt(f, kMenuMidi), x, y)) return Item::MidiPlayer;
+    if (hit(menuAt(f, kMenuCd), x, y)) return Item::CdPlayer;
     for (int k = 0; k < 2; ++k)
-        if (hit(playerButton(f, k), x, y)) return k == 0 ? Item::CdPlayer : Item::MidiPlayer;
-    for (int i = 0; i < 10; ++i)
-        if (hit(button(f, i), x, y)) {
-            if (i >= 7) {
-                const SDL_FRect r = button(f, i);
-                clickedVolume_ = std::clamp(static_cast<int>((x - r.x - 2) * 100.0f / (r.w - 4) + 0.5f), 0, 100);
+        for (int side = 0; side < 2; ++side)
+            if (hit(menuAt(f, {side ? 207.0f : 137.0f, kVolumeY[k], 20, 20}), x, y)) {
+                const int v = k == 0 ? musicVolume_ : effectsVolume_;
+                clickedVolume_ = std::clamp(v + (side ? 10 : -10), 0, 100);
+                return k == 0 ? Item::MusicVolume : Item::EffectsVolume;
             }
-            return static_cast<Item>(i);
-        }
+    if (hit(menuAt(f, kMenuMainMenu), x, y)) return Item::MainMenu;
+    if (hit(menuAt(f, kMenuAutosave), x, y)) return Item::Autosave;
+    if (hit(menuAt(f, kMenuFullscreen), x, y)) return Item::Fullscreen;
+    if (hit(menuAt(f, kMenuQuit), x, y)) return Item::Quit;
     return std::nullopt;
 }
 

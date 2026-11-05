@@ -1634,6 +1634,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 app->saveLoad.open(*it == O::Save, saveSlots(*app, *it == O::Save));
                                 break;
                             case O::Effects: app->effectsOn = !app->effectsOn; break;
+                            case O::Keyboard:
+                                if (auto d = app->vfs->tryRead("DATA/TXT2/KEYS.ENG")) app->textFile.open(ongameText(*app, 182), *d);
+                                break;
+                            case O::ReadMe:
+                                if (auto d = app->vfs->tryRead("README.TXT")) app->textFile.open(ongameText(*app, 172), *d);
+                                break;
                             case O::Music:
                                 app->musicOn = !app->musicOn;
                                 if (app->music) app->musicOn ? app->music->start() : app->music->stop();

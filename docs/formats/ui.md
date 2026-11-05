@@ -112,18 +112,29 @@ from `DATA/CREDITS.LST` (drawn with `GFX/PALETTE/PAL5.BBM`); a click turns
 the page. The introduction (`VIDEO/INTRO.SMK`, see [smacker.md](smacker.md)) plays
 when the game starts and from the main menu (345).
 
-## Options
+## The game menu
 
-Texts (`ONGAME.ENG`): 389 options, 128 save the game, 129 load a game, 220
-sound effects on/off, 222 music on/off, 252 picture options, 211 back to
-the main menu, 125 quit the game; 221 and 223 the effects' and music's
-volume.
+The game menu (F12 and the main selection; title 155, 244 × 434; places
+from the window's top-left; ioNNN = IO.DAT NNN + 18):
 
-*In the port* the options window (the main selection's last button) saves
-and loads the quick save, switches effects, music and full screen (green
-is on), sets the effects' and the music's volume (sliders), goes back to
-the main menu or quits. The switches and volumes are kept in `options.dat`
-in the user's data folder.
+| place | control |
+|---|---|
+| (12, 46 + 12 i) 222 × 16 | texts 0..3: the game, its edition, copyright, version |
+| (17, 108) 36 × 36 + label (55, 108) | io061, 182 the keyboard layout |
+| (17, 148) + (55, 148) | io061, 251 the ReadMe |
+| (17, 192) + (55, 192) 134 × 36 | io030, 129 load a game |
+| (17, 232) + (55, 232) | io029, 128 save the game |
+| (17, 280) 36 × 40 | effects on/off (io096 on, io097 off; 220) |
+| (58, 280) 36 × 40 | music on/off (io098, io099; 222) |
+| (99, 280) 128 × 20, (99, 300) | the MIDI player (188), the CD player (181) |
+| (17, 330) 120 × 20, (137, 330) 20 × 20, (157, 330) 50 × 20, (207, 330) | music volume (223): left arrow io020, bar, right arrow io021 |
+| (17, 352) … | the effects' volume (221), the same |
+| (39, 385) 168 × 24, red | 211 back to the main menu |
+
+*In the port* the arrows move a volume by 10, and under the game's menu
+the port adds the autosave (555; 556 off, 557..560 the minutes), picture
+options (252, full screen) and quit (125, with the game's "End game?"). The
+switches and volumes are kept in `options.dat` in the user's data folder.
 
 ## Pigs at pig farms
 

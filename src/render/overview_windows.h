@@ -36,7 +36,7 @@ private:
 // screen, back to the main menu, quit.
 class OptionsWindow : public Movable {
 public:
-    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume, Autosave, CdPlayer, MidiPlayer };
+    enum class Item { Save, Load, Effects, Music, Fullscreen, MainMenu, Quit, EffectsVolume, MusicVolume, Autosave, CdPlayer, MidiPlayer, Keyboard, ReadMe };
     void open() { open_ = true; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
@@ -46,19 +46,16 @@ public:
     }
     // The autosave choices, in minutes (0 off), as the game offers them.
     static constexpr std::array<int, 5> kAutosave = {0, 15, 30, 60, 120};
-    // The volume a click on a volume slider set.
+    // The volume a click on a volume's arrows set.
     int clickedVolume() const { return clickedVolume_; }
     void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
     std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 260, kH = 11 * 30 + 46;
+    // The game menu (title 155) is 244 x 434; below it the port's own:
+    // autosave, full screen and quit.
+    static constexpr float kW = 244, kH = 434 + 54;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    static SDL_FRect button(SDL_FRect f, int i) { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6 + static_cast<float>(i) * 30, kW - 2 * Ui::kSideWidth - 12, 26}; }
-    static SDL_FRect playerButton(SDL_FRect f, int k) {
-        const SDL_FRect r = button(f, 10);
-        return {r.x + static_cast<float>(k) * (r.w / 2 + 2), r.y, r.w / 2 - 2, r.h};
-    }
     bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
     int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100, autosave_ = 0;
 };
