@@ -436,7 +436,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 22;
+    static constexpr u32 kSaveVersion = 23;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -622,6 +622,11 @@ private:
     void interceptorHome(Figure& f);
     // A soldier's task bit: an attacker that met an enemy in the field (it fights as side 1).
     static constexpr u8 kFieldAttacker = 0x80;
+    // An attacker walking into a building it has won (taken on arrival).
+    static constexpr u8 kEnteringBuilding = 0x40;
+    // A defender's target while it waits on its flag for the next attacker.
+    static constexpr int kWaitingAtFlag = -2;
+    bool attackerNear(const Figure& d) const;
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);
     void captureBuilding(u16 building, Figure& winner);

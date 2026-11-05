@@ -76,12 +76,14 @@ struct Figure {
     // node), the spot they head for (0..5) and the way they face.
     s8 offX = 0, offY = 0;
     u8 spot = 0xFF, face = 1;
+    u16 home = 0xFFFF;           // soldiers: the military building they came from
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, player), io(a, job), io(a, state), io(a, pos), io(a, walkDir), io(a, distance), io(a, speed), io(a, path);
         io(a, road), io(a, roadIndex), io(a, ware), io(a, building), io(a, workTimer), io(a, task), io(a, carryItem), io(a, workPos);
         io(a, species), io(a, hunter), io(a, hp), io(a, animating), io(a, animIndex), io(a, animBack), io(a, target);
         if (a.version >= 18) io(a, offX), io(a, offY), io(a, spot), io(a, face);
+        if (a.version >= 23) io(a, home);
     }
 };
 

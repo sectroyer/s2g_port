@@ -86,6 +86,7 @@ void Game::attack(const cmd::Attack& a) {
                                     {b.pos[0], b.pos[1]}, steps);
             Figure& f = figures_.at(id);
             f.building = targetId;
+            f.home = static_cast<u16>(i);
             f.hp = kFirstSoldierJob + rank - 19;  // 3 (private) .. 7 (general)
             --b.soldiers[static_cast<std::size_t>(rank)];
             --left;
@@ -243,6 +244,18 @@ void Game::interceptAttackers() {
 }
 
 // An interceptor with nothing (more) to do walks back into its building.
+// An attacker of this defender's building, not yet fighting, at the flag or
+// next to it.
+bool Game::attackerNear(const Figure& d) const {
+    for (const Figure& o : figures_.all()) {
+        if (!o.used || o.state != FigureState::Attacking || o.building != d.building || o.player == d.player || o.hunter != kNone) continue;
+        if (o.pos == d.pos) return true;
+        for (int k = 0; k < kDirections; ++k)
+            if (world_.neighbour(d.pos, static_cast<Dir>(k)) == o.pos) return true;
+    }
+    return false;
+}
+
 void Game::interceptorHome(Figure& f) {
     f.target = -1;
     f.hunter = kNone;
@@ -259,7 +272,11 @@ void Game::interceptorHome(Figure& f) {
 void Game::sendSoldierHome(Figure& f) {
     f.state = FigureState::SoldierHome;
     f.hunter = kNone;
+    // Its own military building, as in the game; without one, a storehouse.
     u16 home = kNone;
+    if (f.home < buildings_.size() && buildings_[f.home].used && buildings_[f.home].finished && buildings_[f.home].player == f.player &&
+        buildingType(buildings_[f.home].type).military())
+        home = f.home;
     for (std::size_t i = 0; i < buildings_.size() && home == kNone; ++i)
         if (isStorehouse(buildings_[i]) && buildings_[i].player == f.player &&
             !(buildings_[i].storePeople[static_cast<std::size_t>(f.job) % kJobTypes] & Building::kStoreNot))
@@ -278,8 +295,11 @@ void Game::sendSoldierHome(Figure& f) {
 void Game::soldierReady(u16 id, Figure& f) {
     switch (f.state) {
         case FigureState::SoldierHome: {
-            if (f.building < buildings_.size() && buildings_[f.building].used && buildings_[f.building].player == f.player)
-                ++buildings_[f.building].stock.people[static_cast<std::size_t>(f.job)];
+            if (f.building < buildings_.size() && buildings_[f.building].used && buildings_[f.building].player == f.player) {
+                Building& h = buildings_[f.building];
+                if (buildingType(h.type).military()) ++h.soldiers[static_cast<std::size_t>(rankOf(f))];
+                else ++h.stock.people[static_cast<std::size_t>(f.job)];
+            }
             f = Figure{};
             return;
         }
@@ -290,6 +310,15 @@ void Game::soldierReady(u16 id, Figure& f) {
                 auto p = t && freeInField(*t) && t->player != f.player && !(t->pos == f.pos) ? offRoadPath(f.pos, t->pos, 40) : std::nullopt;
                 if (p && !p->empty()) figures_.go(f, *p);
                 else if (!t || !freeInField(*t)) interceptorHome(f);
+                return;
+            }
+            // A defender that won at the flag stays while an attacker of its
+            // building is near (the game: it fights the next one with what
+            // hit points it has left); else it goes back in.
+            if (f.hunter == kNone && f.target == kWaitingAtFlag) {
+                if (attackerNear(f)) return;
+                f.target = -1;
+                figures_.walk(f, Dir::NorthWest);
                 return;
             }
             // Stepped out to the flag: wait for the attacker there; a winner goes back in.
@@ -315,17 +344,44 @@ void Game::soldierReady(u16 id, Figure& f) {
     }
     Building& target = buildings_[f.building];
     const Flag* tf = network_.flag(target.flag);
-    // Someone else is fighting here already: wait, next to the flag rather
-    // than on it.
+    // Inside the building after the last defender: it is taken (the game
+    // captures it when the winner walks in).
+    if (f.task & kEnteringBuilding) {
+        f.task = static_cast<u8>(f.task & ~kEnteringBuilding);
+        if (f.pos == NodePos{target.pos[0], target.pos[1]}) {
+            captureBuilding(f.building, f);
+            return;
+        }
+    }
+    // A defender that won stands on the flag: this attacker takes it on.
+    for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+        Figure& o = figures_.at(static_cast<u16>(i));
+        if (!o.used || o.state != FigureState::Defending || o.building != f.building || o.hunter != kNone || o.target != kWaitingAtFlag) continue;
+        if (!tf || !(o.pos == tf->pos) || o.distance > 0) continue;
+        if (!(f.pos == tf->pos)) {
+            if (auto p = offRoadPath(f.pos, tf->pos, 120)) figures_.go(f, *p);
+            return;
+        }
+        o.target = -1;
+        o.hunter = id;
+        f.hunter = static_cast<u16>(i);
+        f.state = FigureState::Fighting;
+        f.workTimer = kFightRoundSteps;
+        f.task = 0;
+        return;
+    }
+    // Someone else is fighting here already: wait, back where it came from
+    // rather than on the flag (the game: on its way, off the taken node).
     bool busy = false;
     for (const Figure& o : figures_.all())
         busy |= o.used && &o != &f && o.state == FigureState::Fighting && o.building == f.building && o.player == f.player;
     for (const Figure& o : figures_.all())
-        busy |= o.used && o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone;
+        busy |= o.used && o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone && o.target != kWaitingAtFlag;
     if (busy) {
         if (tf && f.pos == tf->pos) {
+            const int back = f.walkDir ? (static_cast<int>(*f.walkDir) + 3) % kDirections : 2;
             for (int d = 0; d < kDirections; ++d) {
-                const Dir dir = static_cast<Dir>((d + 2) % kDirections);  // south-west first, away from the building
+                const Dir dir = static_cast<Dir>((back + d) % kDirections);  // the way it came first
                 const NodePos q = world_.neighbour(f.pos, dir);
                 if (!nodePassable(world_, q) || (world_.object(q) & 0xC000) != 0 || !landStepPossible(world_, f.pos, dir)) continue;
                 bool taken = false;
@@ -358,7 +414,10 @@ void Game::soldierReady(u16 id, Figure& f) {
     for (int r = 0; hq && rank < 0 && r < 5; ++r)
         if (target.reserveHeld[static_cast<std::size_t>(r)] > 0) rank = r, fromReserve = true;
     if (rank < 0) {
-        captureBuilding(f.building, f);
+        if (target.defendersOut > 0) return;  // one of its defenders is still out
+        // Nobody left: in through the door; taken when it is inside.
+        f.task = static_cast<u8>(f.task | kEnteringBuilding);
+        figures_.walk(f, Dir::NorthWest);
         return;
     }
     if (fromReserve) --target.reserveHeld[static_cast<std::size_t>(rank)];
@@ -448,7 +507,8 @@ void Game::fightRound(u16 id, Figure& f) {
             interceptorHome(winner);
         } else {
             winner.state = FigureState::Defending;
-            figures_.walk(winner, Dir::NorthWest);
+            if (attackerNear(winner)) winner.target = kWaitingAtFlag;  // the next one comes to it
+            else figures_.walk(winner, Dir::NorthWest);
         }
         (void)id;
         return;
@@ -535,7 +595,23 @@ void Game::captureBuilding(u16 id, Figure& winner) {
             }
         }
         post(b, Notice::BuildingTaken);
+        const int newOwner = winner.player;
         winner = Figure{};
+        // The new owner's other attackers of it nearer than 6 go in while
+        // there is room; the others go home.
+        const int room = buildingType(b.type).soldierCapacity();
+        for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+            Figure& o = figures_.at(static_cast<u16>(i));
+            if (!o.used || o.player != newOwner || o.building != id || (o.state != FigureState::Attacking)) continue;
+            int inside = 0;
+            for (int n : b.soldiers) inside += n;
+            if (inside < room && world_.distance(o.pos, {b.pos[0], b.pos[1]}) < 6) {
+                ++b.soldiers[static_cast<std::size_t>(rankOf(o))];
+                o = Figure{};
+            } else {
+                sendSoldierHome(o);
+            }
+        }
     }
     // The other neighbours that lose land get a letter (the loser has one).
     if (b.used) updateTerritory(&b, loser);

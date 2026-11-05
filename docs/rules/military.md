@@ -147,9 +147,16 @@ The game's rules:
   looked is side 0). Enemy attackers on their way meet each other the same
   way. After the fight a winning attacker walks on to its target, a winning
   interceptor goes home (as does one whose attacker is gone).
-- **Capture:** with no defender left, a military building changes owner:
-  the winner goes in, the building's roads go, and its flag passes to the
-  winner. A headquarters is destroyed instead.
+- **Capture:** with no defender left, the winner walks in through the door
+  and the building is taken when it is inside: the building's roads go, its
+  flag passes to the winner, and the winner's other attackers of it nearer
+  than 6 nodes go in too while there is room (the others go home). A
+  headquarters is destroyed instead.
+- **A defender that wins** at its flag stays there while an attacker of its
+  building is on the flag or next to it, and fights the next one with the
+  hit points it has left; with none near it goes back in.
+- **Going home:** a soldier goes back to the military building it came
+  from (without one, to a storehouse).
 - **Land loss:** land is then recomputed. Buildings and flags (with their
   roads and wares) left on land their player lost are removed.
 - **Reinforcements:** a building under attack keeps asking for soldiers.
@@ -177,9 +184,9 @@ The game's rules:
   each node looked at before the next step); on a map small enough for a
   ring to come round again, a building counts once.
 - Approximations: without animations one round every 16
-  steps; attackers waiting their turn step onto a free node next to the
-  flag (south-west first) and come back when the fight there is over (the
-  game's fighters walk up to each other instead); meetings are looked for
+  steps; an attacker waiting its turn steps back off the flag the way it
+  came (the game's waits on its way before the flag) and comes back when the
+  fight there is over; meetings are looked for
   every 2 steps at the node a soldier walks to, and interceptors re-plan
   their way to the attacker every 8 steps; alliances (unlimited play's
   teams, a mission's alliance commands) count both ways.
