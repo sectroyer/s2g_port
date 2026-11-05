@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "formats/text.h"
 #include "render/ui.h"
 #include "sim/game.h"
 
@@ -18,7 +19,8 @@ public:
     bool isOpen() const { return open_; }
     void show(Stat stat, int scale) { stat_ = stat, scale_ = scale; }
 
-    void draw(Ui& ui, const Game& game, int viewer, float sw, float sh);
+    // `texts`: ONGAME.ENG (the title: 185 general statistics, 178 ware statistics).
+    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);
     // A click; `inside` tells whether it belonged to the window.
     void click(float x, float y, float sw, float sh, bool* inside);
 
