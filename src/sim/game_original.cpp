@@ -42,6 +42,7 @@ std::optional<std::vector<Dir>> stepsAlong(const World& w, NodePos from, const s
 Game::Game(const OriginalSave& save, std::uint32_t seed)
     : world_(save.world, save.control.landscape), network_(world_), figures_(world_, network_), rng_(seed) {
     const OriginalTransport& t = save.transport;
+    tick_ = save.control.time;  // the game's clock counts steps too (about 8 a second)
     for (std::size_t i = 0; i < 7; ++i) nations_[i] = static_cast<u8>(save.control.players[i].nation & 3);
 
     // The players' economy and military settings.

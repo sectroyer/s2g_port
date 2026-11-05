@@ -511,6 +511,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->carriers = s2::parseBob(app->vfs->read("DATA/BOBS/CARRIER.BOB"));
         if (originalSave) {
             app->game = std::make_unique<s2::Game>(*originalSave, 1);
+            app->savedAt = app->game->currentTick();  // reminders count from the load, as in the game
             for (const auto& hq : app->game->headquarters())
                 if (hq.player >= 0 && hq.player < 7) app->map.hqX[static_cast<std::size_t>(hq.player)] = hq.pos.x, app->map.hqY[static_cast<std::size_t>(hq.player)] = hq.pos.y;
         } else {

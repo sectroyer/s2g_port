@@ -98,7 +98,7 @@ A raw copy of the game's control block.
 
 | offset | size | meaning |
 |---|---|---|
-| 0 | 4 | the game clock |
+| 0 | 4 | the game clock, in steps (about 8 a second; the save reminders come 14400 and 28800 steps after the last save or load) |
 | 0x0A | 2 | ships' graphics needed (1: load the ship sprites) |
 | 0x0C | 2 | the mission's extra sprite set (0xFFFF none) |
 | 0x20 | 1 | landscape (0 greenland, 1 wasteland, 2 winter) |
@@ -243,6 +243,7 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - the players' economy and military settings are taken;
 - every road gets a carrier at once (none is taken from a storehouse);
 - land is worked out again by the port's rules;
+- the game time goes on from the save's clock;
 - other figures under way (workers out, soldiers in the field, geologists,
   scouts), requests, statistics, letters, windows and the computer players'
   state are not carried over yet.
