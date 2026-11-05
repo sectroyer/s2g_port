@@ -15,7 +15,7 @@ namespace s2 {
 // what can be done with it.
 class InfoWindow : public Movable {
 public:
-    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, SendScout, ReserveLess, ReserveMore, Help };
+    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, SendScout, ReserveLess, ReserveMore, Help, GoTo, StoreItem, StoreAll };
 
     void openBuilding(u16 building, float x, float y);
     void openFlag(u16 flag, float x, float y);
@@ -25,11 +25,16 @@ public:
     u16 building() const { return building_; }
     u16 flag() const { return flag_; }
     // A storehouse: the page shown (0 wares, 1 people, 2 the headquarters'
-    // reserve) and the items selected on it.
+    // reserve) and the setting its items' clicks change (as the game's two
+    // switches: Building::kStoreOut or kStoreNot).
     int page() const { return page_; }
+    u8 storeSetting() const { return storeMode_; }
+    // StoreItem: the item clicked (its setting is switched); StoreAll: every
+    // item of the page gets the setting on (storeAllOn) or off.
+    int storeItem() const { return storeItem_; }
+    bool storeAllOn() const { return storeAll_; }
     // ReserveLess / ReserveMore: the rank (0..4).
     int reserveRank() const { return reserveRank_; }
-    const std::array<bool, 31>& selection() const { return selected_; }
 
     void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
     // A click: the action of a button, if one was hit; `inside` tells whether
@@ -42,17 +47,25 @@ private:
         Action action;
         int icon;  // IO.DAT
         SDL_FRect r;
+        int tip = -1;  // ONGAME.ENG
     };
     // Lays out the window for the current state; fills buttons_.
     void layout(const Game& game, int viewer);
+    // The player's own building, laid out as the game does.
+    void layoutOwn(const Building& b);
+    void drawOwn(Ui& ui, const Game& game, const Building& b, int nation, const TextArchive* names, const TextArchive* texts);
+    void drawStore(Ui& ui, const Building& b, const TextArchive* names, const TextArchive* texts);
+    bool own_ = false;
 
     Kind kind_ = Kind::None;
     int page_ = 0;  // a storehouse: 0 wares, 1 people, 2 the reserve
     int reserveRank_ = 0;
     // The reserve page: a rank's minus (0) or plus (1) button.
     SDL_FRect reserveButton(int rank, int plus) const;
-    std::array<bool, 31> selected_{};
-    // A storehouse's item i on the page (its icon and count).
+    u8 storeMode_ = 2;  // Building::kStoreOut
+    int storeItem_ = 0;
+    bool storeAll_ = false;
+    // A storehouse's item i on the page (the box it answers clicks in).
     SDL_FRect itemRect(int i) const;
     u16 building_ = 0xFFFF, flag_ = 0xFFFF;
     float x_ = 0, y_ = 0;

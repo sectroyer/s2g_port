@@ -282,6 +282,24 @@ void Ui::fill(SDL_FRect r, int paletteIndex) {
     SDL_RenderFillRect(renderer_, &f);
 }
 
+void Ui::shade(SDL_FRect r) {
+    // Three passes of the game's darkening table: about 40 % of the light is left.
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 150);
+    SDL_FRect f{r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_};
+    SDL_RenderFillRect(renderer_, &f);
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
+}
+
+void Ui::nationSprite(int nation, int index, float x, float y, int player) {
+    const ItemArchive* a = nations_[static_cast<std::size_t>(nation & 3)];
+    if (a && mapPalette_) sprite(*a, index, x, y, player < 0 ? 128 : 128 + 4 * (player % 7), mapPalette_);
+}
+
+void Ui::ioSprite(int index, float x, float y) {
+    if (const Tex* t = tex(assets_.io, static_cast<std::size_t>(index))) blit(t, x - static_cast<float>(t->nx), y - static_cast<float>(t->ny));
+}
+
 SDL_FPoint Ui::picture(const ItemArchive& a, int index, float x, float y, const Palette* pal) {
     const Tex* t = tex(a, static_cast<std::size_t>(index), 128, pal);
     if (!t) return {0, 0};

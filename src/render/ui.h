@@ -95,6 +95,14 @@ public:
     void mapSprite(int index, float x, float y) {
         if (map_ && mapPalette_) sprite(*map_, index, x, y, 128, mapPalette_);
     }
+    // The nations' map archives (buildings), in the landscape's palette.
+    void setNationArchives(const std::array<const ItemArchive*, 4>& a) { nations_ = a; }
+    // A nation's picture placed by its origin, in `player`'s colour (-1: none, e.g. a shadow).
+    void nationSprite(int nation, int index, float x, float y, int player);
+    // An IO.DAT picture placed by its origin.
+    void ioSprite(int index, float x, float y);
+    // Darkens `r` (the game's shaded strips behind wares).
+    void shade(SDL_FRect r);
     // A texture filling `r` (UI pixels).
     void texture(SDL_Texture* t, SDL_FRect r);
     // The size of an IO.DAT picture (0, 0 if there is none).
@@ -147,6 +155,7 @@ private:
     std::optional<SDL_FPoint> fixedPointer_;
     std::vector<std::pair<SDL_FRect, int>> helpButtons_;  // this frame's
     const ItemArchive* map_ = nullptr;
+    std::array<const ItemArchive*, 4> nations_{};
     const Palette* mapPalette_ = nullptr;
     std::unordered_map<std::uint64_t, Tex> cache_;
 };

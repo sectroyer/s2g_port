@@ -641,6 +641,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         }
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
+    app->ui->setNationArchives({&app->nations[0], &app->nations[1], &app->nations[2], &app->nations[3]});
     app->mapPath = opts->map;
     app->start = std::make_unique<s2::StartScreens>(app->renderer, *app->vfs);
     if (!opts->computerAll && !opts->demo) {
@@ -981,6 +982,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.minimap = std::make_unique<s2::Minimap>(app.renderer, app.map, app.landscape);
     app.minimap->applyFog(app.game->world(), 0);
     app.ui->setMapArchive(&app.landscape.objects, &app.landscape.palette);
+    app.ui->setNationArchives({&app.nations[0], &app.nations[1], &app.nations[2], &app.nations[3]});
     app.computers.clear();
     if (!script.empty()) {
         for (int p : app.game->missionComputers())
@@ -1861,20 +1863,31 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::ShipMode:
                             if (b) game.submit(s2::cmd::SetShipyardMode{0, {b->pos[0], b->pos[1]}, !b->shipMode});
                             break;
-                        case s2::InfoWindow::Action::StoreOut:
-                        case s2::InfoWindow::Action::StoreNot:
-                            // Each selected item's setting is switched (like the game: on, or off again).
+                        case s2::InfoWindow::Action::StoreItem:
+                        case s2::InfoWindow::Action::StoreAll:
+                            // The game's two switches: a click on an item turns the chosen
+                            // setting on or off; select all sets it for the whole page.
                             if (b) {
                                 const bool people = app->info.page() == 1;
-                                const s2::u8 bit = *a == s2::InfoWindow::Action::StoreOut ? s2::Building::kStoreOut : s2::Building::kStoreNot;
+                                const s2::u8 bit = app->info.storeSetting();
                                 const int n = people ? s2::kJobTypes : s2::kWareTypes;
                                 for (int i = 0; i < n; ++i) {
-                                    if (!app->info.selection()[static_cast<std::size_t>(i)]) continue;
+                                    if (*a == s2::InfoWindow::Action::StoreItem && i != app->info.storeItem()) continue;
                                     const s2::u8 now = people ? b->storePeople[static_cast<std::size_t>(i)] : b->storeWares[static_cast<std::size_t>(i)];
-                                    game.submit(s2::cmd::SetStorehouse{0, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(now ^ bit)});
+                                    const bool on = *a == s2::InfoWindow::Action::StoreItem ? !(now & bit) : app->info.storeAllOn();
+                                    game.submit(s2::cmd::SetStorehouse{0, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(on ? now | bit : now & ~bit)});
                                 }
                             }
                             break;
+                        case s2::InfoWindow::Action::GoTo:
+                            if (b) {
+                                int w = 0, h = 0;
+                                SDL_GetRenderOutputSize(app->renderer, &w, &h);
+                                jumpTo(*app, b->pos[0], b->pos[1], w, h);
+                            }
+                            break;
+                        case s2::InfoWindow::Action::StoreOut:
+                        case s2::InfoWindow::Action::StoreNot:
                         case s2::InfoWindow::Action::SelectAll: break;  // handled by the window
                         case s2::InfoWindow::Action::Production:
                             if (b) game.submit(s2::cmd::SetProduction{0, {b->pos[0], b->pos[1]}, !b->stopped});

@@ -386,3 +386,54 @@ wares/people switch (io066, 64×32, at x = 50, tooltip 502).
 
 Job pictures follow the job numbers, except for jobs 21–28: scout and
 the ranks are 2326, 2321–2325, and 27, 28 are swapped (2328, 2327).
+
+## Building windows
+
+A building's window is titled with its name (NAMES 50 + type) and is
+226×194, or 167×416 for a finished storehouse, headquarters or harbour.
+The content is drawn in a panel from (11, 22); its pictures are placed by
+their origins, in panel coordinates below.
+
+Bottom row (y = h − 47, 32 high): help io207 (16, 30 wide, 504), demolish
+io005 (50, 34 wide, 503; not the headquarters), then what the building
+has, and "go to" io089 (w − 47, 30 wide, 219) on the right. After demolish
+(x + 6): a workshop's production switch io178 / io179 when stopped (32
+wide, 545), the shipyard first having its ships/boats switch io200 / io201
+(48 wide, 519) and the production switch 54 further on; a military
+building's gold switch (32 wide, 273); a storehouse's page button io066
+(right after demolish, 34 wide; the headquarters' 66 wide at x 50, 502).
+
+**Construction site:** the finished building's picture and shadow (the
+nation's 250 + 5·gfx and the next one), its origin at the panel's centre
+and 85 above its bottom; *Construction site* (505) centred at y 22.
+
+**Workshop:** the picture 105 above the bottom. The worker's picture in a
+frame (map 2298) at (17, 17), and *(the house is not occupied)* (544) at
+y 28 while it has none; the product(s) framed at (w − 24 (i + 1) − 7, 17)
+(the panel's width), the donkey breeder's donkey instead at (w − 31, 17).
+The productivity bar at (59, 31) in the window, 106×16, coloured by value
+(< 15 red, < 50 yellow, else green) with "n%" in it. Each input is a row
+at y = 50 + 28 i: as many of its picture as it has room for, 24 apart and
+centred on x 113, a darkened strip behind them (24 high, from 12 above and
+to the left), and the wares held drawn bright over it. Mines put their
+three foods in one row at y 50 (x = 113 − 36 n + 48 i + 24 j).
+
+**Military building:** the picture 90 above the bottom; a sword framed at
+(17, 17) and a shield at (w − 31, 17); the gold coins as an input row, 22
+apart; the soldiers in a darkened row at y 76 as wide as its room (22 per
+soldier, centred on 113), each by its rank's picture at y 88, weakest
+first.
+
+**Storehouse:** the wares (31) or people (30) as in the inventory, each
+with its count right-aligned 13 in; io204 at (+8, −7) marks "no more in",
+io203 at (+8, +7) "send out". Above the bottom row (y = h − 81, 32 high,
+from x 16): "send out" io193 (547), "no more in" io194 (548) and select
+all io205 (553), each (w − 32) / 3 − 2 wide, 4 apart; a harbour has a
+fourth, its expedition io158 (535), and the four are (w − 32) / 4 − 2
+wide. The first two choose which setting a click on an item switches
+("send out" at first, shown pressed); select all switches that setting on
+for every item of the page, the next time off again. A help line at (12,
+305). The headquarters' third page is its reserve: *Reserve* (272) centred
+at y 65, then per rank (30 apart) its picture framed at (22, 98), held/
+wanted right-aligned at x 98, y 92, and − and + text buttons (24×24) at
+(52, 109) and (116, 109) in the window, with the rank's name as tooltip.
