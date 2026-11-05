@@ -64,8 +64,10 @@ military window moves each in steps:
 
 ## Zones
 
-A military building's zone comes from the nearest enemy military building
-or headquarters on the same land: under 18 nodes away it is at the
+A military building's zone comes from the nearest military building or
+headquarters of another player (alliances do not count) on the same land
+(the land region of the node), by the game's distance (the square root of
+dx² + dy² on the plain coordinates, rounded down): under 18 away it is at the
 border, under 24 in the centre, otherwise inland. The zone is checked
 with the occupation.
 

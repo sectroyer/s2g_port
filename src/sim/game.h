@@ -456,6 +456,9 @@ public:
     const std::vector<Harbour>& harbours() const { return harbours_; }
     // The sea a node belongs to (0xFF: not a sea node).
     u8 seaAt(NodePos p) const;
+    // The land region (island) of a node, 0xFF for none (as the game keeps
+    // them; derived from the terrain).
+    u8 landAt(NodePos p) const;
     // A harbour may be built here (map mark).
     bool harbourSite(NodePos p) const;
     // An expedition ship's options: a harbour site lies that way (0..5).
@@ -680,6 +683,7 @@ public:
 private:
     void shipwrightWorked(Figure& f);
     std::vector<u8> seaId_;  // derived from the terrain (not saved)
+    std::vector<u8> landId_; // the same for land
     std::vector<Harbour> harbours_;
     std::vector<Ship> ships_;
     std::array<int, 8> shipsBuilt_{};

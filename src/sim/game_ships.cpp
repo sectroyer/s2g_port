@@ -27,6 +27,28 @@ bool isSoldierJob(int j) { return j >= kSoldierFirst && j <= kSoldierLast; }
 // Seas: connected bodies of nodes whose six triangles are all water.
 void Game::computeSeas() {
     const int w = world_.width(), h = world_.height();
+    // Land regions: nodes one can walk to from each other.
+    landId_.assign(static_cast<std::size_t>(w * h), 0xFF);
+    u8 land = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const auto i = static_cast<std::size_t>(y * w + x);
+            if (landId_[i] != 0xFF || !nodeHasWalkableTerrain(world_, {x, y}) || land >= 250) continue;
+            const u8 id = land++;
+            std::vector<NodePos> todo{{x, y}};
+            landId_[i] = id;
+            while (!todo.empty()) {
+                const NodePos p = todo.back();
+                todo.pop_back();
+                for (int d = 0; d < kDirections; ++d) {
+                    const NodePos q = world_.neighbour(p, static_cast<Dir>(d));
+                    const auto j = static_cast<std::size_t>(q.y * w + q.x);
+                    if (landId_[j] != 0xFF || !nodeHasWalkableTerrain(world_, q) || !landStepPossible(world_, p, static_cast<Dir>(d))) continue;
+                    landId_[j] = id;
+                    todo.push_back(q);
+                }
+            }
+        }
     seaId_.assign(static_cast<std::size_t>(w * h), 0xFF);
     u8 next = 0;
     for (int y = 0; y < h; ++y)
@@ -49,6 +71,12 @@ void Game::computeSeas() {
                 }
             }
         }
+}
+
+u8 Game::landAt(NodePos p) const {
+    if (landId_.empty()) return 0xFF;
+    const NodePos q = world_.wrap(p.x, p.y);
+    return landId_[static_cast<std::size_t>(q.y * world_.width() + q.x)];
 }
 
 u8 Game::seaAt(NodePos p) const {

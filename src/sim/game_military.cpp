@@ -11,15 +11,22 @@ namespace {
 constexpr int kSoldierRanks = 5;
 }  // namespace
 
-// A military building's zone, from the nearest enemy military building or
-// headquarters: under 18 nodes away the border (2), under 24 the centre (1),
-// else inland (0).
+// A military building's zone (the game's rule): from the nearest military
+// building or headquarters of another player on the same land: under 18
+// nodes away the border (2), under 24 the centre (1), else inland (0). The
+// distance is the game's: the square root of dx² + dy² on the plain
+// coordinates, rounded down.
 void Game::updateZone(Building& b) {
+    const u8 land = landAt({b.pos[0], b.pos[1]});
     int nearest = 1 << 30;
     for (const Building& o : buildings_) {
-        if (!o.used || !o.finished || friends(o.player, b.player)) continue;
+        if (!o.used || !o.finished || o.player == b.player) continue;
         if (!buildingType(o.type).military() && o.type != kBuildingHeadquarters) continue;
-        nearest = std::min(nearest, world_.distance({b.pos[0], b.pos[1]}, {o.pos[0], o.pos[1]}));
+        if (landAt({o.pos[0], o.pos[1]}) != land) continue;
+        const long dx = o.pos[0] - b.pos[0], dy = o.pos[1] - b.pos[1], n = dx * dx + dy * dy;
+        long d = 0;
+        while ((d + 1) * (d + 1) <= n) ++d;
+        nearest = std::min(nearest, static_cast<int>(d));
     }
     b.zone = nearest < 18 ? 2 : nearest < 24 ? 1 : 0;
 }
