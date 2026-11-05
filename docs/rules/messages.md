@@ -4,7 +4,7 @@ The game tells each human player about events with letters. A letter has a
 kind, the time it came, a place (the map can be centred on it) and, for some
 kinds, a building picture. A player keeps at most 20; a new one pushes out
 the oldest. New letters sound (effect 60 for a military building occupied
-or an enemy building taken, else 64) and light the pigeon next to the menu
+or an enemy building taken, none for a new building type, else 64) and light the pigeon next to the menu
 bar (IO.DAT 60, blinking; 59 with letters, 62 the bare branch without).
 
 | kind | event | text (ONGAME.ENG) |
