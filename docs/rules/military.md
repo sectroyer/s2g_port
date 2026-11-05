@@ -180,6 +180,9 @@ The game's rules:
   The table is imported from the player's S2.EXE
   ([../formats/exe_tables.md](../formats/exe_tables.md)).
 - The sounds are 53 (blow) and 55 (being hit).
+- A fallen soldier leaves its remains on the node when nothing else is
+  there (object 0xD7AF, map sprite 547), which fade away with the world
+  sweep like a stump. *Not yet:* the game's death animation.
 - Rings are walked as the game does (from the corner r steps north-west,
   each node looked at before the next step); on a map small enough for a
   ring to come round again, a building counts once.

@@ -525,6 +525,12 @@ void Game::fightRound(u16 id, Figure& f) {
         const bool loserOut = &loser == &f ? f.species == 2 : !(d.task & kFieldAttacker);
         if (loserOut && loser.building < buildings_.size() && buildings_[loser.building].defendersOut > 0) --buildings_[loser.building].defendersOut;
         ++stats_[static_cast<std::size_t>(winner.player & 7)].kills;
+        // The fallen soldier leaves its remains on an empty node (the game's
+        // object 0xD7AF, map sprite 547), which fade away like a stump.
+        if (const NodePos at = loser.pos; world_.object(at) == 0) {
+            world_.setObject(at, 0xD7AF);
+            updateBuildQualityNeighbourhood(world_, at);
+        }
         loser = Figure{};
         winner.hunter = kNone;
         winner.animating = false;
