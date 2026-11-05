@@ -348,3 +348,17 @@ strip of the player's colour under it; Continue (562) at (50, 170) and End
 The portraits come from the game's leader table (12 bytes per leader:
 nation, difficulty, picture name): leaders 0..11 (NAMES 250..261) show IO.DAT
 cast_30, 18, 19, 28, 23, 22, 21, 20, 27, 25, 29 and 24.
+
+## The buildings window
+
+Title 142, 187 × 370. The 31 building types as 32 × 32 icons in four
+columns of eight, the right column first (x = 18 + 40 × column, y = 20 +
+39 × row), in the game's order (right column: fortress, catapult,
+watchtower, guardhouse, barracks, lookout tower, harbour, storehouse; then
+the mines, shipyard, mint, armory and metalworks; then iron smelter,
+donkey breeder, brewery, pig farm, slaughterhouse, farm, mill and bakery;
+left column: well, hunter, fishery, sawmill, quarry, forester, woodcutter); in a
+campaign a type not allowed yet shows io170. The help button takes the
+last place of the left column, (18, h − 68); a help line along the bottom
+names what the pointer is over. *In the port* each icon has its count
+under it (sites in brackets).

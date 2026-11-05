@@ -332,7 +332,7 @@ private:
     static constexpr float kW = 300, kH = 345;
     // The productivity window is the game's: 246 x 376.
     SDL_FRect frame(float sw, float sh) const {
-        const float w = productivity_ ? 246 : kW, h = productivity_ ? 376 : kH;
+        const float w = productivity_ ? 246 : 187, h = productivity_ ? 376 : 370;  // the game's sizes
         return moved({std::max(4.0f, (sw - w) / 2), std::max(4.0f, (sh - h) / 2), w, h});
     }
     void drawProductivity(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, SDL_FRect f);

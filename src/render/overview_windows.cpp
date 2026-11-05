@@ -13,7 +13,7 @@ namespace {
 // Button textures (IO.DAT, in pairs: see Ui::button): the game's windows
 // use grey stone, the options green (kBackOptions), the volume bars a
 // green fill.
-constexpr int kBackGreen = 0, kBackStone = 0, kBackOptions = 6, kBackFill = 4;
+constexpr int kBackGreen = 0, kBackStone = 0, kBackOptions = 6;
 constexpr int kJobIcons = 2300;  // map archive: one picture per job
 
 std::string gameText(const TextArchive* t, std::size_t i) {
@@ -28,8 +28,6 @@ bool closeHit(SDL_FRect f, float x, float y) { return hit(Ui::closeButton(f), x,
 // The main selection's buttons: IO.DAT icon of each item.
 constexpr std::array<int, 11> kMenuIcon = {134, 198, 137, 166, 135, 132, 93, 136, 133, 175, 37};
 
-// Building types shown, in the game's menu order of the building groups.
-constexpr std::array<int, 31> kTypesShown = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31};
 
 }  // namespace
 
@@ -143,27 +141,35 @@ void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, con
         drawProductivity(ui, game, viewer, nation, names, f);
         return;
     }
-    ui.helpButton(f, 1008);  // the game's help
-    std::array<int, 32> done{}, sites{}, prodSum{}, prodCount{};
+    ui.helpButtonAt({f.x + 18, f.y + f.h - 68, 30, 32}, 1008);  // the game's help
+    std::array<int, 32> done{}, sites{};
     for (const Building& b : game.buildings()) {
         if (!b.used || b.player != viewer) continue;
         auto t = static_cast<std::size_t>(b.type);
         (b.finished ? done : sites)[t]++;
-        if (b.finished) prodSum[t] += b.productivity, ++prodCount[t];
     }
-    const float x0 = f.x + Ui::kSideWidth + 4, y0 = f.y + Ui::kTitleHeight + 4;
-    int shown = 0;
-    for (int t : kTypesShown) {
+    // The game's layout: 31 types in four columns of eight, the right one
+    // first (x = 18 + 40 col, y = 20 + 39 row), in the game's order; a type
+    // not allowed yet in a campaign shows io170. Under each, its count
+    // (sites in brackets).
+    static constexpr int kOrder[31] = {28, 31, 27, 26, 25, 29, 23, 22, 21, 20, 19, 18, 16, 15, 14, 13,
+                                       12, 8,  17, 7,  9,  6,  10, 11, 30, 4,  3,  5,  2,  1,  0};
+    for (int i = 0; i < 31; ++i) {
+        const int t = kOrder[i];
         const auto k = static_cast<std::size_t>(t);
-        if (productivity_ && buildingType(t).category() != 1) continue;
-        const float cx = x0 + static_cast<float>(shown % 5) * 55, cy = y0 + static_cast<float>(shown / 5) * 44;
-        ++shown;
-        ui.buildingIcon(nation, buildingType(t).gfx(), {cx, cy, 52, 32});
-        std::string label;
-        if (productivity_) label = prodCount[k] ? std::to_string(prodSum[k] / prodCount[k]) + "%" : "-";
-        else label = std::to_string(done[k]) + (sites[k] ? " (" + std::to_string(sites[k]) + ")" : "");
-        ui.text(cx + (52 - ui.textWidth(label, Ui::FontSize::Small)) / 2, cy + 32, label, Ui::FontSize::Small);
+        const float cx = f.x + 18 + 40.0f * static_cast<float>(3 - i / 8), cy = f.y + 20 + 39.0f * static_cast<float>(i % 8);
+        if (game.mission().active && !game.buildingAllowed(viewer, t)) {
+            ui.ioIcon(188, {cx, cy, 32, 32});  // io170
+            continue;
+        }
+        ui.buildingIcon(nation, buildingType(t).gfx(), {cx, cy, 32, 32});
+        ui.tip({cx, cy, 32, 32}, gameText(names, static_cast<std::size_t>(50 + t)));
+        const std::string label = std::to_string(done[k]) + (sites[k] ? " (" + std::to_string(sites[k]) + ")" : "");
+        ui.text(cx + (32 - ui.textWidth(label, Ui::FontSize::Small)) / 2, cy + 30, label, Ui::FontSize::Small);
     }
+    // The help line: what the pointer is over.
+    const std::string tip = ui.currentTip();
+    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + f.h - 34, tip, Ui::FontSize::Small);
 }
 
 void BuildingsWindow::click(float x, float y, float sw, float sh, bool* inside) {
