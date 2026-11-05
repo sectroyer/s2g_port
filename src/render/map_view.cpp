@@ -481,6 +481,13 @@ void MapView::drawShips() {
             at = {at.x + dx * t, at.y + dy * t};
         }
         at = nearCamera(at);
+        {
+            // On screen: the game creaks it now and then (sound 27, one time in 30).
+            int ow = 0, oh = 0;
+            SDL_GetCurrentRenderOutputSize(renderer_, &ow, &oh);
+            const float sx = (at.x - camX_) * zoom_, sy = (at.y - camY_) * zoom_;
+            if (sx >= 0 && sy >= 0 && sx < static_cast<float>(ow) && sy < static_cast<float>(oh)) ++visible_.ships;
+        }
         const int base = 2 * ((sh.dir % 6) + (sh.load() > 0 ? 6 : 0));
         for (int k = 1; k >= 0; --k) {
             const Sprite* s = shipSprites_->get(base + k);

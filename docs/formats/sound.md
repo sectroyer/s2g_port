@@ -64,7 +64,7 @@ Effect n is `SOUND.LST` item n + 50 (slots 51–114 hold effects 1–64).
 - 46 for a fire at its frame 0;
 - 27 for a mill whose sails are at frame 6, one time in four;
 - 34 for a boat carrier at its stroke (frame 1);
-- 27 for ships, one time in 30 (not in the port yet).
+- 27 for each ship drawn, one time in 30.
 *In the port* each plays at most once a frame.
 
 **Ambient sounds** depend on what is on screen. While drawing, the game

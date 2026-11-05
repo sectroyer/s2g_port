@@ -68,7 +68,7 @@ public:
         int trees = 0, ducks = 0, sheep = 0, water = 0, pigs = 0;  // water: triangles
         // Drawn at the frame the game sounds them: fires at frame 0, mill
         // sails at frame 6, boat carriers rowing at frame 1.
-        int fires = 0, mills = 0, boats = 0;
+        int fires = 0, mills = 0, boats = 0, ships = 0;
     };
     const Visible& visible() const { return visible_; }
     // Node closest to a screen point (accounts for altitude), or nullopt.

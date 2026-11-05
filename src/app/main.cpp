@@ -2056,6 +2056,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
                 if (v.fires) app->sound->play(46);
                 if (v.mills && app->drawRng() % 4 == 0) app->sound->play(27);
                 if (v.boats) app->sound->play(34);
+                for (int k = 0; k < v.ships; ++k)
+                    if (app->drawRng() % 30 == 0) app->sound->play(27);  // a ship creaks
             }
         }
     }
