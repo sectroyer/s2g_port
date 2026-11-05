@@ -55,15 +55,17 @@ u8   data[size]              one byte per map node, row-major
 | 4 | object index (meaning depends on layer 5, see [terrain.md](terrain.md)) |
 | 5 | object type: trees, granite, decorations (see [terrain.md](terrain.md)) |
 | 6 | animals |
-| 7 | unknown (editor helper) |
+| 7 | the game's slot for the high byte of the first figure on the node (always 0 in maps; layer 6 is its low byte in the game, the animals in a map) |
 | 8 | building quality (precomputed) |
-| 9 | unknown |
-| 10 | unknown |
+| 9 | owner (always 7 = nobody in maps; see [original_save.md](original_save.md)) |
+| 10 | influence (territory strength and border bits; 0 in maps, with a 1 on a few nodes) |
 | 11 | resources: bits 5–7 kind (0x20 ground water, 0x40 mountain, 0x80 fish), bits 3–4 the mountain resource (0 coal, 1 iron, 2 gold, 3 granite), bits 0–2 amount; stored values 0x20–0x21, 0x40–0x5F, 0x87. The game uses the layer as it is. |
 | 12 | shading, 0..128, 64 = neutral (see [terrain.md](terrain.md)) |
-| 13 | unknown |
+| 13 | regions: the game's land and sea region of each node (e.g. 1 the main land, 0 its water, other numbers further islands and seas, 254 none), precomputed by the editor |
 
-Layer meanings marked unknown/precomputed will be pinned down when the map
+The game loads the 14 layers into the same slots as a saved world (0–12,
+and 13 into slot 14: its slot 13 is a scratch layer); see
+[original_save.md](original_save.md). Layer meanings marked precomputed will be pinned down when the map
 viewer is built (M2).
 
 ## Trailer
