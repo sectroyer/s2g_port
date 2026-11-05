@@ -113,6 +113,8 @@ public:
     // bottom right corner, for the game's help text `help`; clicks on it are
     // found with helpAt() before the windows see them.
     void helpButton(SDL_FRect window, int help);
+    // The same at `r` (a window that places it itself).
+    void helpButtonAt(SDL_FRect r, int help);
     std::optional<int> helpAt(float x, float y) const;
     void drawTip();
     // The tooltip of this frame (before drawTip() shows and clears it).

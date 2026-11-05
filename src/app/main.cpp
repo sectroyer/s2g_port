@@ -1744,7 +1744,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (inside) break;
                 }
                 if (app->post.isOpen()) {
-                    if (auto p = app->post.click(ux, uy, uw, uh, &inside)) jumpTo(*app, static_cast<float>(p->x), static_cast<float>(p->y), sw, sh);
+                    if (auto a = app->post.click(ux, uy, app->game->mission().active, uw, uh, &inside)) {
+                        using PK = s2::PostWindow::Action::Kind;
+                        if (a->kind == PK::GoTo) jumpTo(*app, static_cast<float>(a->pos.x), static_cast<float>(a->pos.y), sw, sh);
+                        else if (a->kind == PK::Mission) app->messages.reshow();
+                        else app->saveLoad.open(true, saveSlots(*app, true));
+                    }
                     if (inside) break;
                 }
                 if (app->expedition.isOpen()) {
@@ -2131,7 +2136,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->noticeUntil = SDL_GetTicks() + 6000;
         }
         app->menu.setPost(app->post.empty() ? 0 : app->post.unread() ? 2 : 1);
-        app->post.draw(*app->ui, &app->texts, &app->names, nation, uw, uh);
+        app->post.draw(*app->ui, &app->texts, &app->names, nation, app->game->mission().active, uw, uh);
         if (!app->notice.empty() && SDL_GetTicks() < app->noticeUntil)
             app->ui->text((uw - app->ui->textWidth(app->notice)) / 2, 40, app->notice);
         if (app->paused) {

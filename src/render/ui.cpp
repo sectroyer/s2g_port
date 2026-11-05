@@ -127,8 +127,9 @@ void Ui::button(SDL_FRect r, int back, bool pressed) {
     line(r.x + r.w - 1, r.y, r.x + r.w, r.y + r.h, pressed);
 }
 
-void Ui::helpButton(SDL_FRect w, int help) {
-    const SDL_FRect r{w.x + w.w - kSideWidth - 28, w.y + w.h - kBottomHeight - 28, 26, 26};
+void Ui::helpButton(SDL_FRect w, int help) { helpButtonAt({w.x + w.w - kSideWidth - 28, w.y + w.h - kBottomHeight - 28, 26, 26}, help); }
+
+void Ui::helpButtonAt(SDL_FRect r, int help) {
     button(r, 0);
     ioIcon(225, r);
     helpButtons_.push_back({r, help});

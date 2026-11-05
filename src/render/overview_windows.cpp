@@ -522,7 +522,7 @@ std::string PostWindow::text(const Letter& l, const TextArchive* texts, const Te
 }
 
 // The category of a letter kind (the game's table): 0 military, 1 the
-// geologists', 2 the game's own, 3 the economy.
+// geologists', 2 economy, 3 various (each has its own list and filter).
 int letterCategory(int kind) {
     static constexpr std::array<u8, 25> kCategory = {0, 1, 0, 2, 3, 3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0};
     return kind >= 0 && kind < 25 ? kCategory[static_cast<std::size_t>(kind)] : 3;
@@ -530,7 +530,7 @@ int letterCategory(int kind) {
 
 bool PostWindow::shown(const Letter& l) const {
     const int c = letterCategory(static_cast<int>(l.notice.kind));
-    return filter_ == Filter::All || (filter_ == Filter::Military && c == 0) || (filter_ == Filter::Geologist && c == 1);
+    return filter_ < 0 || filter_ == c;
 }
 
 std::vector<int> PostWindow::visible() const {
@@ -552,33 +552,61 @@ bool PostWindow::add(const Game::Notice& n, std::uint64_t tick) {
     return true;
 }
 
-SDL_FRect PostWindow::button(SDL_FRect f, int i) {
-    if (i >= 6) return {f.x + f.w - Ui::kSideWidth - 6 - static_cast<float>(9 - i) * 40, f.y + Ui::kTitleHeight + 20, 38, 34};
-    const float y = f.y + f.h - Ui::kBottomHeight - 38, x0 = f.x + Ui::kSideWidth + 6;
-    return {x0 + static_cast<float>(i) * 40 + (i >= 4 ? 16 : 0), y, 36, 34};
+namespace {
+// The post office's buttons (from the window's top-left): the filters (all,
+// then military, geologists', economy, various), the mission, first ..
+// last, and right to left delete, go to, to save.
+constexpr SDL_FRect kPostFilter[5] = {{15, 25, 36, 36}, {55, 25, 36, 36}, {91, 25, 36, 36}, {127, 25, 36, 36}, {163, 25, 36, 36}};
+constexpr SDL_FRect kPostMission{199, 25, 36, 36};
+constexpr SDL_FRect kPostHelp{18, 236, 30, 32};
+constexpr SDL_FRect kPostDelete{213, 240, 24, 24}, kPostGoTo{189, 240, 24, 24}, kPostSave{165, 240, 24, 24};
+SDL_FRect postNav(int i) { return {50.0f + 29.0f * static_cast<float>(i), 240, 28, 24}; }
+SDL_FRect in(SDL_FRect f, SDL_FRect r) { return {f.x + r.x, f.y + r.y, r.w, r.h}; }
+// IO icons (ioNNN = IO.DAT NNN + 18): io172 all, io012 swords, io002
+// geologist, io010 economy, io171 various; io061 mission; io084..087 first ..
+// last; io088 delete, io089 go to, io156 to save.
+constexpr int kPostFilterIcon[5] = {190, 30, 20, 28, 189};
+constexpr int kPostMissionIcon = 79, kPostDeleteIcon = 106, kPostGoToIcon = 107, kPostSaveIcon = 174;
+// Letters about a place (all but the save reminders, a new building type and
+// the emergency programme): "go to" is there.
+bool placeLetter(const PostWindow::Letter& l) {
+    using N = Game::Notice;
+    const auto k = l.notice.kind;
+    return k != N::NotSaved30 && k != N::NotSaved60 && k != N::NewBuildingType && k != N::EmergencyOn && k != N::EmergencyOff;
 }
+bool savingLetter(const PostWindow::Letter& l) {
+    return l.notice.kind == Game::Notice::NotSaved30 || l.notice.kind == Game::Notice::NotSaved60;
+}
+}  // namespace
 
-// Texts: 476 the letter's number and time, 469 no letters; IO.DAT 102..105
-// first/previous/next/last, 107 go to the place (460), 106 delete (461).
-void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, float sw, float sh) {
+void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, bool mission, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, "", this);
-    ui.helpButton(f, 1007);  // the game's help
-    const float x0 = f.x + Ui::kSideWidth + 6;
-    float y = f.y + Ui::kTitleHeight + 6;
-    // The filters (450 all, 451 military, 452 the geologists' letters): IO.DAT
-    // 59 the pigeon, 25 crossed swords, 20 a geologist.
-    static constexpr int kFilterIcons[3] = {59, 25, 20};
-    for (int i = 0; i < 3; ++i) {
-        const SDL_FRect r = button(f, 6 + i);
-        ui.button(r, kBackGreen, static_cast<int>(filter_) == i);
-        ui.ioIcon(kFilterIcons[i], r);
+    ui.window(f, gameText(texts, 179), this);
+    ui.helpButtonAt(in(f, kPostHelp), 1007);  // the game's help ("Information", 504)
+    for (int i = 0; i < 5; ++i) {
+        const SDL_FRect r = in(f, kPostFilter[i]);
+        ui.button(r, kBackGreen, filter_ == i - 1);
+        ui.ioIcon(kPostFilterIcon[i], r);
         ui.tip(r, gameText(texts, static_cast<std::size_t>(450 + i)));
     }
+    if (mission) {
+        const SDL_FRect r = in(f, kPostMission);
+        ui.button(r, kBackGreen);
+        ui.ioIcon(kPostMissionIcon, r);
+        ui.tip(r, gameText(texts, 493));
+    }
+    for (int i = 0; i < 4; ++i) {
+        ui.button(in(f, postNav(i)), kBackGreen);
+        ui.ioIcon(102 + i, in(f, postNav(i)));
+        ui.tip(in(f, postNav(i)), gameText(texts, static_cast<std::size_t>(456 + i)));
+    }
+    // The letter, in its area (11, 69) 230 x 162.
+    const float x0 = f.x + 15;
+    float y = f.y + 72;
     const std::vector<int> v = visible();
     if (v.empty()) {
-        ui.text(x0, y + 50, gameText(texts, 469));
+        ui.text(x0, y + 40, gameText(texts, 469));
         return;
     }
     at_ = std::clamp(at_, 0, static_cast<int>(v.size()) - 1);
@@ -591,7 +619,7 @@ void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names
     ui.text(x0, y, head, Ui::FontSize::Small);
     y += 20;
     if (l.notice.buildingType >= 0 && l.notice.buildingType < kBuildingTypes)
-        ui.buildingIcon(nation, buildingType(l.notice.buildingType).gfx(), {f.x + f.w - Ui::kSideWidth - 64, y + 40, 58, 44});  // under the filters
+        ui.buildingIcon(nation, buildingType(l.notice.buildingType).gfx(), {f.x + 11 + 230 / 2 - 29, f.y + 69 + 162 - 50, 58, 44});
     std::string t = text(l, texts, names);
     std::size_t start = 0;
     while (start <= t.size()) {
@@ -601,16 +629,17 @@ void PostWindow::draw(Ui& ui, const TextArchive* texts, const TextArchive* names
         if (at == std::string::npos) break;
         start = at + 1;
     }
-    static constexpr int kIcons[6] = {102, 103, 104, 105, 107, 106};
-    static constexpr int kTips[6] = {456, 457, 458, 459, 460, 461};  // first .. last letter, go to, delete
-    for (int i = 0; i < 6; ++i) {
-        ui.button(button(f, i), kBackGreen);
-        ui.ioIcon(kIcons[i], button(f, i));
-        ui.tip(button(f, i), gameText(texts, static_cast<std::size_t>(kTips[i])));
-    }
+    auto extra = [&](SDL_FRect r, int icon, int tip) {
+        ui.button(in(f, r), kBackGreen);
+        ui.ioIcon(icon, in(f, r));
+        ui.tip(in(f, r), gameText(texts, static_cast<std::size_t>(tip)));
+    };
+    extra(kPostDelete, kPostDeleteIcon, 461);
+    if (placeLetter(l)) extra(kPostGoTo, kPostGoToIcon, 460);
+    if (savingLetter(l)) extra(kPostSave, kPostSaveIcon, 485);
 }
 
-std::optional<NodePos> PostWindow::click(float x, float y, float sw, float sh, bool* inside) {
+std::optional<PostWindow::Action> PostWindow::click(float x, float y, bool mission, float sw, float sh, bool* inside) {
     *inside = false;
     if (!open_) return std::nullopt;
     SDL_FRect f = frame(sw, sh);
@@ -620,14 +649,33 @@ std::optional<NodePos> PostWindow::click(float x, float y, float sw, float sh, b
         close();
         return std::nullopt;
     }
-    for (int i = 0; i < 3; ++i)
-        if (hit(button(f, 6 + i), x, y)) {
-            filter_ = static_cast<Filter>(i);
+    for (int i = 0; i < 5; ++i)
+        if (hit(in(f, kPostFilter[i]), x, y)) {
+            filter_ = i - 1;
             at_ = static_cast<int>(visible().size()) - 1;
             return std::nullopt;
         }
-    for (int i = 0; i < 6; ++i)
-        if (hit(button(f, i), x, y)) return press(i);
+    if (mission && hit(in(f, kPostMission), x, y)) return Action{Action::Kind::Mission};
+    for (int i = 0; i < 4; ++i)
+        if (hit(in(f, postNav(i)), x, y)) {
+            press(i);
+            return std::nullopt;
+        }
+    const std::vector<int> v = visible();
+    if (v.empty()) return std::nullopt;
+    const Letter& l = letters_[static_cast<std::size_t>(v[static_cast<std::size_t>(std::clamp(at_, 0, static_cast<int>(v.size()) - 1))])];
+    if (hit(in(f, kPostDelete), x, y)) {
+        press(5);
+        return std::nullopt;
+    }
+    if (placeLetter(l) && hit(in(f, kPostGoTo), x, y)) {
+        if (auto p = press(4)) return Action{Action::Kind::GoTo, *p};
+        return std::nullopt;
+    }
+    if (savingLetter(l) && hit(in(f, kPostSave), x, y)) {
+        close();
+        return Action{Action::Kind::Save};
+    }
     return std::nullopt;
 }
 

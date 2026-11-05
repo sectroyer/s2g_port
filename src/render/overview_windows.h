@@ -140,9 +140,14 @@ public:
     bool empty() const { return letters_.empty(); }
     bool unread() const { return unread_; }
     void clear() { letters_.clear(), unread_ = false, at_ = 0; }
-    void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, float sw, float sh);
-    // A place to go to, if that was clicked.
-    std::optional<NodePos> click(float x, float y, float sw, float sh, bool* inside);
+    // `mission`: a campaign mission (the "Mission" button is there).
+    void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, bool mission, float sw, float sh);
+    // What a click asks for beyond the window itself.
+    struct Action {
+        enum class Kind { GoTo, Mission, Save } kind;
+        NodePos pos{};
+    };
+    std::optional<Action> click(float x, float y, bool mission, float sw, float sh, bool* inside);
     // A button by its number (0 first, 1 previous, 2 next, 3 last, 4 go to,
     // 5 delete), as the game's keys press them: the place for "go to".
     std::optional<NodePos> press(int button);
@@ -150,12 +155,12 @@ public:
     static std::string text(const Letter& l, const TextArchive* texts, const TextArchive* names);
 
 private:
-    static constexpr float kW = 340, kH = 200;
-    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, sh - kH - 60), kW, kH}); }
-    static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 delete, 6..8 the filters
-    // The game's filters: all letters, military ones, the geologists'.
-    enum class Filter { All, Military, Geologist };
-    Filter filter_ = Filter::All;
+    // The game's post office: 252 x 284 (window 0x0F).
+    static constexpr float kW = 252, kH = 284;
+    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
+    // The game's filters: all letters, or one category (military, the
+    // geologists', economy, various).
+    int filter_ = -1;
     bool shown(const Letter& l) const;
     std::vector<int> visible() const;  // indices of the letters the filter shows
     std::vector<Letter> letters_;

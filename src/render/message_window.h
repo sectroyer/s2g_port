@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <optional>
 
 namespace s2 {
 
@@ -25,12 +26,20 @@ public:
     bool click(float x, float y, float screenW, float screenH);
     // Return or Esc: the message closes.
     bool close();
+    // The last message shown, once more (the post's "Mission" button).
+    bool reshow() {
+        if (!last_ || isOpen()) return false;
+        queue_.push_back(*last_);
+        return true;
+    }
 
 private:
     static constexpr float kW = 600, kH = 440;
     static SDL_FRect frame(float sw, float sh) { return {std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}; }
     static SDL_FRect continueButton(SDL_FRect f) { return {f.x + f.w / 2 - 50, f.y + f.h - 50, 100, 20}; }
     std::deque<MissionMessage> queue_;
+    std::optional<MissionMessage> last_;
+    void pop() { last_ = queue_.front(), queue_.pop_front(); }
 };
 
 }  // namespace s2

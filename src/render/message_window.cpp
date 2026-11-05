@@ -78,13 +78,13 @@ void MessageWindow::draw(Ui& ui, const TextArchive& texts, const TextArchive* on
 bool MessageWindow::click(float x, float y, float sw, float sh) {
     if (queue_.empty()) return false;
     const SDL_FRect b = continueButton(frame(sw, sh));
-    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) queue_.pop_front();
+    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) pop();
     return true;
 }
 
 bool MessageWindow::close() {
     if (queue_.empty()) return false;
-    queue_.pop_front();
+    pop();
     return true;
 }
 
