@@ -682,7 +682,7 @@ TEST_CASE("game: a game saved by the original game carries on" * doctest::test_s
     for (const s2::Building& b : g.buildings())
         if (b.used && !b.finished) built += b.builtIn[0] + b.builtIn[1];
     MESSAGE(wares << " wares at flags, " << built << " materials built into sites");
-    CHECK(wares >= 70);
+    CHECK(wares >= 160);  // 75 at flags, the carried ones put down
     CHECK(built > 0);
     CHECK(g.settings(0).military[s2::kOccupyCentre] == 70);  // the save's, not the default 30
     CHECK(g.settings(1).tools[3] == 100);

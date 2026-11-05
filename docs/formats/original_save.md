@@ -69,7 +69,7 @@ size and the bytes of every record, used or not).
 | flags | 36 | a u16 before each record ≠ 0 | +2 x, +4 y, +6 neighbour flag per direction (E, SE, SW, W, NW, NE), +18 road per direction, +30 first ware lying there, +33 owner |
 | roads | 18 + 4n | a u16 before each record ≠ 0 | +0 in use, +1, start flag, end flag, +2 type (1 normal, 2 donkey, 0 water), +3, +4, +16, n, then n nodes (x, y words) between the flags |
 | wares | 9 | +1 ≠ 0xFF | +0 type, +1 state (4, 7 at a flag, 5 carried), +2 place at the flag, +7 next ware at the flag |
-| figures | 18 | +0 ≠ 0 | |
+| figures | 18 | +0 ≠ 0 | +0 owner (bits 0–2, 7 none), class (bits 3–5: 1 on the roads), 0x40 walking; +1 job (0xFF carrier); +2 x, +4 y, or 0xFFFF and +4 the next figure on the same node; +12 road, +14 ware carried (or about to be fetched) |
 | requests | 12 | +0 ≠ 0xFFFF | |
 | buildings | 28 | +0 ≠ 0xFF | preceded by the claim counter (u16). +0 type, +1 flag, +3 owner, +7 status (1 door open, 2 a product waiting, 4 worker inside, 8 waiting, 16 has its worker, 64 under construction, 256 finished), +16 inputs / storehouse, +20 outputs / military record / the headquarters' reserve (per rank: high nibble wanted, low nibble held), +26 claim order. A site: +5 construction counter, +16 / +17 boards / stones (high nibble ordered, low nibble lying there unused), +20 / +21 built in |
 | storehouses | 141 | +138 ≠ 0xFFFF | 31 ware counts, 30 people counts (u16), +138 building |
@@ -101,9 +101,12 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - buildings keep their owner, finished state, worker inside, claim order,
   the headquarters' reserve, stocks and soldiers; sites keep the materials
   built in and lying there (materials on their way are ordered again);
-- wares lying at flags stay there and find their destinations again;
+- wares lying at flags stay there and find their destinations again; a
+  ware being carried is put down at the nearer end of its carrier's road;
+- soldiers and builders walking the roads go back into a storehouse;
 - the players' economy and military settings are taken;
 - every road gets a carrier at once (none is taken from a storehouse);
 - land is worked out again by the port's rules;
-- figures under way, wares being carried, requests, statistics and the
-  computer players' state are not carried over yet.
+- other figures under way (workers out, soldiers in the field, geologists,
+  scouts), requests, statistics and the computer players' state are not
+  carried over yet.

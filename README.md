@@ -116,7 +116,7 @@ S2G_Port's own:
 | Page Up / Down | scroll a text window |
 
 A game saved by the original game can be carried on (not everything comes
-across yet: figures under way and wares being carried start afresh):
+across yet: figures under way start afresh):
 
 ```sh
 s2g --original-save /path/to/game/SAVE/WORLD909.DAT

@@ -2,7 +2,7 @@
 // Carrying on a game saved by the original game: its map layers are taken
 // as they are; flags, roads and buildings are placed again through the port's
 // own network, with the buildings' state, stocks, soldiers, site progress and
-// the wares lying at flags. Figures under way and wares being carried are not
+// the wares lying at flags or being carried. Figures under way are not
 // carried over: the port puts carriers on the roads at once.
 // See docs/formats/original_save.md.
 #include "sim/build_quality.h"
@@ -124,6 +124,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     }
     claimCounter_ = t.claimCounter;
 
+    std::unordered_map<u16, u16> roadOf;  // the save's road -> the port's
     for (const auto& r : t.roads) {
         auto a = flagOf.find(r.startFlag), z = flagOf.find(r.endFlag);
         if (a == flagOf.end() || z == flagOf.end()) continue;
@@ -135,6 +136,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         const RoadType type = r.type == 2 ? RoadType::Donkey : r.type == 0 ? RoadType::Sea : RoadType::Normal;
         u16 road = kNone;
         if (network_.buildAlong(a->second, *steps, type, &road) != RoadError::None) continue;
+        roadOf[r.index] = road;
         if (type != RoadType::Sea) figures_.sendCarrier(from->player, from->pos, road);
     }
 
@@ -153,6 +155,42 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             const Bytes& rec = *it->second;
             if (rec[0] < kWareTypes) newWare(f.owner, rec[0], fl->second, kNone);
             w = static_cast<u16>(rec[7] | rec[8] << 8);
+        }
+    }
+
+    // Figures (18 bytes): +0 owner (bits 0-2), class (bits 3-5, 1 = on the
+    // roads), walking (0x40); +1 job; +2/+4 the node (or 0xFFFF and the next
+    // figure on the same node); +12 its road, +14 the ware it carries. The
+    // figures themselves are not carried over: a carried ware is put down at
+    // the nearer end of its road, and soldiers and builders walking the roads
+    // go back into a storehouse of their owner.
+    std::unordered_map<u16, const Bytes*> figureOf;
+    for (const auto& [i, rec] : t.figures.records) figureOf[i] = &rec;
+    auto word2 = [](const Bytes& b, std::size_t at) { return static_cast<u16>(b[at] | b[at + 1] << 8); };
+    auto nodeOf = [&](const Bytes* f) -> std::optional<NodePos> {
+        for (int guard = 0; f && guard < 64; ++guard) {
+            if (word2(*f, 2) != 0xFFFF) return world_.wrap(word2(*f, 2), word2(*f, 4));
+            auto it = figureOf.find(word2(*f, 4));
+            f = it == figureOf.end() ? nullptr : it->second;
+        }
+        return std::nullopt;
+    };
+    for (const auto& [i, rec] : t.figures.records) {
+        const int owner = rec[0] & 7, cls = (rec[0] >> 3) & 7, job = rec[1];
+        if (cls != 1 || owner >= 7) continue;
+        const u16 ware = word2(rec, 14);
+        if (ware != 0xFFFF) {
+            auto w = wareOf.find(ware);
+            auto rd = roadOf.find(word2(rec, 12));
+            const Road* road = rd == roadOf.end() ? nullptr : network_.road(rd->second);
+            auto at = nodeOf(&rec);
+            // (State 5: carried; a carrier may also name a ware it is about to fetch.)
+            if (w == wareOf.end() || (*w->second)[1] != 5 || !road || !at || (*w->second)[0] >= kWareTypes) continue;
+            const NodePos a = network_.flag(road->startFlag)->pos, z = network_.flag(road->endFlag)->pos;
+            const u16 to = world_.distance(*at, a) <= world_.distance(*at, z) ? road->startFlag : road->endFlag;
+            if (!newWare(owner, (*w->second)[0], to, kNone)) newWare(owner, (*w->second)[0], to == road->startFlag ? road->endFlag : road->startFlag, kNone);
+        } else if ((rec[0] & 0x40) && (job == kJobBuilder || (job >= kJobPrivate && job <= kJobGeneral))) {
+            if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
         }
     }
 
