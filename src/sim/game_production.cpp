@@ -281,8 +281,10 @@ void Game::requestInputs() {
 // How much building `bi` wants a ware (the game's rule): a construction
 // site waiting for it, its construction weight; a working building with the
 // ware as an input that is not full, (3 x weight + 100 - filled %) / 4 (a
-// military building: + 40 per zone, nothing when only generals are inside);
-// a storehouse, 5; otherwise 0.
+// military building: + 40 per zone, nothing when only generals are inside;
+// nothing while its production is stopped);
+// a storehouse, 5 (beer, swords and shields more where they are short of
+// each other); otherwise 0.
 int Game::wareWant(u16 bi, int ware) const {
     const Building& b = buildings_[bi];
     const PlayerSettings& st = settings(b.player);
@@ -296,9 +298,19 @@ int Game::wareWant(u16 bi, int ware) const {
         // Not one set to take no more of it in, or to send it out.
         if (b.storeWares[w]) return 0;
         // A harbour gathering an expedition wants its boards and stones more.
-        if ((ware == kWareBoards || ware == kWareStones) && b.harbour < harbours_.size() && harbours_[b.harbour].expedition) return 60;
-        return 5;
+        int want = (ware == kWareBoards || ware == kWareStones) && b.harbour < harbours_.size() && harbours_[b.harbour].expedition ? 60 : 5;
+        // Beer, swords and shields are kept in balance: one short of the
+        // other two's mean is wanted 5 more for each piece it lacks.
+        constexpr int kBeer = 10, kSword = 28, kShield = 29;
+        if (ware == kBeer || ware == kSword || ware == kShield) {
+            const auto& sw = b.stock.wares;
+            const int beer = sw[kBeer], sword = sw[kSword], shield = sw[kShield];
+            const int lack = ware == kBeer ? (shield + sword) / 2 - beer : ware == kSword ? (shield + beer) / 2 - sword : (sword + beer) / 2 - shield;
+            if (lack > 0) want = std::min(100, want + 5 * lack);
+        }
+        return want;
     }
+    if (b.stopped) return 0;  // production stopped: it wants nothing
     const BuildingTypeInfo& info = buildingType(b.type);
     for (int k = 0; k < 4; ++k) {
         if (info.input(k) != ware) continue;

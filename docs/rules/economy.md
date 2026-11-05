@@ -171,20 +171,23 @@ to reach it (at least 1), decides:
 - a construction site with its builder there that still needs the ware:
   the construction weight;
 - a finished, working building with the ware as an input that is not
-  full: (3 × weight + 100 − filled %) / 4, with extra for military
-  buildings that have soldiers to promote;
-- a storehouse that takes the ware: 5 (and more for beer, swords and
-  shields where they are short).
+  full: (3 × weight + 100 − filled %) / 4; a military building adds
+  40 × its zone (inland 0, centre 1, border 2; at most 100), and wants
+  nothing when its lowest rank inside is the general's; a building whose
+  production is stopped wants nothing;
+- a storehouse that takes the ware: 5 (60 for boards and stones at a
+  harbour gathering an expedition); for beer, swords and shields 5 more for
+  each piece it is short of the mean of the other two in that storehouse
+  (at most 100).
 
 Until then the ware waits at its flag; a ware whose destination is gone
 waits for the next round too. A site's ware takes the place of one of its
 requests; a workshop's counts as on the way.
 
 *In the port:* all of the above, every 80 steps (step + 3 ≡ 0 mod 80).
-Not yet: the extra want of military buildings with soldiers to promote,
-storehouses' accept settings, and the beer and weapon balance. The UI's
-settings window (S) shows the distribution, transport and tool pages, and
-its changes are game commands.
+The game's economy
+windows set the distribution, transport order and tools; their changes are
+game commands.
 
 ## Construction
 
