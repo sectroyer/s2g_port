@@ -315,3 +315,14 @@ top-left:
 | military | 168 × 298, 176 | seven rows at y = 25 + 32 i: − (17, y) 26 × 26, bar (45, y + 4) 76 × 16, + (124, y); icons io101/102, 103/104, 105/106, 191/192, 111/112, 109/110, 107/108, texts 500/501, 510/511, 512/513, 514/515, 516, 517, 518; steps 10, 25, 25, 25, 10, 10, 10; help (18, 250), default (120, 250) |
 | tools | 166 × 432, 184 | twelve rows at y = 25 + 28 i: − (15, y), bar (43, y + 4) 80 × 16, + (126, y), icons io123/122 … (the hammer io125/124), named by the tool (NAMES 16..27); steps of 10; a help line (11, 364) 144 × 16 naming what the pointer is over; help (18, 384), default (118, 384) |
 | transport | 166 × 333, 189 | the 14 places as a zig-zag: (x, 25 + 17 i) 30 × 30, x = 20, 52, 84, 116, 84, 52 repeating, each the group's ware picture (food io062, weapons io093), named NAMES 180 + group, the selected one pressed (the fifth at first); top io197, up io015, down io016, bottom io198 at (118, 235 + 20 k) 30 × 20 (261..264), moving the selected group one place at a time; help (18, 285) 30 × 30, default (60, 285) 48 × 30 |
+
+## The productivity window
+
+Title 147, 246 × 376. Twenty building types (woodcutter, quarry, fisher,
+hunter, sawmill, mill, bakery, well, farm, pig farm, slaughterhouse,
+metalworks, armory, mint, brewery, shipyard, gold, iron, coal and granite
+mine) in two columns of ten, cell (15 + 110 col, 18 + 32 row): the
+building's picture (30 × 32), its name and a bar of the type's productivity
+(70 × 12, coloured like the other bars). In a campaign a type not allowed
+yet shows io170 instead. A help line at (12, h − 34) names what the pointer
+is over.

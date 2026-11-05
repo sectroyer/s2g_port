@@ -2102,7 +2102,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         const float uw = static_cast<float>(w) / app->ui->scale(), uh = static_cast<float>(h) / app->ui->scale();
         app->stats.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
         app->inventory.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
-        app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, uw, uh);
+        app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, &app->names, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->textFile.draw(*app->ui, uw, uh);

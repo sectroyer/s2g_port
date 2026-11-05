@@ -322,12 +322,18 @@ public:
     void open(bool productivity) { open_ = true, productivity_ = productivity; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
-    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, float sw, float sh);
+    // `names`: NAMES.ENG (the productivity window's building names).
+    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, const TextArchive* names, float sw, float sh);
     void click(float x, float y, float sw, float sh, bool* inside);
 
 private:
     static constexpr float kW = 300, kH = 345;
-    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
+    // The productivity window is the game's: 246 x 376.
+    SDL_FRect frame(float sw, float sh) const {
+        const float w = productivity_ ? 246 : kW, h = productivity_ ? 376 : kH;
+        return moved({std::max(4.0f, (sw - w) / 2), std::max(4.0f, (sh - h) / 2), w, h});
+    }
+    void drawProductivity(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, SDL_FRect f);
     bool open_ = false;
     bool productivity_ = false;
 };

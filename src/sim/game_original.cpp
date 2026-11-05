@@ -89,6 +89,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (!id) continue;
         Building& b = buildings_[*id];
         b.claimOrder = word(ob.raw, 26);
+        if (finished) b.productivity = std::min<int>(ob.raw[6], 100);
         const BuildingTypeInfo& info = buildingType(ob.type);
         if (ob.type == kBuildingHeadquarters)
             for (std::size_t r = 0; r < 5; ++r) {

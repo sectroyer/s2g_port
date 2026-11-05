@@ -104,10 +104,45 @@ void InventoryWindow::click(float x, float y, float sw, float sh, bool* inside) 
     else if (hit(pageButton(f), x, y)) page_ ^= 1;
 }
 
-void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, float sw, float sh) {
+// The game's productivity window: 20 building types in two columns of ten
+// (cells 110 x 32 from (15, 18)), each its picture (30 x 32), name and a bar
+// of its productivity (70 x 12); in a campaign a type not allowed yet shows
+// io170 instead; a help line at the bottom.
+void BuildingsWindow::drawProductivity(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, SDL_FRect f) {
+    static constexpr int kTypes[20] = {0, 2, 3, 4, 5, 10, 11, 30, 6, 7, 9, 13, 14, 15, 17, 16, 18, 19, 20, 21};
+    std::array<int, 32> sum{}, count{};
+    for (const Building& b : game.buildings())
+        if (b.used && b.player == viewer && b.finished) sum[static_cast<std::size_t>(b.type)] += b.productivity, ++count[static_cast<std::size_t>(b.type)];
+    for (int i = 0; i < 20; ++i) {
+        const int t = kTypes[i];
+        const float cx = f.x + 15 + 110.0f * static_cast<float>(i / 10), cy = f.y + 18 + 32.0f * static_cast<float>(i % 10);
+        if (game.mission().active && !game.buildingAllowed(viewer, t)) {
+            ui.ioIcon(188, {cx, cy, 30, 32});  // io170
+            continue;
+        }
+        const std::string name = gameText(names, static_cast<std::size_t>(50 + t));
+        ui.buildingIcon(nation, buildingType(t).gfx(), {cx, cy, 30, 32});
+        ui.tip({cx, cy, 103, 32}, name);
+        ui.text(cx + 33, cy + 1, name, Ui::FontSize::Small);
+        const SDL_FRect bar{cx + 33, cy + 12 + 2, 70, 12};
+        ui.button(bar, 0, true);
+        const int v = count[static_cast<std::size_t>(t)] ? sum[static_cast<std::size_t>(t)] / count[static_cast<std::size_t>(t)] : 0;
+        const float w = (bar.w - 6) * static_cast<float>(std::clamp(v, 0, 100)) / 100.0f;
+        if (w >= 1) ui.fill({bar.x + 3, bar.y + 3, w, bar.h - 6}, v < 15 ? 0x89 : v < 50 ? 5 : 45);
+    }
+    const std::string tip = ui.currentTip();
+    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + f.h - 34, tip, Ui::FontSize::Small);
+}
+
+void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, productivity_ ? 147 : 142), this);
+    if (productivity_) {
+        ui.helpButton(f, 1008);
+        drawProductivity(ui, game, viewer, nation, names, f);
+        return;
+    }
     ui.helpButton(f, 1008);  // the game's help
     std::array<int, 32> done{}, sites{}, prodSum{}, prodCount{};
     for (const Building& b : game.buildings()) {
