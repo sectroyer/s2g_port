@@ -1924,6 +1924,16 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 game.submit(s2::cmd::Attack{kPlayer, *node, 10});  // an enemy building
             } else if (app->buildMode) {
                 game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
+            } else if (auto ship = [&]() -> int {
+                           // One of the player's ships there: the ship register at it.
+                           const auto& ships = game.ships();
+                           for (std::size_t i = 0; i < ships.size(); ++i)
+                               if (ships[i].used && ships[i].player == kPlayer && (ships[i].pos == *node || (ships[i].sailing && ships[i].from == *node)))
+                                   return static_cast<int>(i);
+                           return -1;
+                       }();
+                       ship >= 0) {
+                app->shipList.openAt(game, kPlayer, ship);
             } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {
                 float us = app->ui->scale();
                 app->info.openFlag(*f, sx / us, sy / us);

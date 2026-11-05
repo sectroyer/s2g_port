@@ -105,6 +105,13 @@ class ShipListWindow : public Movable {
 public:
     enum class Action { GoTo, Expedition };
     void open() { open_ = true; }
+    // Open at one ship (a click on it on the map, as in the game).
+    void openAt(const Game& game, int viewer, int ship) {
+        const std::vector<int> v = shipsOf(game, viewer);
+        for (std::size_t i = 0; i < v.size(); ++i)
+            if (v[i] == ship) at_ = static_cast<int>(i);
+        open_ = true;
+    }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);

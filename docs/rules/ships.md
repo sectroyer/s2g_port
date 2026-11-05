@@ -104,3 +104,9 @@ window, ships:
   stones, and its builder goes ashore and starts. While built, the site holds
   the land right around it.
 - Calling it off sends the ship to the next harbour, where it unloads.
+
+## The ship register
+
+The ship register (window 187) shows the player's ships one at a time. It
+opens from the main selection at the first ship, and with a click on one of
+the player's ships on the map at that ship.
