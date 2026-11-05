@@ -180,6 +180,9 @@ The game's rules:
   The table is imported from the player's S2.EXE
   ([../formats/exe_tables.md](../formats/exe_tables.md)).
 - The sounds are 53 (blow) and 55 (being hit).
+- A carrier does not step onto a node where two soldiers fight; one
+  standing on it steps back the way it came, and goes on when the fight is
+  over (the game's road figures make room the same way).
 - The loser falls with the game's death animation (record 805 as side 0,
   5566 as side 1: twelve pictures, ROM_BOBS 903..914, 10 pixels to its side,
   and its cry, sound 54), then leaves its remains on the node when nothing

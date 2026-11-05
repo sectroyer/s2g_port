@@ -377,10 +377,33 @@ void Game::deliver(u16 wareId) {
 void Game::carrierStepToward(Figure& f, const Road& r) {
     if (f.roadIndex == f.target) return;
     int next = f.roadIndex + (f.target > f.roadIndex ? 1 : -1);
-    auto d = dirTo(world_, roadNode(network_, r, f.roadIndex), roadNode(network_, r, next));
+    // A fight on the node ahead: the carrier waits; standing on one, it steps
+    // back the way it came (the game's road figures make room for fights).
+    const NodePos here = roadNode(network_, r, f.roadIndex), ahead = roadNode(network_, r, next);
+    if (fightAt(ahead)) return;
+    if (fightAt(here)) {
+        const int back = f.roadIndex + (f.target > f.roadIndex ? -1 : 1);
+        if (back >= 0 && back <= static_cast<int>(r.nodes.size()) + 1)
+            if (auto d = dirTo(world_, here, roadNode(network_, r, back))) {
+                f.roadIndex = back;
+                figures_.walk(f, *d);
+            }
+        return;
+    }
+    auto d = dirTo(world_, here, ahead);
     if (!d) return;
     f.roadIndex = next;
     figures_.walk(f, *d);
+}
+
+// Whether two soldiers are fighting on node `p` (both standing there).
+bool Game::fightAt(NodePos p) const {
+    for (const Figure& o : figures_.all())
+        if (o.used && o.state == FigureState::Fighting && o.pos == p && o.distance == 0 && o.path.empty() && o.hunter < figures_.all().size()) {
+            const Figure& d = figures_.all()[o.hunter];
+            if (d.used && d.pos == p && d.distance == 0) return true;
+        }
+    return false;
 }
 
 // Looks for a ware at road end `end` (0 or n + 1) that leaves by this road;
