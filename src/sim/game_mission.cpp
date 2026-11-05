@@ -57,6 +57,10 @@ void Game::startMission(const std::vector<RtxCommand>& script) {
             for (auto& p : allowed_) p.fill(true);
         } else if (n == "ADD_ANIMAL") {
             for (int i = 0; i < c.arg(1, 0); ++i) addAnimal(world_.wrap(c.arg(2), c.arg(3)), c.arg(0) % kAnimalSpecies);
+        } else if (n == "GLOBAL_SET_BOBS") {
+            mission_.bobs = c.arg(0);
+        } else if (n == "GLOBAL_SET_HQ_BOBS") {
+            mission_.hqBobs = {c.arg(0), c.arg(1), c.arg(2)};
         } else if (n == "GLOBAL_SET_COMPUTER_ALLIANCE") {
             setAlliance(c.arg(0), c.arg(1));
         } else if (n == "GLOBAL_SET_COMPUTER_BARRIER") {

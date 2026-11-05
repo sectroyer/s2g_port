@@ -41,9 +41,14 @@ struct MissionState {
     std::array<u8, 40> current{};       // ids of the events being watched (0xFF: free)
     bool won = false;
     std::vector<u16> unlocked;          // missions opened up by winning
+    int bobs = -1;                      // GLOBAL_SET_BOBS: the mission's sprite set MIS<n>BOBS.LST
+    // GLOBAL_SET_HQ_BOBS: the headquarters drawn with the mission's pictures
+    // (building, shadow, open door; 0 none) instead of the nation's.
+    std::array<int, 3> hqBobs{-1, -1, -1};
     template <typename A>
     void serialize(A& ar) {
         io(ar, active), io(ar, textFile), io(ar, events), io(ar, current), io(ar, won), io(ar, unlocked);
+        if (ar.version >= 22) io(ar, bobs), io(ar, hqBobs);
     }
 };
 

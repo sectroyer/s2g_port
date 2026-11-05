@@ -879,6 +879,15 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the
     // owner's nation archive; its door open (+4) while someone goes in, and
     // while it waits for its worker, as the game shows it.
+    // A mission's own headquarters picture (the game draws the shadow, the
+    // building and, while open, the door from the mission's sprite set).
+    if (b.type == kBuildingHeadquarters && missionHqSet_ >= 0 && missionHqSet_ < 6 && missionSprites_[static_cast<std::size_t>(missionHqSet_)]) {
+        SpriteCache* m = missionSprites_[static_cast<std::size_t>(missionHqSet_)].get();
+        blit(m->get(missionHq_[1]));
+        blit(m->get(missionHq_[0], kPlayerColorBase + 4 * (b.player % 7)));
+        if (missionHq_[2] > 0 && doorsOpen_.count(b.pos[1] * world_.width() + b.pos[0])) blit(m->get(missionHq_[2]));
+        return;
+    }
     // The mill's sails turn while it works (pictures gfx + 0..7).
     int picture = 250 + 5 * buildingType(b.type).gfx();
     if (b.type == 10 && b.workerHome && b.waiting) {

@@ -27,7 +27,10 @@ The game numbers the commands 1–41 in this order. Arguments in brackets:
 | ADD_ANIMAL | species, count, x, y | |
 | GLOBAL_ADD_COMPUTER_PLAYER | player, character | a computer opponent; the character (leader 0..11) sets its difficulty, see [../classic_ai.md](../classic_ai.md) |
 | GLOBAL_SET_MAP | n | the map `MISSnnn.WLD` |
-| GLOBAL_SET_BOBS / PATTERN / PALETTE / MAPBOBS / HQ_BOBS | | graphics sets |
+| GLOBAL_SET_BOBS | n | the mission's sprite set `DATA/MISnBOBS.LST` |
+| GLOBAL_SET_HQ_BOBS | picture, shadow, door | in a mission, every headquarters is drawn with these pictures of the mission's set (shadow, then the building, then the door while it is open; 0 none) and nothing else |
+| GLOBAL_SET_PATTERN | landscape | sets the landscape, but the map's own replaces it when the map is loaded (no effect) |
+| GLOBAL_SET_PALETTE / MAPBOBS | | read and ignored by the game |
 | GLOBAL_SET_COMPUTER_BARRIER | radius, x, y | (up to 10) no computer player builds a military building nearer than `radius` to the node |
 | GLOBAL_SET_COMPUTER_ALLIANCE | a, b | computer player a takes player b as a friend (one way; the missions give both ways where meant) |
 | FM_MAX_PLAYER / FM_MAX_HUMAN / FM_HQ_POS / FM_CHARACTER | | free-play maps |
@@ -89,7 +92,7 @@ each watched event is checked, for the human player:
 - Explored and contact use the player's fog of war (land seen).
 - An alliance counts both ways (a one-sided one, a computer friendly to
   the player, also keeps the player from attacking it).
-- The graphics-set and free-play commands are ignored.
+- The free-play commands are ignored.
 
 ## Campaign
 

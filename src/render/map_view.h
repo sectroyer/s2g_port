@@ -55,6 +55,9 @@ public:
     // Building-quality icons (map sprites 50..54) on the nodes of `player`'s
     // land; -1 hides them.
     void setQualityOverlay(int player) { qualityPlayer_ = player; }
+    // A mission's headquarters picture: pictures of mission sprite set `set`
+    // (building, shadow, open door; 0 none), or set -1 for the nation's.
+    void setMissionHeadquarters(int set, std::array<int, 3> pictures) { missionHqSet_ = set, missionHq_ = pictures; }
     // Fog of war for `player` (0 or 1): what it has not seen is black; -1 shows all.
     void setViewer(int player) { viewer_ = player; }
     // Work animations (ROM_ANIM.DAT) and their pictures (CBOB/ROM_BOBS.LST).
@@ -127,6 +130,8 @@ private:
     int viewer_ = -1;
     bool hidden(int x, int y) const { return viewer_ >= 0 && !world_.seen({wrapX(x), wrapY(y)}, viewer_); }
     int animFrame_ = 0;  // object animation counter of the current frame
+    int missionHqSet_ = -1;
+    std::array<int, 3> missionHq_{};
     Visible visible_;
     const Animations* workAnims_ = nullptr;
     std::unique_ptr<SpriteCache> workPictures_;

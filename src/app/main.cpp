@@ -647,6 +647,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     app->view->setWorkAnimations(&app->anims, app->workPictures.size() ? &app->workPictures : nullptr);
     app->view->setShips(&app->game->ships(), app->shipSprites.size() ? &app->shipSprites : nullptr);
+    {
+        const s2::MissionState& ms = app->game->mission();
+        app->view->setMissionHeadquarters(ms.active && ms.hqBobs[0] >= 0 ? ms.bobs : -1, ms.hqBobs);
+    }
     app->view->setShots(&app->game->shots());
     {
         std::array<const s2::ItemArchive*, 6> mis{};
@@ -957,6 +961,10 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.view->setFigures(&app.game->figures(), &app.jobs, &app.carriers, &app.game->wares());
     app.view->setWorkAnimations(&app.anims, app.workPictures.size() ? &app.workPictures : nullptr);
     app.view->setShips(&app.game->ships(), app.shipSprites.size() ? &app.shipSprites : nullptr);
+    {
+        const s2::MissionState& ms = app.game->mission();
+        app.view->setMissionHeadquarters(ms.active && ms.hqBobs[0] >= 0 ? ms.bobs : -1, ms.hqBobs);
+    }
     app.view->setShots(&app.game->shots());
     {
         std::array<const s2::ItemArchive*, 6> mis{};
