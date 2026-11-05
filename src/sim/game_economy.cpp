@@ -341,6 +341,7 @@ void Game::figureReady(u16 id) {
         case FigureState::Attacking:
         case FigureState::Fighting:
         case FigureState::Defending:
+        case FigureState::Dying:
         case FigureState::SoldierHome: soldierReady(id, f); return;
         default: break;
     }

@@ -363,6 +363,23 @@ void Game::soldierReady(u16 id, Figure& f) {
             return;
         }
         case FigureState::Fighting: fightRound(id, f); return;
+        case FigureState::Dying: {
+            if (f.animating) {
+                AnimStep st = advanceAnimation(*animations_, f.animIndex, f.animBack);
+                if (st.sound) soundEvents_.push_back({st.sound, f.pos});
+                if (!st.ended) return;
+            } else if (--f.workTimer > 0) {
+                return;
+            }
+            // It leaves its remains on an empty node (the game's object
+            // 0xD7AF, map sprite 547), which fade away like a stump.
+            if (const NodePos at = f.pos; world_.object(at) == 0) {
+                world_.setObject(at, 0xD7AF);
+                updateBuildQualityNeighbourhood(world_, at);
+            }
+            f = Figure{};
+            return;
+        }
         case FigureState::Attacking: break;
         default: return;
     }
@@ -478,6 +495,8 @@ int fightAnim(int nation, int rank, int side, int k) {
     return exeTableU16(ExeTable::FightAnims, static_cast<std::size_t>(((nation * 5 + rank) * 2 + side) * 7 + k));
 }
 enum FightAnim { kBlow = 0, kHitDelay = 1, kBlock = 2, kDodge = 3, kHit = 5, kReady = 6 };
+// The death animations (falling, with the cry, sound 54), by side.
+constexpr int kDeathSide0 = 805, kDeathSide1 = 5566;
 
 void startAnim(Figure& f, int record) {
     f.animating = true;
@@ -525,13 +544,15 @@ void Game::fightRound(u16 id, Figure& f) {
         const bool loserOut = &loser == &f ? f.species == 2 : !(d.task & kFieldAttacker);
         if (loserOut && loser.building < buildings_.size() && buildings_[loser.building].defendersOut > 0) --buildings_[loser.building].defendersOut;
         ++stats_[static_cast<std::size_t>(winner.player & 7)].kills;
-        // The fallen soldier leaves its remains on an empty node (the game's
-        // object 0xD7AF, map sprite 547), which fade away like a stump.
-        if (const NodePos at = loser.pos; world_.object(at) == 0) {
-            world_.setObject(at, 0xD7AF);
-            updateBuildQualityNeighbourhood(world_, at);
-        }
-        loser = Figure{};
+        // The loser falls: the game's death animation (record 805 for side
+        // 0, 5566 for side 1), then it is gone.
+        const bool loserSide0 = &loser == &f;
+        loser.state = FigureState::Dying;
+        loser.hunter = kNone;
+        loser.path.clear();
+        loser.animating = false;
+        loser.workTimer = kFightRoundSteps;
+        if (animated) startAnim(loser, loserSide0 ? kDeathSide0 : kDeathSide1);
         winner.hunter = kNone;
         winner.animating = false;
         const bool winnerAttacks = &winner == &f ? f.species != 2 : (d.task & kFieldAttacker) != 0;
