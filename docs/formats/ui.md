@@ -269,6 +269,10 @@ there (107), a bigger window (109; 108 when it is the biggest). A drag in
 the view moves what it shows. (Sizes and buttons as Return to the Roots
 has them.)
 
+
+The game has two of them: the display tab opens the free one (the first
+when both are open); clicks go to the one drawn on top.
+
 ## The attack
 
 On an enemy's military building, headquarters or harbour in sight the
