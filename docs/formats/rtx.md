@@ -92,7 +92,9 @@ each watched event is checked, for the human player:
 - Explored and contact use the player's fog of war (land seen).
 - An alliance counts both ways (a one-sided one, a computer friendly to
   the player, also keeps the player from attacking it).
-- The free-play commands are ignored.
+- The free-play commands are ignored: the scripts that use them
+  (1001–1019) name maps 101–119, which this version of the game does not
+  ship.
 
 ## Campaign
 
