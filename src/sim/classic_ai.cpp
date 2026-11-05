@@ -446,7 +446,7 @@ struct ClassicAccess {
         const int t = x.f[kBld];
         if (owner(p) != me()) return false;
         if (military(t)) {
-            if (!militarySiteOk(p)) return false;
+            if (!militarySiteOk(p) || g.inBarrier(p)) return false;  // the mission's barriers
             if ((t == 25 || t == 26) && anyMilitaryNear(p, P(2))) return false;
         }
         const BuildQuality q = bq(p);

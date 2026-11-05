@@ -309,7 +309,7 @@ void Game::load(ByteSpan data) {
     if (version < kOldestSaveVersion || version > kSaveVersion) throw std::runtime_error("saved game of another version");
     r.version = version;
     // What older saves do not have starts afresh.
-    harbours_.clear(), ships_.clear(), shipsBuilt_ = {}, personRequests_.clear(), emergency_ = {}, shots_.clear(), team_ = {};
+    harbours_.clear(), ships_.clear(), shipsBuilt_ = {}, personRequests_.clear(), emergency_ = {}, shots_.clear(), team_ = {}, allied_ = {}, barriers_.clear();
     serialize(r);
     if (version < 20) recomputeBorders(world_);  // older saves miss some edge bits
     soundEvents_.clear();

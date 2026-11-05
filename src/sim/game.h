@@ -369,7 +369,25 @@ public:
     // other (the world campaign allies the computer players).
     void setTeam(int player, int team) { team_[static_cast<std::size_t>(player & 7)] = static_cast<u8>(team); }
     bool friends(int a, int b) const {
-        return a == b || (team_[static_cast<std::size_t>(a & 7)] != 0 && team_[static_cast<std::size_t>(a & 7)] == team_[static_cast<std::size_t>(b & 7)]);
+        return a == b || (team_[static_cast<std::size_t>(a & 7)] != 0 && team_[static_cast<std::size_t>(a & 7)] == team_[static_cast<std::size_t>(b & 7)]) ||
+               allied_[static_cast<std::size_t>(8 * (a & 7) + (b & 7))] || allied_[static_cast<std::size_t>(8 * (b & 7) + (a & 7))];
+    }
+    // A mission's alliance: computer player `a` takes `b` as a friend
+    // (GLOBAL_SET_COMPUTER_ALLIANCE; friends() counts it both ways).
+    void setAlliance(int a, int b) { allied_[static_cast<std::size_t>(8 * (a & 7) + (b & 7))] = 1; }
+    // A mission's barriers: no computer player builds a military building
+    // nearer than `radius` to (x, y) (GLOBAL_SET_COMPUTER_BARRIER, up to 10).
+    struct Barrier {
+        int radius = 0, x = 0, y = 0;
+        template <typename A>
+        void serialize(A& a) {
+            io(a, radius), io(a, x), io(a, y);
+        }
+    };
+    bool inBarrier(NodePos p) const {
+        for (const Barrier& b : barriers_)
+            if (world_.distance(p, world_.wrap(b.x, b.y)) < b.radius) return true;
+        return false;
     }
     void setObjective(Objective o) { objective_ = o; }
     Objective objective() const { return objective_; }
@@ -412,7 +430,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 20;
+    static constexpr u32 kSaveVersion = 21;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -461,6 +479,7 @@ private:
         if (a.version >= 15) io(a, shots_);
         if (a.version >= 16) io(a, team_);
         if (a.version >= 19) io(a, claimCounter_);
+        if (a.version >= 21) io(a, allied_), io(a, barriers_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -713,6 +732,8 @@ private:
     std::vector<SoundEvent> soundEvents_;
     std::vector<Notice> notices_;
     std::array<u8, 8> team_{};
+    std::array<u8, 64> allied_{};
+    std::vector<Barrier> barriers_;
     // A letter for one of the human players (0 and 1).
     void post(int player, Notice::Kind kind, NodePos pos, int buildingType = -1, int extra = -1) {
         if (player >= 0 && player < 2) notices_.push_back({player, kind, extra, pos, buildingType});
