@@ -125,8 +125,35 @@ bool Game::missionEventDone(MissionEvent& e) {
         case MissionEvent::End: return e.counter >= e.a;
         case MissionEvent::PositionOccupied: return world_.owner(world_.wrap(e.a, e.b)) == kPlayer;
         case MissionEvent::PositionExplored: return world_.seen(world_.wrap(e.a, e.b), kPlayer);
-        case MissionEvent::WareAmount: return storeSum(true, e.a) >= e.b;
-        case MissionEvent::PeopleAmount: return storeSum(false, e.a) >= e.b;
+        case MissionEvent::WareAmount: {
+            // The game counts every ware the player has: in storehouses, on
+            // the way, and in buildings (inputs and products).
+            const int ware = e.a % kWareTypes;
+            int n = storeSum(true, ware);
+            for (const Ware& w : wares_) n += w.used && w.player == kPlayer && w.type == ware;
+            for (const Building& b : buildings_) {
+                if (!b.used || b.player != kPlayer || isStorehouse(b)) continue;
+                for (u8 o : b.outputs) n += o == ware;
+                const BuildingTypeInfo& info = buildingType(b.type);
+                for (int k = 0; k < 4; ++k)
+                    if (info.input(k) == ware) n += b.inputs[static_cast<std::size_t>(k)];
+            }
+            return n >= e.b;
+        }
+        case MissionEvent::PeopleAmount: {
+            // The game counts every person of the job: in storehouses, out on
+            // the way, at work and in military buildings.
+            const int job = e.a % kJobTypes;
+            int n = storeSum(false, job);
+            for (const Figure& f : figures_.all())
+                if (f.used && f.player == kPlayer && f.job != FigureJob::Animal && static_cast<int>(f.job) == job) ++n;
+            for (const Building& b : buildings_) {
+                if (!b.used || b.player != kPlayer || !b.finished) continue;
+                if (b.workerHome && buildingType(b.type).workerJob() == job) ++n;
+                if (job >= kJobPrivate && job <= kJobGeneral && !isStorehouse(b)) n += b.soldiers[static_cast<std::size_t>(job - kJobPrivate)];
+            }
+            return n >= e.b;
+        }
         case MissionEvent::HouseAmount: {
             int n = 0;
             for (const Building& b : buildings_) n += b.used && b.finished && b.player == kPlayer && b.type == e.a;

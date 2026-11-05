@@ -57,7 +57,9 @@ each watched event is checked, for the human player:
 - **Conditions:**
   - occupied: the node is the player's land;
   - explored: the player has seen it;
-  - amounts: the player has at least that many wares, buildings or people;
+  - amounts: the player has at least that many wares, buildings or people
+    (the game's counters: every ware and person the player has, wherever
+    it is; finished buildings);
   - land size: at least that many nodes;
   - found: a geologist found that resource;
   - contact: the player has met that player;
@@ -84,7 +86,6 @@ each watched event is checked, for the human player:
 
 *Approximations:*
 - Explored and contact use the player's fog of war (land seen).
-- People are counted in the storehouses only.
 - The graphics-set, barrier, alliance and free-play commands are ignored.
 
 ## Campaign
