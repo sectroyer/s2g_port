@@ -129,3 +129,10 @@ in (or working for) its building.
 
 The game's oddities are kept: the shortcut job always reports failure, and
 the "already planned" check matches placement jobs of *other* buildings.
+
+*Known weakness:* on land crowded with trees and decorations (Europe's
+first land), some games stall at the start: its early foresters fill the
+few free places, a military building may not stand within 4 of the
+headquarters, and the sites that are left cannot be connected by its road
+search (which avoids every object), so it never expands. About one game in
+six on Europe does this (by the random sequence).

@@ -42,7 +42,16 @@ void Game::placeMapAnimals(const MapFile& map) {
 // preferring open land and keeping roughly the same heading.
 void Game::animalReady(u16 id, Figure& f) {
     if (f.task & kAnimalDead) return;
-    if (f.hunter != kNone) return;  // a hunter has it in sight: it stands still
+    if (f.hunter != kNone) {
+        // A hunter waits near it: he shoots, and it stands still. (A hunter
+        // gone meanwhile lets it go.)
+        const bool his = f.hunter < figures_.all().size() && figures_.all()[f.hunter].used && figures_.all()[f.hunter].hunter == id;
+        if (his) {
+            hunterShoots(f.hunter, f);
+            return;
+        }
+        f.hunter = kNone;
+    }
     if (f.task & kAnimalStanding) {
         if (--f.workTimer > 0) return;
         f.task &= static_cast<u8>(~kAnimalStanding);
@@ -77,6 +86,9 @@ void Game::animalReady(u16 id, Figure& f) {
         if (d == (heading + 5) % 6 || d == (heading + 1) % 6)
             for (int k = 0; k < 6; ++k) preferred.push_back(static_cast<Dir>(d));
         preferred.push_back(static_cast<Dir>(d));
+        // Deer like the trees: more chances for a grown tree's node.
+        if (sp.treeChances && isGrownTreeAt(world_, q))
+            for (int k = 0; k < sp.treeChances; ++k) preferred.push_back(static_cast<Dir>(d));
     }
     const std::vector<Dir>& pick = preferred.empty() ? fallback : preferred;
     if (pick.empty()) {
@@ -84,7 +96,6 @@ void Game::animalReady(u16 id, Figure& f) {
         f = Figure{};
         return;
     }
-    (void)id;
     figures_.walk(f, pick[rng_.below(static_cast<std::uint32_t>(pick.size()))]);
 }
 

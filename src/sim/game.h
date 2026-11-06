@@ -473,10 +473,9 @@ public:
     static constexpr int kFellSteps = 64;
     static constexpr int kFallStageSteps = 6;
     static constexpr int kPlantSteps = 48;
-    // The hunter's shot without the animations: 55 steps, the last 10 the shot
-    // (with them: record 2906, the shot from its picture 244 on). When it ends
-    // the animal is taken and he goes home with the meat, as the game does.
-    static constexpr int kShootSteps = 55, kShotSteps = 10, kShotPicture = 244;
+    // The hunter without the animations: the shot 15 steps, the butchering 55
+    // (the lengths of the game's records).
+    static constexpr int kShotSteps = 15, kButcherSteps = 55;
 
 private:
     template <typename A>
@@ -527,6 +526,11 @@ private:
     void growTrees();
     bool startWork(u16 buildingId);
     void workerReady(u16 id, Figure& f);
+    // The hunter's work, step by step (see docs/rules/animals.md).
+    void hunterReady(u16 id, Figure& f, Building& b);
+    void hunterGoHome(Figure& f, Building& b, bool withMeat);
+    // An animal with a hunter waiting near it: he shoots.
+    void hunterShoots(u16 hunter, const Figure& animal);
     void requestWorkers();
     void requestInputs();
     void constructionRound(Building& b);

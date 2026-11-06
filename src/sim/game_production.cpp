@@ -667,7 +667,7 @@ int workAnimation(Work work, int dir) {
         case Work::Sow: return 743;
         case Work::Harvest: return 895;
         case Work::Fish: return kFish[dir % 6];
-        case Work::Hunt: return 2906;  // aiming four times, then the shot
+        case Work::Hunt: return 2906;  // butchering
         default: return -1;
     }
 }
@@ -814,11 +814,7 @@ bool Game::startWork(u16 buildingId) {
         f.building = buildingId;
         f.workPos = target;
         f.task = static_cast<u8>(sr.work);
-        if (sr.work == Work::Hunt) {
-            u16 animal = animalAt[target.y * world_.width() + target.x];
-            f.hunter = animal;
-            figures_.at(animal).hunter = id;
-        }
+        if (sr.work == Work::Hunt) f.target = 6, f.spot = 0;  // his tries; looking for it
         b.workerHome = false;
         b.waiting = true;
         b.waitCount = 0;
@@ -840,6 +836,10 @@ void Game::workerReady(u16 id, Figure& f) {
     }
     Building& b = buildings_[f.building];
     const auto work = static_cast<Work>(f.task);
+    if (work == Work::Hunt && (f.state == FigureState::GoingOut || f.state == FigureState::Working)) {
+        hunterReady(id, f, b);
+        return;
+    }
     switch (f.state) {
         case FigureState::GoingToWork:
             if (buildingType(b.type).military()) soldierArrived(b, static_cast<int>(f.job));
@@ -852,10 +852,7 @@ void Game::workerReady(u16 id, Figure& f) {
             return;
         case FigureState::GoingOut: {
             // Something else may have happened to the spot meanwhile.
-            bool ok = work == Work::Hunt
-                          ? f.hunter < figures_.all().size() && figures_.all()[f.hunter].used &&
-                                figures_.all()[f.hunter].job == FigureJob::Animal
-                          : workValid(world_, work, f.workPos, f.player);
+            bool ok = workValid(world_, work, f.workPos, f.player);
             f.state = FigureState::Working;
             int start = ok && animations_ ? workAnimation(work, f.walkDir ? static_cast<int>(*f.walkDir) : 0) : -1;
             if (start > 0) {
@@ -866,7 +863,6 @@ void Game::workerReady(u16 id, Figure& f) {
             }
             f.workTimer = !ok                ? 0
                           : work == Work::Fell ? kFellSteps + 4 * kFallStageSteps
-                          : work == Work::Hunt ? kShootSteps
                                                : kPlantSteps;
             if (!ok) f.task = static_cast<u8>(Work::None);
             return;
@@ -883,17 +879,10 @@ void Game::workerReady(u16 id, Figure& f) {
                         else world_.setObject(f.workPos, static_cast<u16>((o & 0xFFCF) | st.object << 4 | 0x08));
                     }
                 }
-                // The hunter's shot (its first picture): the animal falls.
-                if (work == Work::Hunt && !st.ended && f.animIndex < animations_->records.size() &&
-                    animations_->records[f.animIndex].command == AnimRecord::Frame && animations_->records[f.animIndex].value == kShotPicture &&
-                    f.hunter < figures_.all().size() && figures_.all()[f.hunter].used)
-                    figures_.at(f.hunter).task |= kAnimalDead;
                 if (!st.ended) return;
                 f.animating = false;
             } else if (f.workTimer > 0) {
                 --f.workTimer;
-                if (work == Work::Hunt && f.workTimer == kShotSteps)
-                    figures_.at(f.hunter).task |= kAnimalDead;  // the shot
                 if (work == Work::Fell && f.workTimer < 4 * kFallStageSteps) {
                     // The tree falls: stages 0..3 of its falling sprites.
                     u16 o = world_.object(f.workPos);
@@ -920,7 +909,6 @@ void Game::workerReady(u16 id, Figure& f) {
                     break;
                 }
                 case Work::Fish: world_.setResources(f.workPos, static_cast<u8>(world_.resources(f.workPos) - 1)); break;
-                case Work::Hunt: figures_.at(f.hunter) = Figure{}; break;  // the animal is taken
                 case Work::Ship: shipwrightWorked(f); break;
                 default: break;
             }
@@ -952,6 +940,136 @@ void Game::workerReady(u16 id, Figure& f) {
         }
         default: return;
     }
+}
+
+// The game's hunter. He walks to where his search (kind 9) found an animal
+// and looks within 2 of him (kind 8) for one nobody hunts; without, he
+// searches again from there (kind 9) while he has tries left (6), else he goes
+// home. Found, he waits for it: on its next step he shoots it, facing it
+// (the shot animations by direction) and it stops. Then it lies dead, he walks
+// to it and butchers it (record 2906); then it is gone and he takes the meat
+// home.
+namespace {
+enum HuntPhase : u8 { kHuntLooking = 0, kHuntWaiting = 1, kHuntShooting = 2, kHuntGoingToIt = 3, kHuntButchering = 4 };
+constexpr int kHuntShot[6] = {2453, 2884, 2895, 2937, 2948, 2959};
+}  // namespace
+
+void Game::hunterGoHome(Figure& f, Building& b, bool withMeat) {
+    if (withMeat) f.carryItem = static_cast<u8>(wareGraphic(workProduct(Work::Hunt)));
+    else f.task = static_cast<u8>(Work::None);
+    f.hunter = kNone;
+    const Flag* flag = network_.flag(b.flag);
+    auto path = flag ? offRoadPath(f.pos, flag->pos, 60) : std::nullopt;
+    std::vector<Dir> steps = path ? *path : std::vector<Dir>{};
+    steps.push_back(Dir::NorthWest);
+    f.state = FigureState::Returning;
+    figures_.go(f, steps);
+}
+
+void Game::hunterShoots(u16 hunter, const Figure& animal) {
+    if (hunter >= figures_.all().size()) return;
+    Figure& h = figures_.at(hunter);
+    if (!h.used || h.state != FigureState::Working || h.spot != kHuntWaiting) return;
+    h.spot = kHuntShooting;
+    // Facing the animal: the direction whose neighbour is nearest to it.
+    int dir = 0, best = 1 << 30;
+    for (int d = 0; d < kDirections; ++d) {
+        const NodePos q = world_.neighbour(h.pos, static_cast<Dir>(d));
+        const int dx = (2 * q.x + (q.y & 1)) - (2 * animal.pos.x + (animal.pos.y & 1)), dy = q.y - animal.pos.y;
+        const int dist = dx * dx + 4 * dy * dy;
+        if (dist < best) best = dist, dir = d;
+    }
+    h.walkDir = static_cast<Dir>(dir);
+    if (animations_) {
+        h.animating = true;
+        h.animIndex = static_cast<u16>(kHuntShot[dir] - 1);
+        h.workTimer = 0;
+    } else {
+        h.workTimer = kShotSteps;
+    }
+}
+
+void Game::hunterReady(u16 id, Figure& f, Building& b) {
+    auto animalOk = [&](u16 a) {
+        return a < figures_.all().size() && figures_.all()[a].used && figures_.all()[a].job == FigureJob::Animal &&
+               figures_.all()[a].hunter == id;
+    };
+    // Searches: an unhunted, living, huntable animal on a node.
+    auto huntableAt = [&](NodePos p) -> u16 {
+        for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+            const Figure& a = figures_.all()[i];
+            if (a.used && a.job == FigureJob::Animal && a.pos == p && !(a.task & kAnimalDead) && a.hunter == kNone &&
+                animalSpecies(a.species).huntable)
+                return static_cast<u16>(i);
+        }
+        return kNone;
+    };
+    if (f.state == FigureState::GoingOut) {
+        if (f.spot == kHuntGoingToIt) {
+            // At the dead animal: he butchers it.
+            if (!animalOk(f.hunter)) return hunterGoHome(f, b, false);
+            f.state = FigureState::Working;
+            f.spot = kHuntButchering;
+            if (animations_) {
+                f.animating = true;
+                f.animIndex = static_cast<u16>(workAnimation(Work::Hunt, 0) - 1);
+                f.workTimer = 0;
+            } else {
+                f.workTimer = kButcherSteps;
+            }
+            return;
+        }
+        // Where the animal was: one within 2 of him?
+        auto near = spiralSearch(world_, f.pos, 2, 1, [&](NodePos p) { return huntableAt(p) != kNone; });
+        if (!near.empty()) {
+            const u16 a = huntableAt(near[0]);
+            f.hunter = a;
+            figures_.at(a).hunter = id;
+            f.state = FigureState::Working;
+            f.spot = kHuntWaiting;
+            return;
+        }
+        if (f.target > 0) {
+            --f.target;
+            auto again = spiralSearch(world_, f.pos, 21, 1, [&](NodePos p) { return huntableAt(p) != kNone; });
+            if (!again.empty())
+                if (auto path = offRoadPath(f.pos, again[0], 60)) {
+                    f.workPos = again[0];
+                    figures_.go(f, *path);
+                    return;
+                }
+        }
+        return hunterGoHome(f, b, false);
+    }
+    // Working: waiting, shooting or butchering.
+    if (!animalOk(f.hunter)) return hunterGoHome(f, b, false);
+    if (f.spot == kHuntWaiting) return;  // the animal's next step decides
+    if (f.animating) {
+        AnimStep st = advanceAnimation(*animations_, f.animIndex, f.animBack);
+        if (st.sound) soundEvents_.push_back({st.sound, f.pos});
+        if (!st.ended) return;
+        f.animating = false;
+    } else if (f.workTimer > 0 && --f.workTimer > 0) {
+        return;
+    }
+    Figure& a = figures_.at(f.hunter);
+    if (f.spot == kHuntShooting) {
+        // The animal falls; he goes over to it.
+        a.task |= kAnimalDead;
+        auto path = offRoadPath(f.pos, a.pos, 60);
+        if (!path) {
+            a = Figure{};
+            return hunterGoHome(f, b, false);
+        }
+        f.spot = kHuntGoingToIt;
+        f.workPos = a.pos;
+        f.state = FigureState::GoingOut;
+        figures_.go(f, *path);
+        return;
+    }
+    // Butchered: the animal is gone, the meat goes home.
+    a = Figure{};
+    hunterGoHome(f, b, true);
 }
 
 // A shipyard in ship mode: it picks a shore node within 8 (5 candidates,

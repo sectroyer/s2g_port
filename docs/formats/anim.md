@@ -54,7 +54,8 @@ For example the woodcutter's swing is jumped to nine times.
 | sowing | 743 |
 | harvesting | 895 |
 | fisher, by the direction it faces | 2701, 2762, 2823, 2518, 2579, 2640 (directions 0–5) |
-| hunter | 2906 |
+| hunter shooting, by the direction he faces | 2453, 2884, 2895, 2937, 2948, 2959 (directions 0–5) |
+| hunter butchering | 2906 |
 | planer | 3110 |
 | geologist | 3507 |
 

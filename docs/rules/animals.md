@@ -55,13 +55,11 @@ When an animal has finished a step:
   - **Water animals:** neighbours with water all around.
   - **Snow animals:** neighbours with snow around.
 - Preferred neighbours one direction left or right of the current heading
-  get 6 extra chances; one is picked at random. Fallbacks are used only if
+  get 6 extra chances, and for deer one with a grown tree more (see
+  below); one is picked at random. Fallbacks are used only if
   nothing is preferred.
 - With no candidate at all, the animal disappears.
 - An animal a hunter has chosen stands still.
-
-*Approximation:* the original also gives extra chances to nodes with
-trees; the exact count is not matched.
 
 ## Spawning
 
@@ -74,14 +72,21 @@ tree. Its species is picked from `{1, 1, 2, 2, 3, 4, 8, 8}`.
 ## Hunter
 
 Search kind 9: radius 21, 1 candidate, a living huntable animal that no
-hunter is after. The hunter walks there off-road and the animal stands
-still. He shoots with the game's work animation (record 2906, 55 steps:
-aiming, then from picture 244 on the shot). When it ends the animal is
-taken (the game deletes it), and he goes home carrying the meat (counted
-in the statistics); there is no butchering. With nothing in reach he looks
-again (search kind 9) as many times as he has tries left, and goes home.
+hunter is after. The hunter walks there off-road with 6 tries, the animal
+going on as it likes. Arrived, he looks within 2 of him (search kind 8, the
+same test) for such an animal; it becomes his. Without one he searches
+again (kind 9) from where he stands while he has tries left, and walks
+there; with none left he goes home empty-handed.
 
-*In the port* the animal lies dead from the shot's first picture until the
-animation ends; without the animations the shot takes 55 steps, the last
-10 the shot. When the animal is gone before he gets there he goes home
-without looking again.
+He then waits for his animal's next step: it stands still, and he shoots
+it from where he is, facing it (records 2453, 2884, 2895, 2937, 2948, 2959
+by direction; 15 or 9 steps, with the shot's sound). When the shot is over
+the animal lies dead (its dead sprite) and he walks to it, butchers it
+(record 2906, 55 steps), and the animal is gone; he takes the meat home.
+
+Animals' wandering gives a deer extra chances for a step onto a node with
+a grown tree: 1 for the stag, 3 for the roe deer (byte 6 of the game's
+species table).
+
+*In the port* without the animations the shot takes 15 steps and the
+butchering 55.

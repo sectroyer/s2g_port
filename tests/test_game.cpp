@@ -521,7 +521,7 @@ TEST_CASE("production: farm and well supply a donkey breeder") {
     MESSAGE("first donkey after " << t << " steps");
 }
 
-TEST_CASE("production: a hunter shoots an animal and brings meat") {
+TEST_CASE("production: a hunter shoots an animal, butchers it and brings meat") {
     MapFile m = flatMap(40, 40);
     m.layers[MapFile::Animals][static_cast<std::size_t>(28 * 40 + 14)] = 3;  // a roe deer south-west of the site
     Game* g = nullptr;
