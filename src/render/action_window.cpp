@@ -21,7 +21,7 @@ constexpr int kRoadButton = 65, kRemoveFlagButton = 118, kGeologistButton = 20, 
 constexpr int kTipFlagNode = 234, kTipBuildRoad = 246, kTipGeologist = 254, kTipScout = 255;
 // The attack: its tab, less, more, strong, weak, the quick counts (204..207), attack.
 constexpr int kTabAttack = 25, kIconLess = 139, kIconMore = 138, kIconStrong = 30, kIconWeak = 31, kIconCount = 204, kIconAttack = 25;
-constexpr int kBackRed = 2;
+constexpr int kBackRed = 2, kBackRed2 = 8;  // attack; strong and weak
 // ONGAME.ENG: no attack possible, the number, strong, weak, more, less, attack!, the tab.
 constexpr int kTipNone = 265, kTipCount = 266, kTipStrong = 267, kTipWeak = 268, kTipMore = 269, kTipLess = 270, kTipAttack = 271, kTipAttackTab = 236;
 constexpr std::array<int, 4> kSizeIcon = {67, 68, 69, 76};
@@ -140,14 +140,15 @@ void ActionWindow::layout() {
                 bottom = y0 + 45 + 36;
                 break;
             }
-            choices_.push_back({-6, {x0 + 3, y0 + 49, 26, 32}});
-            choices_.push_back({-7, {x0 + 89, y0 + 49, 26, 32}});
-            choices_.push_back({-8, {x0 + 117, y0 + 49, 30, 33}});
-            choices_.push_back({-9, {x0 + 146, y0 + 49, 30, 33}});
+            // The game's places (from the window's corner: x0 - 3, y0 - 49).
+            choices_.push_back({-6, {x0 + 3, y0 + 49, 24, 32}});
+            choices_.push_back({-7, {x0 + 87, y0 + 49, 24, 32}});
+            choices_.push_back({-8, {x0 + 115, y0 + 49, 32, 32}});
+            choices_.push_back({-9, {x0 + 147, y0 + 49, 32, 32}});
             const int quick = std::min(4, available());
-            const float w = static_cast<float>(112 / quick);
-            for (int i = 0; i < quick; ++i) choices_.push_back({-10 - i, {x0 + 3 + static_cast<float>(i) * w, y0 + 83, w, 32}});
-            choices_.push_back({-14, {x0 + 117, y0 + 83, 59, 32}});
+            const float w = static_cast<float>(110 / quick);
+            for (int i = 0; i < quick; ++i) choices_.push_back({-10 - i, {x0 + 3 + static_cast<float>(i) * w, y0 + 83, w, 30}});
+            choices_.push_back({-14, {x0 + 115, y0 + 83, 64, 32}});
             bottom = y0 + 83 + 32;
             break;
         }
@@ -205,7 +206,11 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
         else if (type == -7 && count_ < n) ++count_;
         else if (type == -8) strong_ = true;
         else if (type == -9) strong_ = false;
-        else if (type >= -13 && type <= -10) count_ = n > 4 ? (-9 - type) * n / 4 : -9 - type;
+        else if (type >= -13 && type <= -10) {
+            // The quick counts: one, all, and between them equal steps.
+            const int k = std::min(4, n), i = -10 - type;
+            count_ = i == 0 ? 1 : i == k - 1 ? n : (i + 1) * (100 * n / k) / 100;
+        }
         else if (type == -14 && n > 0) {
             close();
             return Command{cmd::Attack{player_, node_, std::clamp(count_, 1, n), strong_}};
@@ -278,7 +283,7 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
                 case -14: break;
                 default: icon = kIconCount + (-10 - c.type), tip = kTipCount; break;
             }
-            ui.button(c.r, c.type == -14 ? kBackRed : kBackStone, on);
+            ui.button(c.r, c.type == -14 ? kBackRed : c.type == -8 || c.type == -9 ? kBackRed2 : kBackStone, on);
             ui.ioIcon(icon, c.r), ui.tip(c.r, textOf(texts, static_cast<std::size_t>(tip)));
         } else if (c.type <= -3) {
             static constexpr int kIcon[3] = {kObserveButton, kNamesButton, kHomeButton}, kTip[3] = {kTipObserve, kTipNames, kTipHome};

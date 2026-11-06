@@ -267,6 +267,15 @@ this order, those whose test passes (at most five):
 | dig up the road | io001 | 235 | a road on the node | io014 (235) |
 | display options | io018 | 252 | always, on any land | observation window io090 (158), house names io206 (257), to the headquarters io162 (258) |
 
+The attack tab (from the window's corner): with no soldier to send,
+*No attack possible!* (265) in (16, 66, 176, 30). Otherwise less io121
+(13, 69, 24×32, 270), the number in (43, 69, 52×32), more io120 (97, 69,
+269), strong io012 (125, 69, 32×32, 267, chosen at first) and weak io013
+(157, 69, 268) on the red background (style 4), attack io007 (125, 103,
+64×32, red, 271), and k = min(n, 4) quick buttons io186… (13 + 110/k · i,
+103, 110/k × 30, 266): the first sends one soldier, the last all n, those
+between (i + 1) · n / k.
+
 While a road is being built the row is instead: flag io052 (243),
 landing flag io076 (245), stop building the road io092 (259).
 
