@@ -834,7 +834,9 @@ bool Game::startWork(u16 buildingId) {
 void Game::workerReady(u16 id, Figure& f) {
     (void)id;
     if (f.building >= buildings_.size() || !buildings_[f.building].used) {
-        f = Figure{};
+        // Its building is gone: home from a flag, else lost, as in the game.
+        if (auto fl = network_.flagAt(f.pos); fl && network_.flag(*fl)->player == f.player) sendHome(f, *fl);
+        else becomeLost(f);
         return;
     }
     Building& b = buildings_[f.building];

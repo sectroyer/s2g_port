@@ -155,8 +155,9 @@ The game's rules:
 - **A defender that wins** at its flag stays there while an attacker of its
   building is on the flag or next to it, and fights the next one with the
   hit points it has left; with none near it goes back in.
-- **Going home:** a soldier goes back to the military building it came
-  from (without one, to a storehouse).
+- **Going home:** a soldier goes back to the building it came from (a
+  military building, or the headquarters); without one it is lost (see
+  [figures.md](figures.md#going-home-and-lost-settlers)).
 - **Land loss:** land is then recomputed. Buildings and flags (with their
   roads and wares) left on land their player lost are removed.
 - **Reinforcements:** a building under attack keeps asking for soldiers.

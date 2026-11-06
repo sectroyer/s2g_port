@@ -304,17 +304,13 @@ void Game::interceptorHome(Figure& f) {
 void Game::sendSoldierHome(Figure& f) {
     f.state = FigureState::SoldierHome;
     f.hunter = kNone;
-    // Its own military building, as in the game; without one, a storehouse.
+    // Its own building (the military building or storehouse it came from), as
+    // in the game; without one it is lost.
     u16 home = kNone;
     if (f.home < buildings_.size() && buildings_[f.home].used && buildings_[f.home].finished && buildings_[f.home].player == f.player &&
-        buildingType(buildings_[f.home].type).military())
+        (buildingType(buildings_[f.home].type).military() || isStorehouse(buildings_[f.home])))
         home = f.home;
-    for (std::size_t i = 0; i < buildings_.size() && home == kNone; ++i)
-        if (isStorehouse(buildings_[i]) && buildings_[i].player == f.player &&
-            !(buildings_[i].storePeople[static_cast<std::size_t>(f.job) % kJobTypes] & Building::kStoreNot))
-            home = static_cast<u16>(i);
-    for (std::size_t i = 0; i < buildings_.size() && home == kNone; ++i)  // all take no more in: any
-        if (isStorehouse(buildings_[i]) && buildings_[i].player == f.player) home = static_cast<u16>(i);
+    if (home == kNone) return becomeLost(f);
     f.building = home;
     std::vector<Dir> steps;
     if (home != kNone)

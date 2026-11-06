@@ -57,10 +57,13 @@ void Game::checkOccupation(u16 bi) {
             int r = weakStay ? kSoldierRanks - 1 - k : k;
             if (b.soldiers[static_cast<std::size_t>(r)] > 0) rank = r;
         }
-        if (rank < 0) break;
+        // Out to its flag, then by road to a storehouse within the game's 250
+        // (else it is lost).
+        const Flag* fl = network_.flag(b.flag);
+        if (rank < 0 || !fl) break;
         --b.soldiers[static_cast<std::size_t>(rank)];
-        u16 id = figures_.spawn(b.player, static_cast<FigureJob>(kFirstSoldierJob + rank), FigureState::SoldierHome, {b.pos[0], b.pos[1]}, {});
-        sendSoldierHome(figures_.at(id));
+        u16 id = figures_.spawn(b.player, static_cast<FigureJob>(kFirstSoldierJob + rank), FigureState::SoldierHome, fl->pos, {});
+        sendHome(figures_.at(id), b.flag);
     }
 }
 

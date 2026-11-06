@@ -137,8 +137,10 @@ When a road is taken away, every settler on it is lost at once (but those
 already lost, walking off-road, at work or standing): its carrier and
 donkey too.
 
-*In the port* the geologist, the scout and the builder go home this way,
-carriers and donkeys whose road is taken away and the people of a
-destroyed building are lost; settlers on their way to a building that is
-destroyed, and soldiers going home, still look for a storehouse at any
-distance.
+A settler whose building is gone while he is on his way (to work, or back
+from his work) goes home from the flag he stands on, or is lost. A soldier
+goes home to his own building (the military building or storehouse he came
+from); with that gone he is lost. Soldiers a military building does not
+need go by road to a storehouse within 250, or are lost.
+
+*In the port* all of these follow the game's rules.
