@@ -443,7 +443,7 @@ The productivity bar at (59, 31) in the window, 106×16, coloured by value
 (< 15 red, < 50 yellow, else green) with "n%" in it. Each input is a row
 at y = 50 + 28 i: as many of its picture as it has room for, 24 apart and
 centred on x 113, a darkened strip behind them (24 high, from 12 above and
-to the left), and the wares held drawn bright over it. Mines put their
+to the left; shaded three times the way shadows are drawn), and the wares held drawn bright over it. Mines put their
 three foods in one row at y 50 (x = 113 − 36 n + 48 i + 24 j).
 
 **Military building:** the picture 90 above the bottom; a sword framed at

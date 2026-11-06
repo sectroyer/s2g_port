@@ -101,7 +101,7 @@ public:
     void nationSprite(int nation, int index, float x, float y, int player);
     // An IO.DAT picture placed by its origin.
     void ioSprite(int index, float x, float y);
-    // Darkens `r` (the game's shaded strips behind wares).
+    // Darkens `r` like three shadows over it (the game's strips behind wares).
     void shade(SDL_FRect r);
     // A texture filling `r` (UI pixels).
     void texture(SDL_Texture* t, SDL_FRect r);
