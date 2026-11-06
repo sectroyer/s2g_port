@@ -26,7 +26,7 @@ public:
     std::optional<Item> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 196, kH = 300;
+    static constexpr float kW = 190, kH = 238;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     static SDL_FRect button(SDL_FRect f, int i);
     bool open_ = false;

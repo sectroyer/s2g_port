@@ -24,27 +24,48 @@ bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y 
 
 bool closeHit(SDL_FRect f, float x, float y) { return hit(Ui::closeButton(f), x, y); }
 
-// The main selection's buttons: IO.DAT icon of each item.
-constexpr std::array<int, 11> kMenuIcon = {134, 198, 137, 166, 135, 132, 93, 136, 133, 175, 37};
+// The main selection as the game lays it out (190 x 238): per item (in the
+// order of Item) its place, picture (ioNNN = IO.DAT NNN + 18) and name,
+// a row of three 54 x 44, a row of four 40 x 44, a row of three, the game
+// menu across the bottom; a help line names the one under the pointer.
+struct MenuButton {
+    SDL_FRect r;
+    int icon, tip;
+};
+constexpr std::array<MenuButton, 11> kMenuButtons = {{
+    {{12, 22, 54, 44}, 134, 139},    // io116 distribution
+    {{68, 22, 54, 44}, 198, 260},    // io180 transport
+    {{124, 22, 54, 44}, 137, 184},   // io119 tools
+    {{12, 70, 40, 44}, 166, 185},    // io148 general statistics
+    {{54, 70, 40, 44}, 135, 143},    // io117 ware statistics
+    {{96, 70, 40, 44}, 132, 142},    // io114 buildings
+    {{138, 70, 40, 44}, 214, 148},   // io196 inventory
+    {{12, 118, 54, 44}, 136, 147},   // io118 productivity
+    {{68, 118, 54, 44}, 133, 140},   // io115 military
+    {{124, 118, 54, 44}, 175, 187},  // io157 ship register
+    {{12, 183, 166, 32}, 37, 205},   // io019 game menu
+}};
 
 
 }  // namespace
 
 SDL_FRect MainMenuWindow::button(SDL_FRect f, int i) {
-    const float x0 = f.x + Ui::kSideWidth + 4, y0 = f.y + Ui::kTitleHeight + 4;
-    if (i == static_cast<int>(Item::Options)) return {x0, y0 + 4 * 48 + 8, kW - 2 * Ui::kSideWidth - 8, 32};
-    return {x0 + static_cast<float>(i % 3) * 58, y0 + static_cast<float>(i / 3) * 48, 54, 44};
+    const SDL_FRect r = kMenuButtons[static_cast<std::size_t>(i)].r;
+    return {f.x + r.x, f.y + r.y, r.w, r.h};
 }
 
 void MainMenuWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 175), this);
-    for (int i = 0; i < static_cast<int>(kMenuIcon.size()); ++i) {
+    for (int i = 0; i < static_cast<int>(kMenuButtons.size()); ++i) {
         SDL_FRect r = button(f, i);
         ui.button(r, kBackGreen);
-        ui.ioIcon(kMenuIcon[static_cast<std::size_t>(i)], r);
+        ui.ioIcon(kMenuButtons[static_cast<std::size_t>(i)].icon, r);
+        ui.tip(r, gameText(texts, static_cast<std::size_t>(kMenuButtons[static_cast<std::size_t>(i)].tip)));
     }
+    const std::string tip = ui.currentTip();
+    ui.text(f.x + 12 + (166 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + 166 + 1, tip, Ui::FontSize::Small);
 }
 
 std::optional<MainMenuWindow::Item> MainMenuWindow::click(float x, float y, float sw, float sh, bool* inside) {
@@ -57,7 +78,7 @@ std::optional<MainMenuWindow::Item> MainMenuWindow::click(float x, float y, floa
         close();
         return std::nullopt;
     }
-    for (int i = 0; i < static_cast<int>(kMenuIcon.size()); ++i)
+    for (int i = 0; i < static_cast<int>(kMenuButtons.size()); ++i)
         if (hit(button(f, i), x, y)) {
             close();
             return static_cast<Item>(i);

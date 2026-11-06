@@ -195,9 +195,11 @@ title bar while hovering.
 
 ## The map window
 
-The game's map window shows the map one pixel per node (rows half as tall)
-with four buttons (IO.DAT 85 the players' land, 86 buildings, 87 roads, 88
-zoom; text 157 "map" for the title). *In the port* the land is tinted with
+The game's map window (157, the map's width + 38 by its height + 88, at
+least 144 each) shows the map from (19, 29) one pixel per node (rows half
+as tall), with three buttons 36×36 from (19, h − 52), 36 apart: io067 the
+players' land, io068 buildings, io069 roads; and, not in low memory, the
+zoom io090 at (w − 55, h − 52). They have no tooltips. *In the port* the land is tinted with
 each player's middle palette shade (128 + 4 × player + 1), buildings and
 flags are drawn in it, roads light brown, unseen nodes black; zoom shows half
 the map around the view. A click centres the view there.
@@ -220,6 +222,17 @@ Like the game's, a window can be dragged by its title bar (not the close
 button); it keeps its place until the program ends. Building and flag
 windows open where they are asked for each time; the building menu is a
 pop-up and stays where it opened.
+
+## The main selection
+
+Window 175, 190×238: a row of three buttons 54×44 at y 22 (x 12, 68, 124):
+distribution io116 (139), transport io180 (260), tools io119 (184); a row
+of four 40×44 at y 70 (x 12, 54, 96, 138): general statistics io148 (185),
+ware statistics io117 (143), buildings io114 (142), inventory io196 (148);
+a row of three 54×44 at y 118: productivity io118 (147), military io115
+(140), ship register io157 (187); the game menu io019 (205) at (12, 183),
+166×32. A help line at (12, 166), 166×12, names the button under the
+pointer.
 
 ## The main menu
 

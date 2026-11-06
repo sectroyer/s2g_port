@@ -82,7 +82,7 @@ constexpr float kKeyScrollPx = 24.0f;
 constexpr float kZoomStep = 1.25f;
 // The map window (M, the menu bar's map), in UI units: a game window with
 // the map and the four buttons of the game's (land, buildings, roads, zoom:
-// IO.DAT 85..88).
+// io067..io069 and io090: IO.DAT 85..87, 108).
 SDL_FRect mapWindowFrame(float uw, float uh, float aspect) {
     const float w = std::min(360.0f, uw * 0.4f);
     const float mapH = (w - 2 * s2::Ui::kSideWidth - 8) / std::max(0.5f, aspect);
@@ -92,8 +92,11 @@ SDL_FRect mapWindowInner(SDL_FRect f) {
     return {f.x + s2::Ui::kSideWidth + 4, f.y + s2::Ui::kTitleHeight + 4, f.w - 2 * s2::Ui::kSideWidth - 8,
             f.h - s2::Ui::kTitleHeight - s2::Ui::kBottomHeight - 50};
 }
+// The game's buttons: three layers from (19, h - 52), 36 apart, and the
+// zoom at the right edge (w - 55), 36 x 36 each.
 SDL_FRect mapWindowButton(SDL_FRect f, int i) {
-    return {f.x + s2::Ui::kSideWidth + 6 + static_cast<float>(i) * 40, f.y + f.h - s2::Ui::kBottomHeight - 40, 36, 34};
+    const float x = i < 3 ? 19 + 36.0f * static_cast<float>(i) : f.w - 55;
+    return {f.x + x, f.y + f.h - 52, 36, 36};
 }
 
 struct App {
@@ -2273,10 +2276,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         const bool on[4] = {l.territory, l.buildings, l.roads, l.zoom};
         for (int i = 0; i < 4; ++i) {
             app->ui->button(mapWindowButton(f, i), 4, on[i]);
-            app->ui->ioIcon(85 + i, mapWindowButton(f, i));
-            static constexpr int kTips[4] = {-1, 521, -1, 206};  // buildings, zoom (the game has no text for the others)
-            if (kTips[i] >= 0 && app->texts.strings.size() > static_cast<std::size_t>(kTips[i]) && app->texts.strings[static_cast<std::size_t>(kTips[i])])
-                app->ui->tip(mapWindowButton(f, i), *app->texts.strings[static_cast<std::size_t>(kTips[i])]);
+            // io067..io069 and io090 (the game gives them no tooltips)
+            app->ui->ioIcon(i < 3 ? 85 + i : 108, mapWindowButton(f, i));
         }
     }
     {
