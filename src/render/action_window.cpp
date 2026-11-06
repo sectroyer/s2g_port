@@ -179,7 +179,8 @@ void ActionWindow::layout() {
             bottom += 36;
             break;
     }
-    frame_.h = bottom - frame_.y + 4 + Ui::kBottomHeight;
+    // Room for the help line along the bottom (the game's: at h - 31, 14 high).
+    frame_.h = bottom - frame_.y + 4 + Ui::kBottomHeight + 18;
 }
 
 void ActionWindow::hover(float x, float y) {
@@ -322,6 +323,11 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
             ui.buildingIcon(nation, buildingType(c.type).gfx(), c.r);
             ui.tip(c.r, textOf(names, static_cast<std::size_t>(50 + c.type)));
         }
+    }
+    // The help line: what the pointer is over.
+    {
+        const std::string tip = ui.currentTip();
+        ui.text(frame_.x + 11 + (frame_.w - 22 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, frame_.y + frame_.h - 31 + 2, tip, Ui::FontSize::Small);
     }
     if (tabs_[tab_] == Tab::Attack) {
         const int n = available();
