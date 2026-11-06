@@ -527,10 +527,9 @@ void Game::carrierAfterDrop(u16 id, Figure& f, const Road& r) {
 void Game::carrierReady(u16 id, Figure& f) {
     const Road* r = network_.road(f.road);
     if (!r) {
-        // Its road is gone: it returns to the storehouse's stock.
-        if (f.ware != kNone) wares_[f.ware] = Ware{};
-        if (Building* hq = storehouseOf(f.player)) ++hq->stock.people[static_cast<std::size_t>(f.job)];
-        f = Figure{};
+        // Its road is gone: as in the game, it is lost (and finds a
+        // storehouse off-road, or dies).
+        becomeLost(f);
         return;
     }
     const int last = roadEnd(*r);

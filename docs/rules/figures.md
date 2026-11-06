@@ -128,7 +128,10 @@ and he has 30–129 steps (a soldier 254). At each of his steps:
 - otherwise he wanders to a passable neighbour not taken by a fight,
   turning by one direction having 6 extra chances; with none he dies.
 
-*In the port* the geologist, the scout and the builder go home this way;
-carriers whose road is taken away still go straight back into their
-storehouse's stock, and the other settlers still look for a storehouse at
-any distance.
+When a road is taken away, every settler on it is lost at once (but those
+already lost, walking off-road, at work or standing): its carrier and
+donkey too.
+
+*In the port* the geologist, the scout and the builder go home this way,
+and carriers and donkeys whose road is taken away are lost; the other
+settlers still look for a storehouse at any distance.
