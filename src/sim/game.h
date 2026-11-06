@@ -356,6 +356,9 @@ public:
     const PlayerStatistics& statistics(int player) const { return stats_[static_cast<std::size_t>(player & 7)]; }
     // The values of a sample taken now.
     StatSample currentSample(int player) const;
+    // The productivity of a building type, the game's way (-1: none of them);
+    // see docs/rules/statistics.md.
+    int typeProductivity(int player, int type) const;
 
     // How many soldiers an attack by `player` on the building at `target`
     // could take now (what the attack window shows).

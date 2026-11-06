@@ -126,9 +126,6 @@ void InventoryWindow::click(float x, float y, float sw, float sh, bool* inside) 
 // io170 instead; a help line at the bottom.
 void BuildingsWindow::drawProductivity(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, SDL_FRect f) {
     static constexpr int kTypes[20] = {0, 2, 3, 4, 5, 10, 11, 30, 6, 7, 9, 13, 14, 15, 17, 16, 18, 19, 20, 21};
-    std::array<int, 32> sum{}, count{};
-    for (const Building& b : game.buildings())
-        if (b.used && b.player == viewer && b.finished) sum[static_cast<std::size_t>(b.type)] += b.productivity, ++count[static_cast<std::size_t>(b.type)];
     for (int i = 0; i < 20; ++i) {
         const int t = kTypes[i];
         const float cx = f.x + 15 + 110.0f * static_cast<float>(i / 10), cy = f.y + 18 + 32.0f * static_cast<float>(i % 10);
@@ -142,7 +139,7 @@ void BuildingsWindow::drawProductivity(Ui& ui, const Game& game, int viewer, int
         ui.text(cx + 33, cy + 1, name, Ui::FontSize::Small);
         const SDL_FRect bar{cx + 33, cy + 12 + 2, 70, 12};
         ui.button(bar, 0, true);
-        const int v = count[static_cast<std::size_t>(t)] ? sum[static_cast<std::size_t>(t)] / count[static_cast<std::size_t>(t)] : 0;
+        const int v = std::max(0, game.typeProductivity(viewer, t));
         const float w = (bar.w - 6) * static_cast<float>(std::clamp(v, 0, 100)) / 100.0f;
         if (w >= 1) ui.fill({bar.x + 3, bar.y + 3, w, bar.h - 6}, v < 15 ? 0x89 : v < 50 ? 5 : 45);
     }

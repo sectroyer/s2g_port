@@ -9,7 +9,7 @@ namespace s2 {
 
 namespace {
 
-// Building types whose productivity is averaged.
+// The productivity window's building types, in its order.
 constexpr std::array<u8, 20> kProductiveTypes = {0, 2, 3, 4, 5, 10, 11, 30, 6, 7, 9, 13, 14, 15, 17, 16, 18, 19, 20, 21};
 
 }  // namespace
@@ -21,6 +21,18 @@ void Game::countProduced(int player, int ware) {
     if (ware == 15) ++st.gold;
 }
 
+// The game folds the player's buildings of the type (all but construction
+// sites, of the types that have a productivity) in the order of its records:
+// the first one's productivity, then (each next one's + the value so far) / 2.
+int Game::typeProductivity(int player, int type) const {
+    const BuildingTypeInfo& info = buildingType(type);
+    if ((info.raw[25] | info.raw[26]) == 0) return -1;
+    int v = -1;
+    for (const Building& b : buildings_)
+        if (b.used && b.player == player && b.type == type && b.finished) v = v < 0 ? b.productivity : (b.productivity + v) / 2;
+    return v;
+}
+
 StatSample Game::currentSample(int player) const {
     StatSample s;
     auto& v = s.value;
@@ -28,7 +40,6 @@ StatSample Game::currentSample(int player) const {
         for (int x = 0; x < world_.width(); ++x)
             if (world_.owner({x, y}) == player) ++v[static_cast<std::size_t>(Stat::Land)];
     u32 people = 0, wares = 0, military = 0;
-    std::array<int, 32> typeSum{}, typeCount{};
     for (const Building& b : buildings_) {
         if (!b.used || b.player != player) continue;
         ++v[static_cast<std::size_t>(Stat::Buildings)];
@@ -45,10 +56,6 @@ StatSample Game::currentSample(int player) const {
             military += static_cast<u32>(b.soldiers[r]) * static_cast<u32>(r + 1);
         }
         if (b.workerHome) ++people;
-        if (b.finished && buildingType(b.type).category() == 1) {
-            typeSum[static_cast<std::size_t>(b.type)] += b.productivity;
-            ++typeCount[static_cast<std::size_t>(b.type)];
-        }
     }
     for (const Figure& f : figures_.all()) {
         if (!f.used || f.player != player || f.job == FigureJob::Animal) continue;
@@ -63,9 +70,14 @@ StatSample Game::currentSample(int player) const {
     const PlayerStatistics& st = stats_[static_cast<std::size_t>(player)];
     v[static_cast<std::size_t>(Stat::Gold)] = st.gold;
     v[static_cast<std::size_t>(Stat::Kills)] = st.kills;
+    // The mean over the window's types the player has buildings of (a type
+    // without a productivity, the shipyard, counts as 0).
+    std::array<int, 32> have{};
+    for (const Building& b : buildings_)
+        if (b.used && b.player == player && b.finished) ++have[static_cast<std::size_t>(b.type % 32)];
     u32 sum = 0, types = 0;
     for (u8 t : kProductiveTypes)
-        if (typeCount[t]) sum += static_cast<u32>(typeSum[t] / typeCount[t]), ++types;
+        if (have[t]) sum += static_cast<u32>(std::max(0, typeProductivity(player, t))), ++types;
     v[static_cast<std::size_t>(Stat::Productivity)] = types ? sum / types : 0;
     return s;
 }

@@ -46,8 +46,14 @@ building, from the first step on. The game keeps running counters for most
 values; the port counts them from the game state when it takes a sample
 (the same totals). The statistics window (T) shows one statistic over one
 time span, a line per player in the player's colour, with the game's icons
-(IO.DAT 167–173 and 217). *Approximations:* the productivity of a type is
-the average of its buildings.
+(IO.DAT 167–173 and 217). The productivity of a building type is the game's: its buildings that are
+not construction sites are taken in the order of their records, the first
+one's productivity as it is and then each next one as (its productivity +
+the value so far) / 2, for the types the game's building table gives a
+productivity (all of the window's but the shipyard, which shows 0). The
+statistic is the mean over the window's 20 types of which the player has
+buildings. *In the port* these are worked out when shown; the game does it
+every 400 steps.
 
 The general statistics window is the game's (title 185, 252 × 336): the
 players' portraits along the top (33 × 46 from y 21, centred; the leader's
