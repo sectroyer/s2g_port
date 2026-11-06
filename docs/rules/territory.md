@@ -143,6 +143,6 @@ along the roads. From there the game's search (kind 4: radius 15, the first
 3 nodes the player has not seen, one at random) gives him a place, which he
 walks to off-road; every step he sees 4 nodes around him. At each place he
 looks again from the flag; with nothing unseen left in reach he walks back to
-the flag and home. *In the port* he waits 20 steps at each place (the
-look-around animation is not decoded); computer players see everything, so
-their scouts come straight back.
+the flag and home. He does not stop at the places: on arriving he walks on
+to the next. *In the port* computer players see everything, so their scouts
+come straight back.

@@ -161,7 +161,6 @@ void Game::geologistReady(u16 id, Figure& f) {
 
 namespace {
 constexpr int kJobScout = 27;
-constexpr int kScoutWait = 20;  // steps at each place (the look-around animation is not decoded)
 }  // namespace
 
 // Like a geologist: from the nearest storehouse with a scout (or a helper and
@@ -228,12 +227,11 @@ void Game::scoutReady(Figure& f) {
     switch (f.state) {
         case FigureState::GoingToWork: scoutNextSpot(f); return;  // at the flag
         case FigureState::GoingOut:
+            // At the place: he walks straight on to the next one, as the game's do.
             reveal(f.pos, 4, f.player);
-            f.state = FigureState::Working;
-            f.workTimer = kScoutWait;
+            scoutNextSpot(f);
             return;
-        case FigureState::Working:
-            if (--f.workTimer > 0) return;
+        case FigureState::Working:  // (saved games of earlier builds)
             scoutNextSpot(f);
             return;
         case FigureState::Returning: {
