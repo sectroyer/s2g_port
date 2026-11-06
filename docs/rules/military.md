@@ -163,6 +163,14 @@ The game's rules:
 - **Reinforcements:** a building under attack keeps asking for soldiers.
   Its defenders that are outside still count as its own.
 
+*The attack window's count* (also what the computer players go by): none
+when the target stands farther from its land's border than its own radius
+(rings from it to the first node with border edges, up to 19); otherwise
+the sum over the player's occupied military buildings on the same land
+within 42 (straight line, √(dx² + dy²) rounded down) with two or more
+soldiers inside of (inside − 1) × the attackers setting / 100 ×
+min(42, 55 − distance) / 42, kept to a byte.
+
 *In the port:*
 - An attack (`Attack` command; the attack window from an enemy building's
   window, or Alt+click in the app) takes soldiers from
@@ -213,14 +221,6 @@ fire, every other building the big one.
   `2524 + size`. These count down the same way and then disappear.
 - Both count down in the world sweep, which takes one map row per step, so
   each count lasts 256 steps: about 1280 steps of fire and 512 of ashes.
-
-Still to do:
-- the original's order of territory sources (building field +26);
-- destroying objects on land that is lost;
-- fight animations;
-- the game's own count in the attack window, where farther buildings count
-  less (the port shows what an attack would take: the sum of the
-  buildings' shares within range).
 
 ## The catapult
 

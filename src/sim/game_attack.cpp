@@ -94,23 +94,36 @@ void Game::attack(const cmd::Attack& a) {
     }
 }
 
+// The game's count for an attack (the attack window, the computer players):
+// none when the target stands farther from its land's border than its own
+// radius (in rings, up to 19); else, over the player's military buildings on
+// the same land within 42 (straight line) with two or more soldiers inside,
+// (inside - 1) x the attackers setting / 100, weighted by min(42, 55 - d) / 42.
 int Game::attackersAvailable(int player, NodePos target) const {
-    NodePos tp = world_.wrap(target.x, target.y);
+    const NodePos tp = world_.wrap(target.x, target.y);
+    const u16 to = world_.object(tp);
+    if ((to & 0xC000) != kObjectBuilding || (to & 0x3FFF) >= buildings_.size()) return 0;
+    const Building& tb = buildings_[to & 0x3FFF];
+    int border = 1;
+    for (bool found = false; border < 20 && !found; ++border)
+        walkRing(world_, tp, border, [&](NodePos q) { found |= (world_.influence(q) & 0x70) != 0; });  // border edges
+    if (border - 1 > buildingType(tb.type).territoryRadius()) return 0;
+    const u8 land = landAt(tp);
     int n = 0;
-    std::vector<u16> seen;
-    for (int r = 2; r <= kAttackRange; ++r)
-        walkRing(world_, tp, r, [&](NodePos q) {
-            const u16 o = world_.object(q);
-            if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return;
-            const Building& b = buildings_[o & 0x3FFF];
-            if (!b.used || !b.finished || !b.occupied || b.player != player || !buildingType(b.type).military()) return;
-            if (std::find(seen.begin(), seen.end(), o & 0x3FFF) != seen.end()) return;
-            seen.push_back(o & 0x3FFF);
-            int inside = 0;
-            for (int k : b.soldiers) inside += k;
-            if (inside >= 2) n += (inside - 1) * settings(player).military[kAttackers] / 100;
-        });
-    return n;
+    for (const Building& b : buildings_) {
+        if (!b.used || !b.finished || !b.occupied || b.player != player || !buildingType(b.type).military()) continue;
+        if (landAt({b.pos[0], b.pos[1]}) != land) continue;
+        const long dx = b.pos[0] - tp.x, dy = b.pos[1] - tp.y, sq = dx * dx + dy * dy;
+        int d = 0;
+        while (static_cast<long>(d + 1) * (d + 1) <= sq) ++d;
+        if (d > 42) continue;
+        int inside = 0;
+        for (int k : b.soldiers) inside += k;
+        if (inside < 2) continue;
+        const int weight = std::min(42, 55 - d);
+        n += (inside - 1) * settings(player).military[kAttackers] * weight / 4200;
+    }
+    return n & 0xFF;
 }
 
 // Defenders that come out to meet attackers (every 2 steps): an attacker
