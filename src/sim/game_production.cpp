@@ -866,7 +866,7 @@ void Game::workerReady(u16 id, Figure& f) {
             }
             f.workTimer = !ok                ? 0
                           : work == Work::Fell ? kFellSteps + 4 * kFallStageSteps
-                          : work == Work::Hunt ? kShootSteps + kButcherSteps
+                          : work == Work::Hunt ? kShootSteps
                                                : kPlantSteps;
             if (!ok) f.task = static_cast<u8>(Work::None);
             return;
@@ -883,18 +883,16 @@ void Game::workerReady(u16 id, Figure& f) {
                         else world_.setObject(f.workPos, static_cast<u16>((o & 0xFFCF) | st.object << 4 | 0x08));
                     }
                 }
+                // The hunter's shot (its first picture): the animal falls.
+                if (work == Work::Hunt && !st.ended && f.animIndex < animations_->records.size() &&
+                    animations_->records[f.animIndex].command == AnimRecord::Frame && animations_->records[f.animIndex].value == kShotPicture &&
+                    f.hunter < figures_.all().size() && figures_.all()[f.hunter].used)
+                    figures_.at(f.hunter).task |= kAnimalDead;
                 if (!st.ended) return;
                 f.animating = false;
-                // The hunter's shot is over: the animal falls, then it is butchered.
-                if (work == Work::Hunt && f.hunter < figures_.all().size() && figures_.all()[f.hunter].used &&
-                    !(figures_.all()[f.hunter].task & kAnimalDead)) {
-                    figures_.at(f.hunter).task |= kAnimalDead;
-                    f.workTimer = kButcherSteps;
-                    return;
-                }
             } else if (f.workTimer > 0) {
                 --f.workTimer;
-                if (work == Work::Hunt && f.workTimer == kButcherSteps)
+                if (work == Work::Hunt && f.workTimer == kShotSteps)
                     figures_.at(f.hunter).task |= kAnimalDead;  // the shot
                 if (work == Work::Fell && f.workTimer < 4 * kFallStageSteps) {
                     // The tree falls: stages 0..3 of its falling sprites.
