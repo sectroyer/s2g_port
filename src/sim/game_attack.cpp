@@ -607,6 +607,22 @@ void Game::destroyBuilding(u16 id) {
     Building& b = buildings_[id];
     if (!b.used) return;
     NodePos p{b.pos[0], b.pos[1]};
+    // Everyone inside comes out lost, as in the game: the worker, a military
+    // building's soldiers, a storehouse's people; a site's builder at work.
+    const BuildingTypeInfo& info = buildingType(b.type);
+    auto lostOne = [&](int job) { lostSpawns_.push_back({b.player, job, p}); };
+    if (b.finished) {
+        if (info.category() == 1 && b.workerHome && info.workerJob() != 0xFF) lostOne(info.workerJob());
+        if (isStorehouse(b))
+            for (int j = 0; j < kJobTypes; ++j)
+                for (int n = 0; n < b.stock.people[static_cast<std::size_t>(j)]; ++n) lostOne(j);
+        if (info.military())
+            for (std::size_t r = 0; r < b.soldiers.size(); ++r)
+                for (int n = 0; n < b.soldiers[r]; ++n) lostOne(kFirstSoldierJob + static_cast<int>(r));
+    } else if (b.builder < figures_.all().size() && figures_.all()[b.builder].used && b.builderPresent) {
+        becomeLost(figures_.at(b.builder));
+        b.builder = kNone;
+    }
     // It burns: fire for 5 sweeps (small for huts and mines, big otherwise),
     // then ashes for 2, then nothing.
     int size = buildingType(b.type).size();

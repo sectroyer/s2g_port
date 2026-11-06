@@ -128,10 +128,17 @@ and he has 30–129 steps (a soldier 254). At each of his steps:
 - otherwise he wanders to a passable neighbour not taken by a fight,
   turning by one direction having 6 extra chances; with none he dies.
 
+When a building is destroyed (demolished, burnt or taken away by the land
+it stands on), everyone inside comes out lost at its node: its worker, a
+military building's soldiers, every person in a storehouse's stock, a
+site's builder at work; settlers just going in or out are lost too.
+
 When a road is taken away, every settler on it is lost at once (but those
 already lost, walking off-road, at work or standing): its carrier and
 donkey too.
 
 *In the port* the geologist, the scout and the builder go home this way,
-and carriers and donkeys whose road is taken away are lost; the other
-settlers still look for a storehouse at any distance.
+carriers and donkeys whose road is taken away and the people of a
+destroyed building are lost; settlers on their way to a building that is
+destroyed, and soldiers going home, still look for a storehouse at any
+distance.

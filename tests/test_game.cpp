@@ -199,6 +199,27 @@ TEST_CASE("economy: a builder without a road home is lost and finds the storehou
     CHECK(g.buildings()[0].stock.people[kJobBuilder] == builders);
 }
 
+TEST_CASE("economy: the worker of a demolished building comes out lost and goes to the storehouse") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    int t = 0;
+    for (; t < 6000 && !(g.buildings().size() > 1 && g.buildings()[1].workerHome); ++t) g.tick();
+    REQUIRE(t < 6000);
+    const int cutters = g.buildings()[0].stock.people[1];
+    g.submit(cmd::DestroyBuilding{0, site});
+    bool sawLost = false;
+    for (int i = 0; i < 3000 && g.buildings()[0].stock.people[1] == cutters; ++i) {
+        g.tick();
+        for (const Figure& f : g.figures().all())
+            sawLost |= f.used && static_cast<int>(f.job) == 1 && (f.state == FigureState::Lost || f.state == FigureState::GoingToStore);
+    }
+    CHECK(sawLost);
+    CHECK(g.buildings()[0].stock.people[1] == cutters + 1);
+}
+
 TEST_CASE("economy: wares are relayed flag to flag over several roads") {
     Game g(flatMap(40, 40), 7);
     NodePos site{13, 20};

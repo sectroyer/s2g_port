@@ -155,6 +155,15 @@ void Game::tick() {
     for (int s = 0; s < kStatScales; ++s)
         if (tick_ % static_cast<std::uint64_t>(kStatPeriod[static_cast<std::size_t>(s)]) == 0) recordStatistics(s);
     for (u16 id : figures_.step()) figureReady(id);
+    // The people of buildings destroyed this step come out lost (made here,
+    // where no one holds a figure).
+    for (const LostSpawn& l : lostSpawns_) {
+        const u16 fid = figures_.spawn(l.player, static_cast<FigureJob>(l.job), FigureState::Lost, l.pos, {});
+        Figure& f = figures_.at(fid);
+        f.player = l.player;
+        becomeLost(f);
+    }
+    lostSpawns_.clear();
     ++tick_;
 }
 

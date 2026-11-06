@@ -526,6 +526,11 @@ private:
     void becomeLost(Figure& f);
     void lostStep(Figure& f);
     std::uint64_t lostSearchTick_ = ~std::uint64_t{0};  // one lost settler looks for a storehouse per step
+    struct LostSpawn {
+        int player, job;
+        NodePos pos;
+    };
+    std::vector<LostSpawn> lostSpawns_;  // made at the end of the step
     // Every other production round a storehouse sends out one ware set to go
     // out, in transport order; in the rounds between, one such settler.
     void takeOut(u16 storehouse);
