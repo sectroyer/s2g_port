@@ -21,6 +21,9 @@ public:
     // On an enemy's military building, headquarters or harbour: the attack tab
     // (how many, strong or weak, attack).
     void openAttack(const Game& game, int player, NodePos target, float x, float y);
+    // At the end of a road being laid out: the game's road-building buttons
+    // (erect a flag there, if one may stand; stop building the road).
+    void openRoadEnd(const Game& game, int player, NodePos end, float x, float y);
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
 
@@ -32,7 +35,7 @@ public:
 
     // The display options' choices, which the window cannot do itself: the
     // last one clicked (once).
-    enum class Display { None, Observe, Names, Home, BuildRoad };
+    enum class Display { None, Observe, Names, Home, BuildRoad, FinishRoad, StopRoad };
     Display takeDisplay() { Display d = display_; display_ = Display::None; return d; }
     NodePos node() const { return node_; }
 
@@ -40,11 +43,12 @@ public:
     void draw(Ui& ui, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
 
 private:
-    enum class Tab { Build, Flag, FlagNode, CutRoad, Display, Attack };
+    enum class Tab { Build, Flag, FlagNode, CutRoad, Display, Attack, RoadEnd };
     enum class Size { Hut, House, Castle, Mine };
     struct Choice {
         int type;  // building type; -1 erect the flag, -2 dig up the road, -3 observe, -4 names, -5 home;
-                   // the flag's: -20 build a road, -21 remove it, -22 geologist, -23 scout
+                   // the flag's: -20 build a road, -21 remove it, -22 geologist, -23 scout;
+                   // building a road: -30 erect a flag at its end, -31 stop
         SDL_FRect r;
     };
     void layout();

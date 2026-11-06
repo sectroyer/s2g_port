@@ -276,8 +276,9 @@ The attack tab (from the window's corner): with no soldier to send,
 103, 110/k × 30, 266): the first sends one soldier, the last all n, those
 between (i + 1) · n / k.
 
-While a road is being built the row is instead: flag io052 (243),
-landing flag io076 (245), stop building the road io092 (259).
+While a road is being built (a click on its end) the row is instead
+buttons, 36×36: flag io052 (243, where a flag may stand), landing flag
+io076 (245, next to water), stop building the road io092 (259).
 
 The second row starts at (10, 65): sub-tabs are 36 wide (the build tab's
 sizes: huts io049 (239), houses io050 (240), castles io051 (241), mines

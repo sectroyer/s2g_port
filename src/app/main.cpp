@@ -765,6 +765,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 const s2::NodePos flag = app->game->world().neighbour(hq.pos, s2::Dir::SouthEast);
                 app->roadPlan.emplace(app->game->world(), app->game->network(), 0, flag);
                 app->roadPlan->extendTo(app->game->world().wrap(flag.x - 3, flag.y + 2));
+                if (opts->openWindow == "roadend") app->action.openRoadEnd(*app->game, 0, app->roadPlan->end(), 40, 40);
             }
     if (opts->openWindow == "menu") app->mainMenu.open();
     if (opts->openWindow == "observe") app->observes[0].open({static_cast<float>(cx), static_cast<float>(cy)}, 40, 40);
@@ -1915,6 +1916,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case s2::ActionWindow::Display::BuildRoad:
                         app->roadPlan.emplace(app->game->world(), app->game->network(), 0, app->action.node());
                         break;
+                    case s2::ActionWindow::Display::FinishRoad:  // a flag at the end: the road is built
+                        if (app->roadPlan && !app->roadPlan->empty()) {
+                            const s2::RoadPlan& plan = *app->roadPlan;
+                            app->game->submit(s2::cmd::BuildRoad{0, plan.start(), plan.end(), plan.type(), plan.steps()});
+                        }
+                        app->roadPlan.reset();
+                        break;
+                    case s2::ActionWindow::Display::StopRoad: app->roadPlan.reset(); break;
                     case s2::ActionWindow::Display::None: break;
                 }
                 if (!inside) app->action.close();
@@ -1939,9 +1948,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             break;
                         }
                     }
-                // Clicking the end again finishes the road there (a flag is placed).
-                bool finish = *node == plan.end() && !plan.empty();
-                if (!finish && plan.extendTo(*node)) finish = plan.endsOnFlag();
+                // Clicking the end again opens the game's road-building buttons
+                // (erect a flag there, stop building the road).
+                if (*node == plan.end() && !plan.empty()) {
+                    const float us = app->ui->scale();
+                    app->action.openRoadEnd(game, kPlayer, *node, sx / us, sy / us);
+                    break;
+                }
+                const bool finish = plan.extendTo(*node) && plan.endsOnFlag();
                 if (finish) {
                     game.submit(s2::cmd::BuildRoad{kPlayer, plan.start(), plan.end(), plan.type(), plan.steps()});
                     app->roadPlan.reset();

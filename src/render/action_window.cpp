@@ -19,6 +19,8 @@ constexpr int kObserveButton = 108, kNamesButton = 224, kHomeButton = 180;
 // The flag's: build a road, remove the flag, a geologist, a scout (io047, io100, io002, io078).
 constexpr int kRoadButton = 65, kRemoveFlagButton = 118, kGeologistButton = 20, kScoutButton = 96;
 constexpr int kTipFlagNode = 234, kTipBuildRoad = 246, kTipGeologist = 254, kTipScout = 255;
+// Building a road: erect a flag (io052), stop building the road (io092).
+constexpr int kStopRoadButton = 110, kTipStopRoad = 259;
 // The attack: its tab, less, more, strong, weak, the quick counts (204..207), attack.
 constexpr int kTabAttack = 25, kIconLess = 139, kIconMore = 138, kIconStrong = 30, kIconWeak = 31, kIconCount = 204, kIconAttack = 25;
 constexpr int kBackRed = 2, kBackRed2 = 8;  // attack; strong and weak
@@ -108,6 +110,20 @@ void ActionWindow::openAttack(const Game& game, int player, NodePos target, floa
     layout();
 }
 
+void ActionWindow::openRoadEnd(const Game& game, int player, NodePos end, float x, float y) {
+    open_ = false, tabs_.clear(), sizes_.clear(), buildings_.clear(), choices_.clear();
+    tab_ = size_ = 0, hovered_ = -1;
+    node_ = end, player_ = player;
+    flagChoices_.clear();
+    const World& w = game.world();
+    if (w.owner(end) == player && flagAllowed(w, end)) flagChoices_.push_back(-30);
+    flagChoices_.push_back(-31);
+    tabs_ = {Tab::RoadEnd};
+    frame_ = {x, y, 200, 0};
+    open_ = true;
+    layout();
+}
+
 int ActionWindow::available() const { return game_ ? game_->attackersAvailable(player_, node_) : 0; }
 
 // The choices of the tab shown, and the window's height for them.
@@ -115,6 +131,12 @@ void ActionWindow::layout() {
     choices_.clear();
     float bottom = frame_.y + 65;
     switch (tabs_[tab_]) {
+        case Tab::RoadEnd:
+            // Buttons in the top row, 36 x 36, as the game has them.
+            for (std::size_t k = 0; k < flagChoices_.size(); ++k)
+                choices_.push_back({flagChoices_[k], {frame_.x + 10 + 36 * static_cast<float>(k), frame_.y + 20, 36, 36}});
+            bottom = frame_.y + 20 + 36;
+            break;
         case Tab::Build: {
             const auto& list = buildings_[size_];
             for (std::size_t k = 0; k < list.size(); ++k)
@@ -176,7 +198,7 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
         close();
         return std::nullopt;
     }
-    for (std::size_t i = 0; i < tabs_.size(); ++i)
+    for (std::size_t i = 0; i < tabs_.size() && tabs_[tab_] != Tab::RoadEnd; ++i)
         if (hit(tabRect(static_cast<int>(i)))) {
             tab_ = i, layout();
             return std::nullopt;
@@ -195,6 +217,10 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
     if (type == -2) return Command{cmd::RemoveRoad{player_, node_}};
     if (type == -20) {
         display_ = Display::BuildRoad;
+        return std::nullopt;
+    }
+    if (type == -30 || type == -31) {
+        display_ = type == -30 ? Display::FinishRoad : Display::StopRoad;
         return std::nullopt;
     }
     if (type == -21) return Command{cmd::RemoveFlag{player_, node_}};
@@ -238,6 +264,7 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button({frame_.x + 10, y + 32, 180, 13}, kBackTabOn);
         ui.button(rect(chosen), kBackTabOn, true), ui.ioIcon(icon(chosen), rect(chosen));
     };
+    if (tabs_[tab_] != Tab::RoadEnd)
     row(frame_.y + 20, tabs_.size(), tab_,
         [&](std::size_t i) {
             switch (tabs_[i]) {
@@ -268,6 +295,8 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(c.r, kBackStone);
         if (c.type == -1) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
         else if (c.type == -2) ui.ioIcon(kCutRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipRoad));
+        else if (c.type == -30) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
+        else if (c.type == -31) ui.ioIcon(kStopRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipStopRoad));
         else if (c.type <= -20) {
             static constexpr int kIcon[4] = {kRoadButton, kRemoveFlagButton, kGeologistButton, kScoutButton};
             static constexpr int kTip[4] = {kTipBuildRoad, kTipFlagNode, kTipGeologist, kTipScout};

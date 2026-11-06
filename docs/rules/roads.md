@@ -172,9 +172,14 @@ a harbour site) and 54 (mine).
 ## Laying out a road
 
 A player lays out a road from one of their flags, segment by segment. Each
-click adds the route (the search above) from the current end to the clicked
-node. The road is built when it reaches another flag, or when the current
-end is chosen again; a flag is then placed there.
+click adds the route (the search above, at most 20 steps) from the current
+end to the clicked node; a step back over the last one takes it back. The
+road is built when it reaches another flag. Clicking the current end again
+opens the activity window's road-building buttons (36×36 in its top row):
+erect a flag there (io052, 243; only where a flag may stand), a landing
+flag next to water (io076, 245) and stop building the road (io092, 259).
+*In the port* there is no landing flag, and Backspace takes back the last
+segment.
 
 - A road holds at most 100 nodes and may not cross itself.
 - Every node must be on the player's land.
