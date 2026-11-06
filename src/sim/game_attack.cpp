@@ -659,6 +659,7 @@ void Game::captureBuilding(u16 id, Figure& winner) {
             if (auto fl = network_.flagAt(q); fl && *fl != b.flag) {
                 for (Ware& w : wares_)
                     if (w.used && w.flag == *fl) w = Ware{};
+                loseWalkersAtFlag(*fl);
                 network_.removeFlag(*fl);
             }
         }
@@ -702,6 +703,7 @@ void Game::resolveLandLoss() {
         if (!start) continue;
         const bool lost = std::any_of(r->nodes.begin(), r->nodes.end(), [&](NodePos n) { return lostTo(start->player, n); });
         if (!lost) continue;
+        loseWalkersOn(static_cast<u16>(i));
         network_.removeRoad(static_cast<u16>(i));
         for (Ware& w : wares_)
             if (w.used && w.flag != kNone && w.nextRoad == i) w.nextRoad = kNone, w.carrier = kNone;
@@ -711,6 +713,7 @@ void Game::resolveLandLoss() {
         if (!fl || !lostTo(fl->player, fl->pos)) continue;
         for (Ware& w : wares_)
             if (w.used && w.flag == i) w = Ware{};
+        loseWalkersAtFlag(static_cast<u16>(i));
         network_.removeFlag(static_cast<u16>(i));
     }
     updateBuildQualityAll(world_);

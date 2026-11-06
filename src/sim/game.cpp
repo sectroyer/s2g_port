@@ -280,6 +280,7 @@ void Game::execute(const Command& c) {
                 }
             for (Ware& w : g.wares_)
                 if (w.used && w.flag == *f) w = Ware{};
+            g.loseWalkersAtFlag(*f);
             g.network_.removeFlag(*f);
         }
         void operator()(const cmd::RemoveRoad& r) {
@@ -290,6 +291,7 @@ void Game::execute(const Command& c) {
                 const Flag* f = g.network_.flag(road->startFlag);
                 if (!f || f->player != r.player) continue;
                 if (std::find(road->nodes.begin(), road->nodes.end(), p) != road->nodes.end()) {
+                    g.loseWalkersOn(static_cast<u16>(i));
                     g.network_.removeRoad(static_cast<u16>(i));
                     // Wares that were to leave by it look for another way.
                     for (Ware& w : g.wares_)

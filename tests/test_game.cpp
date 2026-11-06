@@ -220,6 +220,37 @@ TEST_CASE("economy: the worker of a demolished building comes out lost and goes 
     CHECK(g.buildings()[0].stock.people[1] == cutters + 1);
 }
 
+TEST_CASE("economy: a builder on a road that is dug up is lost and goes back") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{13, 20};
+    REQUIRE(g.buildingFits(site, 0));
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(site, Dir::SouthEast)}, 1);
+    const int builders = g.buildings()[0].stock.people[kJobBuilder];
+    // Until the builder is out on the road, between the flags.
+    const Road* r = nullptr;
+    int t = 0;
+    for (; t < 2000; ++t) {
+        g.tick();
+        r = nullptr;
+        for (u16 i = 0; i < 16 && !r; ++i) r = g.network().road(i);
+        bool onRoad = false;
+        for (const Figure& f : g.figures().all())
+            if (f.used && f.job == FigureJob::Builder && r && std::find(r->nodes.begin(), r->nodes.end(), f.pos) != r->nodes.end()) onRoad = true;
+        if (onRoad) break;
+    }
+    REQUIRE(t < 2000);
+    g.submit(cmd::RemoveRoad{0, r->nodes[r->nodes.size() / 2]});
+    g.tick();
+    bool lost = false;
+    for (const Figure& f : g.figures().all())
+        lost |= f.used && f.job == FigureJob::Builder && (f.state == FigureState::Lost || f.state == FigureState::GoingToStore);
+    CHECK(lost);
+    for (int i = 0; i < 3000 && g.buildings()[0].stock.people[kJobBuilder] != builders; ++i) g.tick();
+    CHECK(g.buildings()[0].stock.people[kJobBuilder] == builders);
+}
+
 TEST_CASE("economy: wares are relayed flag to flag over several roads") {
     Game g(flatMap(40, 40), 7);
     NodePos site{13, 20};

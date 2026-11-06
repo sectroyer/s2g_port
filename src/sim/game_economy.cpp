@@ -70,8 +70,27 @@ void Game::sendHome(Figure& f, u16 fromFlag) {
     if (!path) return becomeLost(f);
     path->push_back(Dir::NorthWest);
     f.state = FigureState::GoingToStore;
+    f.task = 1;  // by road
     f.building = storeId;
     figures_.go(f, *path);
+}
+
+void Game::loseWalkersOn(u16 roadId) {
+    const Road* r = network_.road(roadId);
+    if (!r) return;
+    for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+        Figure& f = figures_.at(static_cast<u16>(i));
+        if (!f.used || f.job == FigureJob::Animal) continue;
+        const bool byRoad = f.state == FigureState::GoingToWork || f.state == FigureState::GoingToSite || f.state == FigureState::GoingHome ||
+                            f.state == FigureState::GoingToRoad || (f.state == FigureState::GoingToStore && f.task == 1);
+        if (byRoad && std::find(r->nodes.begin(), r->nodes.end(), f.pos) != r->nodes.end()) becomeLost(f);
+    }
+}
+
+void Game::loseWalkersAtFlag(u16 flagId) {
+    if (const Flag* fl = network_.flag(flagId))
+        for (u16 r : fl->road)
+            if (r != kNone) loseWalkersOn(r);
 }
 
 // The game's lost settler: what he carries is lost, and he has 30..129 steps
@@ -119,6 +138,7 @@ void Game::lostStep(Figure& f) {
             if (auto path = offRoadPath(f.pos, network_.flag(buildings_[best].flag)->pos, 60)) {
                 path->push_back(Dir::NorthWest);
                 f.state = FigureState::GoingToStore;
+                f.task = 0;  // off-road
                 f.building = best;
                 figures_.go(f, *path);
                 return;

@@ -524,6 +524,10 @@ private:
     // job; with none in reach he is lost (see docs/rules/figures.md).
     void sendHome(Figure& f, u16 fromFlag);
     void becomeLost(Figure& f);
+    // A road (or a flag's roads) about to go: the settlers walking along it are
+    // lost, as in the game.
+    void loseWalkersOn(u16 road);
+    void loseWalkersAtFlag(u16 flag);
     void lostStep(Figure& f);
     std::uint64_t lostSearchTick_ = ~std::uint64_t{0};  // one lost settler looks for a storehouse per step
     struct LostSpawn {
