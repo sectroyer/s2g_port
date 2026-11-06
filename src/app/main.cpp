@@ -1080,11 +1080,13 @@ void addComputer(App& app, int player) {
 // The game's introduction video, if the installation has it.
 void startIntro(App& app) {
     if (auto d = app.vfs->tryRead("VIDEO/INTRO.SMK")) {
+        // The music stops first: opening the video's sound may take a moment.
+        if (app.music) app.music->stop();
         try {
             app.intro = std::make_unique<s2::IntroPlayer>(app.renderer, std::move(*d), app.musicOn ? app.musicVolume : 0);
-            if (app.music) app.music->stop();  // the music waits for the introduction
         } catch (const std::exception& e) {
             std::fprintf(stderr, "introduction: %s\n", e.what());
+            if (app.music && app.musicOn) app.music->start();
         }
     }
 }

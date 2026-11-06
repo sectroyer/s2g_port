@@ -5,7 +5,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <atomic>
 #include <memory>
+#include <thread>
 
 namespace s2 {
 
@@ -27,7 +29,10 @@ private:
     SDL_Renderer* renderer_;
     SmackerVideo video_;
     SDL_Texture* texture_ = nullptr;
-    SDL_AudioStream* audio_ = nullptr;
+    // The sound's device is opened on a thread of its own (that may take a
+    // moment); until it is there, the frames' sound is left out.
+    std::atomic<SDL_AudioStream*> audio_{nullptr};
+    std::thread opening_;
     std::uint64_t startMs_ = 0;
     bool done_ = false;
 };

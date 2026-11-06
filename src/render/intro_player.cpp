@@ -9,19 +9,23 @@ IntroPlayer::IntroPlayer(SDL_Renderer* renderer, Bytes video, int volume) : rend
     texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, video_.width(), video_.height());
     if (texture_) SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
     if (video_.audioRate() > 0) {
-        SDL_AudioSpec spec{video_.audioBits() == 16 ? SDL_AUDIO_S16LE : SDL_AUDIO_U8, video_.audioChannels(), video_.audioRate()};
-        audio_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-        if (audio_) {
-            // The video's sound is recorded at full level: played a little softer, and with the music volume.
-            SDL_SetAudioStreamGain(audio_, 0.7f * static_cast<float>(std::clamp(volume, 0, 100)) / 100.0f);
-            SDL_ResumeAudioStreamDevice(audio_);
-        }
+        const SDL_AudioSpec spec{video_.audioBits() == 16 ? SDL_AUDIO_S16LE : SDL_AUDIO_U8, video_.audioChannels(), video_.audioRate()};
+        // The video's sound is recorded at full level: played a little softer, and with the music volume.
+        const float gain = 0.7f * static_cast<float>(std::clamp(volume, 0, 100)) / 100.0f;
+        opening_ = std::thread([this, spec, gain] {
+            SDL_AudioStream* a = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+            if (!a) return;
+            SDL_SetAudioStreamGain(a, gain);
+            SDL_ResumeAudioStreamDevice(a);
+            audio_ = a;
+        });
     }
     startMs_ = SDL_GetTicks();
 }
 
 IntroPlayer::~IntroPlayer() {
-    if (audio_) SDL_DestroyAudioStream(audio_);
+    if (opening_.joinable()) opening_.join();
+    if (SDL_AudioStream* a = audio_.load()) SDL_DestroyAudioStream(a);
     if (texture_) SDL_DestroyTexture(texture_);
 }
 
@@ -35,7 +39,7 @@ bool IntroPlayer::draw(int windowW, int windowH) {
             done_ = true;
             return false;
         }
-        if (audio_ && !video_.audio().empty()) SDL_PutAudioStreamData(audio_, video_.audio().data(), static_cast<int>(video_.audio().size()));
+        if (SDL_AudioStream* a = audio_.load(); a && !video_.audio().empty()) SDL_PutAudioStreamData(a, video_.audio().data(), static_cast<int>(video_.audio().size()));
         changed = true;
     }
     if (changed && texture_) {
