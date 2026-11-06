@@ -971,14 +971,14 @@ void Game::hunterShoots(u16 hunter, const Figure& animal) {
     Figure& h = figures_.at(hunter);
     if (!h.used || h.state != FigureState::Working || h.spot != kHuntWaiting) return;
     h.spot = kHuntShooting;
-    // Facing the animal: the direction whose neighbour is nearest to it.
-    int dir = 0, best = 1 << 30;
-    for (int d = 0; d < kDirections; ++d) {
-        const NodePos q = world_.neighbour(h.pos, static_cast<Dir>(d));
-        const int dx = (2 * q.x + (q.y & 1)) - (2 * animal.pos.x + (animal.pos.y & 1)), dy = q.y - animal.pos.y;
-        const int dist = dx * dx + 4 * dy * dy;
-        if (dist < best) best = dist, dir = d;
-    }
+    // Facing the animal, by the game's rule: in half nodes across (rows are
+    // offset by half a node) and twice the rows down, the sloping directions
+    // where the rows count more.
+    const int dx = (2 * animal.pos.x + (animal.pos.y & 1)) - (2 * h.pos.x + (h.pos.y & 1));
+    const int dy = 2 * animal.pos.y - 2 * h.pos.y;
+    int dir;
+    if (dx >= 0) dir = dy > dx ? 1 : dy < -dx ? 5 : 0;   // SE, NE, E
+    else dir = dy > -dx ? 2 : dy < dx ? 4 : 3;           // SW, NW, W
     h.walkDir = static_cast<Dir>(dir);
     if (animations_) {
         h.animating = true;

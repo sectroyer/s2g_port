@@ -79,7 +79,9 @@ again (kind 9) from where he stands while he has tries left, and walks
 there; with none left he goes home empty-handed.
 
 He then waits for his animal's next step: it stands still, and he shoots
-it from where he is, facing it (records 2453, 2884, 2895, 2937, 2948, 2959
+it from where he is, facing it (the game's direction rule: with dx in half
+nodes across, rows being offset by half a node, and dy twice the rows
+down, east or west when |dy| ≤ |dx|, else the sloping direction on that side) (records 2453, 2884, 2895, 2937, 2948, 2959
 by direction; 15 or 9 steps, with the shot's sound). When the shot is over
 the animal lies dead (its dead sprite) and he walks to it, butchers it
 (record 2906, 55 steps), and the animal is gone; he takes the meat home.
