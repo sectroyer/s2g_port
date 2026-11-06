@@ -16,7 +16,8 @@ constexpr int kIconDemolish = 23, kIconHelp = 225;  // io005, io207
 // The game's building windows (IO.DAT index = ioNNN + 18).
 constexpr int kIconGoTo = 107, kIconPage = 84, kIconBoatsMode = 219, kIconShipsMode = 218, kIconExpedition = 176;
 constexpr int kIconStoreOut = 211, kIconStoreNot = 212, kIconSelectAll = 223, kMarkOut = 221, kMarkNot = 222;
-constexpr int kIconWorking = 196, kIconStopped = 197, kIconCoins = 227, kIconNoCoins = 226;
+constexpr int kIconWorking = 196, kIconStopped = 197;
+constexpr int kIconCoins = 227, kIconNoCoins = 226;  // io301, io300 (IO.DAT has them in 208/209's places)
 constexpr int kFrame = 2298, kPlate = 2299;  // map archive: an item's frame, a count's plate
 
 std::string gameName(const TextArchive* names, std::size_t i) {

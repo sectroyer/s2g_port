@@ -26,6 +26,11 @@ of the game screen:
 | `iocon_000`… | menu icons (tools, wares, soldiers, arrows, flags, settings...) |
 | `iobob_*`, `cast_*` | pictures (portraits of the opponents, mission banners...) |
 
+The game names its icons `ioNNN` and finds them as `iocon_NNN` in IO.IDX
+by name. That is item NNN + 18 for all of them but two: `iocon_300` and
+`iocon_301` (a military building's gold stopped and on) are items 226 and
+227, where 208 and 209 would be.
+
 Some icons by item index: 20 settler, 21 information, 22 flag with arrows,
 23 burning house (demolish), 24 storehouse, 25 crossed swords (attack),
 26 runner, 27 bugler, 28 scales, 36 magnifier, 40 red cross, 44 road,
