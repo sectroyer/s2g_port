@@ -854,33 +854,46 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         blit(cache->get(sprite, kPlayerColorBase + 4 * (b.player % 7)));
     };
     if (!b.finished) {
-        // Construction site: nation sprite 455 with its shadow; once material
-        // is built in, the skeleton (+2) and then the building rise from the
-        // ground in proportion to the work done.
+        // Construction site, as the game draws it: its sign (nation sprite 455
+        // and shadow), then the work done: the materials built in but the last,
+        // each 100, plus the last one's counter (of 8) or, while waiting for
+        // material, all of it; over the materials needed (100 each), at most
+        // 100 %. Up to half the skeleton (+2) rises from the ground with its
+        // shadow, then over the whole skeleton the building with its shadow.
         const BuildingTypeInfo& info = buildingType(b.type);
-        int total = info.material(0) + info.material(1);
-        // Built-in materials plus the counter's way through the current one.
-        float partial = b.counter >= 1 && b.counter <= 8 ? static_cast<float>(b.counter - 1) / 8.0f : 1.0f;
+        const int total = 100 * (info.material(0) + info.material(1));
         int built = b.builtIn[0] + b.builtIn[1];
-        float progress = total > 0 ? (static_cast<float>(built) - 1.0f + partial) / static_cast<float>(total) : 0.0f;
-        if (built == 0) progress = 0.0f;
-        if (progress <= 0.0f) {
-            withShadow(455);
-            return;
-        }
-        auto rising = [&](const Sprite* s, float part) {
-            if (!s || part <= 0.0f) return;
-            part = std::min(part, 1.0f);
-            float h = static_cast<float>(s->height) * part;
+        const bool any = built > 0;
+        if (built) --built;
+        int done = 100 * built;
+        if (b.counter == 0xFF) done += any ? 100 : 0;
+        else done += 100 * b.counter / 8;
+        const int percent = total > 0 ? std::min(100, 100 * done / total) : 0;
+        withShadow(455);
+        auto rising = [&](const Sprite* s, int part) {
+            if (!s || part <= 0) return;
+            const float h = static_cast<float>(part * s->height / 100);
+            if (h <= 0) return;
             SDL_FRect src{0, static_cast<float>(s->height) - h, static_cast<float>(s->width), h};
             SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_,
                           (p.y - static_cast<float>(s->ny) + src.y - camY_) * zoom_, static_cast<float>(s->width) * zoom_, h * zoom_};
             SDL_RenderTexture(renderer_, s->texture, &src, &dst);
         };
-        int base = 250 + 5 * info.gfx();
-        int colour = kPlayerColorBase + 4 * (b.player % 7);
-        rising(cache->get(base + 2, colour), progress * 2.0f);
-        rising(cache->get(base, colour), progress * 2.0f - 1.0f);
+        const int base = 250 + 5 * info.gfx();
+        const int colour = kPlayerColorBase + 4 * (b.player % 7);
+        auto shadowOf = [&](int sprite) {
+            const Sprite* sh = cache->get(sprite + 1);
+            return sh && sh->shadow ? sh : nullptr;
+        };
+        if (percent >= 50) {
+            withShadow(base + 2);
+            const int part = 2 * (percent - 50);
+            rising(shadowOf(base), part);
+            rising(cache->get(base, colour), part);
+        } else {
+            rising(shadowOf(base + 2), 2 * percent);
+            rising(cache->get(base + 2, colour), 2 * percent);
+        }
         return;
     }
     // Finished building: sprite 250 + 5 * gfx and its shadow (+1) from the

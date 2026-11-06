@@ -211,14 +211,16 @@ type table has byte 16 for boards (ware 1) and byte 17 for stones (ware 2).
 - **Finished:** when every material is built in, the site is finished, the
   builder walks home, and a building with a worker job requests its
   worker.
-- **Drawing:** the site marker (nation sprite 455) until the first material
-  is in. Then the skeleton (building sprite + 2) rises over the first half
-  of the materials and the building over the second half, smoothed by the
-  counter.
+- **Drawing:** the site's sign (nation sprite 455 and its shadow 456),
+  and over it the work done: the materials built in but the last, 100
+  each, plus the last one's counter × 100 / 8 (all 100 while the site waits
+  for material, once anything is built in), over 100 per material needed,
+  at most 100 %. Below 50 % the skeleton (building sprite + 2) and its
+  shadow show from the ground up to twice that; from 50 % the whole
+  skeleton and, rising by twice the rest, the building and its shadow.
 
-*Approximation:* how the skeleton and building are cut, and the
-storehouse's search range (the game looks within 250 for a storehouse
-with a builder).
+*Approximation:* the storehouse's search range (the game looks within 250
+for a storehouse with a builder).
 
 ## Storehouse settings
 
