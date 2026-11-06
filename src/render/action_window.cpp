@@ -13,10 +13,14 @@ namespace {
 
 // IO.DAT pictures: the tabs (build, erect a flag, dig up a road), the size
 // tabs (hut, house, castle, mine) and the big buttons.
-constexpr int kTabBuild = 18, kTabFlag = 45, kTabRoad = 19, kTabDisplay = 36;
-constexpr int kObserveButton = 108, kNamesButton = 179, kHomeButton = 180;
+// (The game's tab table: ioNNN, IO.DAT NNN + 18.)
+constexpr int kTabBuild = 18, kTabFlag = 45, kTabRoad = 19, kTabDisplay = 36, kTabFlagNode = 70;
+constexpr int kObserveButton = 108, kNamesButton = 224, kHomeButton = 180;
+// The flag's: build a road, remove the flag, a geologist, a scout (io047, io100, io002, io078).
+constexpr int kRoadButton = 65, kRemoveFlagButton = 118, kGeologistButton = 20, kScoutButton = 96;
+constexpr int kTipFlagNode = 234, kTipBuildRoad = 246, kTipGeologist = 254, kTipScout = 255;
 // The attack: its tab, less, more, strong, weak, the quick counts (204..207), attack.
-constexpr int kTabAttack = 98, kIconLess = 139, kIconMore = 138, kIconStrong = 30, kIconWeak = 31, kIconCount = 204, kIconAttack = 25;
+constexpr int kTabAttack = 25, kIconLess = 139, kIconMore = 138, kIconStrong = 30, kIconWeak = 31, kIconCount = 204, kIconAttack = 25;
 constexpr int kBackRed = 2;
 // ONGAME.ENG: no attack possible, the number, strong, weak, more, less, attack!, the tab.
 constexpr int kTipNone = 265, kTipCount = 266, kTipStrong = 267, kTipWeak = 268, kTipMore = 269, kTipLess = 270, kTipAttack = 271, kTipAttackTab = 236;
@@ -47,7 +51,14 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     tab_ = size_ = 0, hovered_ = -1;
     node_ = node, player_ = player;
     const World& w = game.world();
-    if (w.owner(node) != player) return;
+    if (w.owner(node) != player) {
+        // Not the player's land: only the display options.
+        tabs_.push_back(Tab::Display);
+        frame_ = {x, y, 200, 0};
+        open_ = true;
+        layout();
+        return;
+    }
     // The size tabs the node takes, with what fits and is allowed on each.
     const BuildQuality q = qualityOf(w.quality(node));
     std::vector<Size> sizes;
@@ -67,6 +78,18 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     // A flag on an empty node, or on a geologist's sign (it gives way, as in the game).
     const u16 here = w.object(node);
     if (!game.network().flagAt(node) && flagAllowed(w, node) && (here == 0 || (here & 0xFC00) == 0xD800)) tabs_.push_back(Tab::Flag);
+    // The player's flag: a road from it; remove it, unless it is the
+    // headquarters'; a geologist or a scout, unless at a finished storehouse.
+    flagChoices_.clear();
+    if (auto f = game.network().flagAt(node)) {
+        const Building* at = nullptr;
+        for (const Building& b : game.buildings())
+            if (b.used && b.flag == *f) at = &b;
+        flagChoices_.push_back(-20);
+        if (!at || at->type != kBuildingHeadquarters) flagChoices_.push_back(-21);
+        if (!at || buildingType(at->type).category() != 2 || !at->finished) flagChoices_.push_back(-22), flagChoices_.push_back(-23);
+        tabs_.push_back(Tab::FlagNode);
+    }
     if (!game.network().flagAt(node) && (here & 0xC000) != kObjectBuilding && nodeHasRoad(w, node)) tabs_.push_back(Tab::CutRoad);
     tabs_.push_back(Tab::Display);  // always: the display options
     frame_ = {x, y, 200, 0};  // a pop-up where it was asked for: not moved
@@ -100,6 +123,14 @@ void ActionWindow::layout() {
             break;
         }
         case Tab::Flag: choices_.push_back({-1, {frame_.x + 10, frame_.y + 65, 180, 36}}), bottom += 36; break;
+        case Tab::FlagNode: {
+            // Buttons share the row's 180 pixels, as the game lays them out.
+            const float bw = 180.0f / static_cast<float>(flagChoices_.size());
+            for (std::size_t k = 0; k < flagChoices_.size(); ++k)
+                choices_.push_back({flagChoices_[k], {frame_.x + 10 + bw * static_cast<float>(k), frame_.y + 65, bw, 36}});
+            bottom += 36;
+            break;
+        }
         case Tab::CutRoad: choices_.push_back({-2, {frame_.x + 10, frame_.y + 65, 180, 36}}), bottom += 36; break;
         case Tab::Attack: {
             // As the game lays it out (from the tabs' corner): less and more with the
@@ -121,7 +152,7 @@ void ActionWindow::layout() {
             break;
         }
         case Tab::Display:
-            for (int k = 0; k < 3; ++k) choices_.push_back({-3 - k, {frame_.x + 10 + 45 * static_cast<float>(k), frame_.y + 65, 45, 36}});
+            for (int k = 0; k < 3; ++k) choices_.push_back({-3 - k, {frame_.x + 10 + 60 * static_cast<float>(k), frame_.y + 65, 60, 36}});
             bottom += 36;
             break;
     }
@@ -161,6 +192,13 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
     close();
     if (type == -1) return Command{cmd::PlaceFlag{player_, node_}};
     if (type == -2) return Command{cmd::RemoveRoad{player_, node_}};
+    if (type == -20) {
+        display_ = Display::BuildRoad;
+        return std::nullopt;
+    }
+    if (type == -21) return Command{cmd::RemoveFlag{player_, node_}};
+    if (type == -22) return Command{cmd::SendGeologist{player_, node_}};
+    if (type == -23) return Command{cmd::SendScout{player_, node_}};
     if (type <= -6) {  // the attack's choices
         const int n = available();
         if (type == -6 && count_ > 1) --count_;
@@ -196,8 +234,28 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(rect(chosen), kBackTabOn, true), ui.ioIcon(icon(chosen), rect(chosen));
     };
     row(frame_.y + 20, tabs_.size(), tab_,
-        [&](std::size_t i) { return tabs_[i] == Tab::Build ? kTabBuild : tabs_[i] == Tab::Flag ? kTabFlag : tabs_[i] == Tab::CutRoad ? kTabRoad : tabs_[i] == Tab::Attack ? kTabAttack : kTabDisplay; },
-        [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(tabs_[i] == Tab::Build ? kTipBuild : tabs_[i] == Tab::Flag ? kTipFlag : tabs_[i] == Tab::CutRoad ? kTipRoad : tabs_[i] == Tab::Attack ? kTipAttackTab : kTipDisplay)); });
+        [&](std::size_t i) {
+            switch (tabs_[i]) {
+                case Tab::Build: return kTabBuild;
+                case Tab::Flag: return kTabFlag;
+                case Tab::FlagNode: return kTabFlagNode;
+                case Tab::CutRoad: return kTabRoad;
+                case Tab::Attack: return kTabAttack;
+                default: return kTabDisplay;
+            }
+        },
+        [&](std::size_t i) {
+            int t = kTipDisplay;
+            switch (tabs_[i]) {
+                case Tab::Build: t = kTipBuild; break;
+                case Tab::Flag: t = kTipFlag; break;
+                case Tab::FlagNode: t = kTipFlagNode; break;
+                case Tab::CutRoad: t = kTipRoad; break;
+                case Tab::Attack: t = kTipAttackTab; break;
+                default: break;
+            }
+            return textOf(texts, static_cast<std::size_t>(t));
+        });
     if (tabs_[tab_] == Tab::Build)
         row(frame_.y + 65, sizes_.size(), size_, [&](std::size_t i) { return kSizeIcon[static_cast<std::size_t>(sizes_[i])]; },
             [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(kSizeTip[static_cast<std::size_t>(sizes_[i])])); });
@@ -205,7 +263,11 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
         ui.button(c.r, kBackStone);
         if (c.type == -1) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
         else if (c.type == -2) ui.ioIcon(kCutRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipRoad));
-        else if (c.type <= -6) {
+        else if (c.type <= -20) {
+            static constexpr int kIcon[4] = {kRoadButton, kRemoveFlagButton, kGeologistButton, kScoutButton};
+            static constexpr int kTip[4] = {kTipBuildRoad, kTipFlagNode, kTipGeologist, kTipScout};
+            ui.ioIcon(kIcon[-20 - c.type], c.r), ui.tip(c.r, textOf(texts, static_cast<std::size_t>(kTip[-20 - c.type])));
+        } else if (c.type <= -6) {
             int icon = kIconAttack, tip = kTipAttack;
             bool on = false;
             switch (c.type) {

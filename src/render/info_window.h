@@ -10,20 +10,17 @@
 
 namespace s2 {
 
-// The window for a building or a flag the player clicked: what is in the
-// building, built from the live game state every frame, and buttons for
-// what can be done with it.
+// The window of a building of the player's: what is in it, built from the
+// live game state every frame, and buttons for what can be done with it.
 class InfoWindow : public Movable {
 public:
-    enum class Action { BuildRoad, RemoveFlag, Demolish, Attack, SendGeologist, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, SendScout, ReserveLess, ReserveMore, Help, GoTo, StoreItem, StoreAll };
+    enum class Action { Demolish, NextPage, ShipMode, Expedition, Production, StoreOut, StoreNot, SelectAll, ReserveLess, ReserveMore, Help, GoTo, StoreItem, StoreAll };
 
     void openBuilding(u16 building, float x, float y);
-    void openFlag(u16 flag, float x, float y);
-    void close() { kind_ = Kind::None; }
+    void close() { open_ = false; }
     void setPage(int page) { page_ = page >= 0 && page < 3 ? page : 0; }
-    bool isOpen() const { return kind_ != Kind::None; }
+    bool isOpen() const { return open_; }
     u16 building() const { return building_; }
-    u16 flag() const { return flag_; }
     // A storehouse: the page shown (0 wares, 1 people, 2 the headquarters'
     // reserve) and the setting its items' clicks change (as the game's two
     // switches: Building::kStoreOut or kStoreNot).
@@ -42,7 +39,6 @@ public:
     std::optional<Action> click(float x, float y, const Game& game, int viewer, bool* inside);
 
 private:
-    enum class Kind { None, Building, Flag };
     struct Button {
         Action action;
         int icon;  // IO.DAT
@@ -55,9 +51,8 @@ private:
     void layoutOwn(const Building& b);
     void drawOwn(Ui& ui, const Game& game, const Building& b, int nation, const TextArchive* names, const TextArchive* texts);
     void drawStore(Ui& ui, const Building& b, const TextArchive* names, const TextArchive* texts);
-    bool own_ = false;
 
-    Kind kind_ = Kind::None;
+    bool open_ = false;
     int page_ = 0;  // a storehouse: 0 wares, 1 people, 2 the reserve
     int reserveRank_ = 0;
     // The reserve page: a rank's minus (0) or plus (1) button.
@@ -67,7 +62,7 @@ private:
     bool storeAll_ = false;
     // A storehouse's item i on the page (the box it answers clicks in).
     SDL_FRect itemRect(int i) const;
-    u16 building_ = 0xFFFF, flag_ = 0xFFFF;
+    u16 building_ = 0xFFFF;
     float x_ = 0, y_ = 0;
     SDL_FRect frame_{};
     std::vector<Button> buttons_;

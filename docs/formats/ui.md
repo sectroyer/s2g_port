@@ -242,22 +242,45 @@ mission messages always come in the large form with Continue alone.
 
 ## The activity window
 
-A click on a node of the player's land opens the activity window (156) in
-tabs, 36×45 each from (10, 20): *build* (IO.DAT 18) when a building fits,
-*erect a flag* (45, its button 70) when a flag does, *dig up the road* (19,
-its button 32) on a road. Build has a second row of tabs (from (10, 65)) for
-the sizes the node takes — huts (67), houses (68), castles (69), or mines
-(76) — with the buildings of that size, 36×36, five to a row from
-(10, 110), in the game's order: woodcutter, forester, quarry, fishery,
-hunter, barracks, guardhouse, lookout tower, well; sawmill, slaughterhouse,
-mill, bakery, smelter, metalworks, armory, mint, shipyard, brewery,
-storehouse, watchtower, catapult; farm, pig farm, donkey breeder, fortress,
-harbour; the gold, iron, coal and granite mines. A row of tabs is drawn
-red, the rest of the row filled with IO.DAT 3, a green strip over its
-lower 13 pixels and the chosen tab green on top. *Display options* (36) is always there:
-the observation window (108), the houses' names and status (179), to the
-headquarters (180). (The layout follows
-Return to the Roots, which draws the game's window with its pictures.)
+A click on the map opens a building's window for the player's own
+buildings, the attack for an enemy's military building, headquarters or
+harbour in sight, and the activity window (156) for everything else, a
+flag too. The window's tabs come from a table in the game (32 bytes per
+entry: a test on the node, the picture ioNNN = IO.DAT NNN + 18, whether it
+is a tab, the button code, the tooltip, the next entry, its first child
+and a drawing function). The top row, tabs 36×45 from (10, 20), takes, in
+this order, those whose test passes (at most five):
+
+| tab | picture | tooltip | when | its buttons |
+|---|---|---|---|---|
+| headquarters | io000 | 249 | placing the headquarters | build it |
+| build | io000 | 230 | a building fits | the size tabs |
+| erect a flag | io027 | 231 | a flag fits | flag io052 (243); a landing flag io076 (245) next to water |
+| attack | io007 | 236 | an enemy's building to attack | the attack |
+| demolish | io005 | 233 | the player's building (not the headquarters) | io014 (233) |
+| the flag | io052 | 234 | the player's flag | road io047 (246); water way io077 (248) next to water; remove io100 (234), not the headquarters' flag; geologist io002 (254) and scout io078 (255), not at a finished storehouse |
+| dig up the road | io001 | 235 | a road on the node | io014 (235) |
+| display options | io018 | 252 | always, on any land | observation window io090 (158), house names io206 (257), to the headquarters io162 (258) |
+
+While a road is being built the row is instead: flag io052 (243),
+landing flag io076 (245), stop building the road io092 (259).
+
+The second row starts at (10, 65): sub-tabs are 36 wide (the build tab's
+sizes: huts io049 (239), houses io050 (240), castles io051 (241), mines
+io058 (242)); plain buttons share the row's 180 pixels. The build tab's
+buildings are 36×36, five to a row from (10, 110), in the game's order:
+woodcutter, forester, quarry, fishery, hunter, barracks, guardhouse,
+lookout tower, well; sawmill, slaughterhouse, mill, bakery, smelter,
+metalworks, armory, mint, shipyard, brewery, storehouse, watchtower,
+catapult; farm, pig farm, donkey breeder, fortress, harbour; the gold,
+iron, coal and granite mines. A row of tabs is drawn red, the rest of the
+row filled with IO.DAT 3, a green strip over its lower 13 pixels and the
+chosen tab green on top. A help line runs along the window's bottom (11,
+h − 31).
+
+*In the port* there are no landing flags or water ways (the port's boats
+take ordinary roads over water), the road being built is laid out with
+the port's own preview, and a building's window has its own demolish.
 
 ## The observation window
 

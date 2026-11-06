@@ -216,6 +216,7 @@ struct Options {
     bool buildMode = false;
     bool computerAll = false;  // player 0 is played by the computer too
     bool openAction = false;   // open the action window next to the headquarters (for screenshots)
+    bool openActionFlag = false;  // ... on the headquarters' flag
     bool openInfo = false;     // open a building's window (for screenshots)
     bool campaign = false;     // start with the campaign window
     int campaignStart = -1;    // start mission N the way the campaign window does
@@ -300,6 +301,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--open-action") {
             o.openAction = true;
+            if (i + 1 < argc && std::string(argv[i + 1]) == "flag") o.openActionFlag = true, ++i;
             continue;
         }
         if (a == "--computer") {
@@ -674,6 +676,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         s2::NodePos hq{cx, cy};
         for (const auto& h : app->game->headquarters())
             if (h.player == 0) hq = h.pos;
+        if (opts->openActionFlag)
+            for (const s2::Building& b : app->game->buildings())
+                if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters && app->game->network().flag(b.flag))
+                    app->action.open(*app->game, 0, app->game->network().flag(b.flag)->pos, 40, 40);
         for (int r = 2; r < 8 && !app->action.isOpen(); ++r)
             for (int d = 0; d < 6 && !app->action.isOpen(); ++d) {
                 s2::NodePos n = app->game->world().wrap(hq.x + (d % 3 - 1) * r, hq.y + (d / 3 == 0 ? r : -r));
@@ -1823,26 +1829,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 float us = app->ui->scale();
                 if (auto a = app->info.click(sx / us, sy / us, *app->game, 0, &inside)) {
                     s2::Game& game = *app->game;
-                    const s2::Flag* fl = game.network().flag(app->info.flag());
                     const s2::Building* b = app->info.building() < game.buildings().size() ? &game.buildings()[app->info.building()] : nullptr;
                     switch (*a) {
-                        case s2::InfoWindow::Action::BuildRoad:
-                            if (fl) app->roadPlan.emplace(game.world(), game.network(), 0, fl->pos);
-                            break;
-                        case s2::InfoWindow::Action::SendGeologist:
-                            if (fl) game.submit(s2::cmd::SendGeologist{0, fl->pos});
-                            break;
-                        case s2::InfoWindow::Action::SendScout:
-                            if (fl) game.submit(s2::cmd::SendScout{0, fl->pos});
-                            break;
-                        case s2::InfoWindow::Action::RemoveFlag:
-                            if (fl) game.submit(s2::cmd::RemoveFlag{0, fl->pos});
-                            break;
                         case s2::InfoWindow::Action::Demolish:  // the game asks first
                             if (b) app->confirm.openDemolish(static_cast<s2::u16>(b - game.buildings().data()));
-                            break;
-                        case s2::InfoWindow::Action::Attack:
-                            if (b) app->action.openAttack(game, 0, {b->pos[0], b->pos[1]}, sx / us, sy / us);
                             break;
                         case s2::InfoWindow::Action::NextPage: break;  // handled by the window
                         case s2::InfoWindow::Action::Help:
@@ -1920,6 +1910,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, b.pos[0], b.pos[1], ow, oh);
                         break;
                     }
+                    case s2::ActionWindow::Display::BuildRoad:
+                        app->roadPlan.emplace(app->game->world(), app->game->network(), 0, app->action.node());
+                        break;
                     case s2::ActionWindow::Display::None: break;
                 }
                 if (!inside) app->action.close();
@@ -1965,20 +1958,23 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                        }();
                        ship >= 0) {
                 app->shipList.openAt(game, kPlayer, ship);
-            } else if (auto f = net.flagAt(*node); f && net.flag(*f)->player == kPlayer) {
+            } else if ((game.world().object(*node) & 0xC000) == s2::kObjectBuilding &&
+                       (game.world().object(*node) & 0x3FFF) < game.buildings().size() &&
+                       game.buildings()[game.world().object(*node) & 0x3FFF].player == kPlayer) {
+                // The player's own building: its window.
                 float us = app->ui->scale();
-                app->info.openFlag(*f, sx / us, sy / us);
+                app->info.openBuilding(game.world().object(*node) & 0x3FFF, sx / us, sy / us);
             } else if ((game.world().object(*node) & 0xC000) == s2::kObjectBuilding) {
                 float us = app->ui->scale();
-                const s2::u16 bi = game.world().object(*node) & 0x3FFF;
-                const s2::Building* b = bi < game.buildings().size() ? &game.buildings()[bi] : nullptr;
-                // An enemy's military building, headquarters or harbour in sight: the attack.
-                if (b && b->player != kPlayer && b->finished && game.world().seen(*node, kPlayer) &&
-                    (s2::buildingType(b->type).military() || b->type == s2::kBuildingHeadquarters || b->type == 23))
+                const s2::Building& b = game.buildings()[game.world().object(*node) & 0x3FFF];
+                // An enemy's military building, headquarters or harbour in sight: the attack;
+                // any other: the activity window (display options), as the game does.
+                if (b.finished && game.world().seen(*node, kPlayer) &&
+                    (s2::buildingType(b.type).military() || b.type == s2::kBuildingHeadquarters || b.type == 23))
                     app->action.openAttack(game, kPlayer, *node, sx / us, sy / us);
-                else app->info.openBuilding(bi, sx / us, sy / us);
+                else app->action.open(game, kPlayer, *node, sx / us, sy / us);
             } else {
-                // A free node: the action window (flag, buildings).
+                // Any other node (a flag too): the activity window.
                 float us = app->ui->scale();
                 app->action.open(game, kPlayer, *node, sx / us, sy / us);
             }

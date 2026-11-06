@@ -11,17 +11,8 @@ namespace s2 {
 
 namespace {
 
-constexpr float kWidth = 240;
-constexpr float kLine = 22;
 constexpr int kBack = 0;  // grey stone buttons, as the game's windows have
-// IO.DAT icons.
-constexpr int kIconRoad = 44;      // a road: build a road
-constexpr int kIconDemolish = 23;  // burning house
-constexpr int kIconAttack = 25;    // crossed swords
-constexpr int kIconRemove = 40;    // red cross
-constexpr int kIconGeologist = 20; // a settler: send a geologist
-constexpr int kIconScout = 96;     // a scout: send scouts
-constexpr int kIconHelp = 225;    // IO.DAT: a question mark
+constexpr int kIconDemolish = 23, kIconHelp = 225;  // io005, io207
 // The game's building windows (IO.DAT index = ioNNN + 18).
 constexpr int kIconGoTo = 107, kIconPage = 84, kIconBoatsMode = 219, kIconShipsMode = 218, kIconExpedition = 176;
 constexpr int kIconStoreOut = 211, kIconStoreNot = 212, kIconSelectAll = 223, kMarkOut = 221, kMarkNot = 222;
@@ -33,99 +24,28 @@ std::string gameName(const TextArchive* names, std::size_t i) {
     return {};
 }
 
-int countSoldiers(const Building& b) {
-    int n = 0;
-    for (int k : b.soldiers) n += k;
-    return n;
-}
-
 }  // namespace
 
 void InfoWindow::openBuilding(u16 building, float x, float y) {
-    kind_ = Kind::Building, building_ = building, x_ = x, y_ = y, page_ = 0;
+    open_ = true, building_ = building, x_ = x, y_ = y, page_ = 0;
     dx = dy = 0;  // opens where it was asked for
     storeMode_ = Building::kStoreOut, storeAll_ = false;
 }
 
-void InfoWindow::openFlag(u16 flag, float x, float y) { kind_ = Kind::Flag, flag_ = flag, x_ = x, y_ = y, dx = dy = 0; }
-
 void InfoWindow::layout(const Game& game, int viewer) {
     buttons_.clear();
-    own_ = false;
-    float rows = 0;
-    std::vector<std::pair<Action, int>> buttons;
-    if (kind_ == Kind::Flag) {
-        const Flag* f = game.network().flag(flag_);
-        if (!f) {
-            close();
-            return;
-        }
-        buttons = {{Action::BuildRoad, kIconRoad}, {Action::SendGeologist, kIconGeologist}, {Action::SendScout, kIconScout}, {Action::RemoveFlag, kIconRemove}};
-        rows = 1;
-    } else {
-        if (building_ >= game.buildings().size() || !game.buildings()[building_].used) {
-            close();
-            return;
-        }
-        const Building& b = game.buildings()[building_];
-        const BuildingTypeInfo& info = buildingType(b.type);
-        own_ = b.player == viewer;
-        if (own_) {
-            layoutOwn(b);
-            return;
-        }
-        if (info.military() || b.type == kBuildingHeadquarters) buttons = {{Action::Attack, kIconAttack}};
-        rows = 1;
+    if (building_ >= game.buildings().size() || !game.buildings()[building_].used || game.buildings()[building_].player != viewer) {
+        close();
+        return;
     }
-    float h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + rows * kLine + (buttons.empty() ? 0 : 40);
-    const float w = std::max(kWidth, static_cast<float>(buttons.size()) * 40 + 2 * Ui::kSideWidth + 12);
-    frame_ = moved({x_, y_, w, h});
-    float bx = frame_.x + Ui::kSideWidth + 6;
-    for (auto [a, icon] : buttons) {
-        buttons_.push_back({a, icon, {bx, frame_.y + h - Ui::kBottomHeight - 38, 36, 34}});
-        bx += 40;
-    }
+    layoutOwn(game.buildings()[building_]);
 }
 
 void InfoWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* names, const TextArchive* texts) {
     if (!isOpen()) return;
     layout(game, viewer);
     if (!isOpen()) return;
-    const float x0 = frame_.x + Ui::kSideWidth + 6;
-    float y = frame_.y + Ui::kTitleHeight + 6;
-    auto line = [&](const std::string& s, float dx = 0) { ui.text(x0 + dx, y + 4, s); };
-    if (kind_ == Kind::Flag) {
-        const Flag* f = game.network().flag(flag_);
-        ui.window(frame_, "", this);
-        int wares = 0;
-        for (u16 w : f->wares) wares += w != kNone;
-        line(std::to_string(wares) + " / 8");
-    } else {
-        const Building& b = game.buildings()[building_];
-        const BuildingTypeInfo& info = buildingType(b.type);
-        if (own_) {
-            drawOwn(ui, game, b, nation, names, texts);
-            return;
-        }
-        ui.window(frame_, gameName(names, static_cast<std::size_t>(50 + b.type)), this);
-        if (info.category() != 2)
-            ui.buildingIcon(nation, info.gfx(), {frame_.x + frame_.w - Ui::kSideWidth - 50, frame_.y + Ui::kTitleHeight + 2, 46, 40});
-        if (info.military()) line(std::to_string(countSoldiers(b)));
-    }
-    for (const Button& bt : buttons_) {
-        ui.button(bt.r, kBack);
-        int tipText = -1;
-        switch (bt.action) {
-            case Action::BuildRoad: tipText = 246; break;
-            case Action::RemoveFlag: tipText = 508; break;
-            case Action::Attack: tipText = 509; break;
-            case Action::SendGeologist: tipText = 506; break;
-            case Action::SendScout: tipText = 507; break;
-            default: break;
-        }
-        if (tipText >= 0) ui.tip(bt.r, gameName(texts, static_cast<std::size_t>(tipText)));
-        ui.ioIcon(bt.icon, bt.r);
-    }
+    drawOwn(ui, game, game.buildings()[building_], nation, names, texts);
 }
 
 // The game's building windows: 226 x 194 (a site, a workshop, a military
@@ -325,7 +245,7 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
         return std::nullopt;
     }
     auto in = [&](SDL_FRect r) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
-    const Building* b = kind_ == Kind::Building ? &game.buildings()[building_] : nullptr;
+    const Building* b = &game.buildings()[building_];
     for (const Button& bt : buttons_) {
         if (!in(bt.r)) continue;
         switch (bt.action) {
@@ -347,7 +267,6 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
         if (bt.action != Action::Help && bt.action != Action::Demolish) close();
         return bt.action;
     }
-    if (!own_ || !b) return std::nullopt;
     // The reserve page's less and more.
     if (page_ == 2 && b->type == kBuildingHeadquarters) {
         for (int r = 0; r < 5; ++r)

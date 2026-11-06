@@ -10,9 +10,11 @@
 
 namespace s2 {
 
-// The game's activity window (156) on a node of the player's land, in tabs:
-// build (with a tab per size the node takes: huts, houses, castles, or
-// mines), erect a flag, dig up the road. Clicking a choice gives the command.
+// The game's activity window (156) on a node, in tabs: build (with a tab per
+// size the node takes: huts, houses, castles, or mines), erect a flag, the
+// player's flag (build a road, remove it, a geologist, a scout), dig up the
+// road, the display options (on any node). Clicking a choice gives the
+// command.
 class ActionWindow {
 public:
     void open(const Game& game, int player, NodePos node, float x, float y);
@@ -30,7 +32,7 @@ public:
 
     // The display options' choices, which the window cannot do itself: the
     // last one clicked (once).
-    enum class Display { None, Observe, Names, Home };
+    enum class Display { None, Observe, Names, Home, BuildRoad };
     Display takeDisplay() { Display d = display_; display_ = Display::None; return d; }
     NodePos node() const { return node_; }
 
@@ -38,10 +40,11 @@ public:
     void draw(Ui& ui, int nation, const TextArchive* names, const TextArchive* texts = nullptr);
 
 private:
-    enum class Tab { Build, Flag, CutRoad, Display, Attack };
+    enum class Tab { Build, Flag, FlagNode, CutRoad, Display, Attack };
     enum class Size { Hut, House, Castle, Mine };
     struct Choice {
-        int type;  // building type; -1 erect the flag, -2 dig up the road, -3 observe, -4 names, -5 home
+        int type;  // building type; -1 erect the flag, -2 dig up the road, -3 observe, -4 names, -5 home;
+                   // the flag's: -20 build a road, -21 remove it, -22 geologist, -23 scout
         SDL_FRect r;
     };
     void layout();
@@ -54,6 +57,7 @@ private:
     std::vector<std::vector<int>> buildings_;  // per size tab
     std::size_t tab_ = 0, size_ = 0;
     std::vector<Choice> choices_;  // of the tab shown
+    std::vector<int> flagChoices_;  // the flag tab's buttons
     NodePos node_{};
     int player_ = 0;
     int hovered_ = -1;
