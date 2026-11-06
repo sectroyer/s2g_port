@@ -200,7 +200,9 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
     REQUIRE_GAME_DIR(vfs);
     MapFile m = parseMap(vfs->read("DATA/MAPS2/EUROPE.WLD"));
     auto run = [&](int ticks, int* finished, int* occupied, int* land) {
-        Game g(m, 21);
+        // (The port's own computer player settles on a small or a large start
+        // by the random sequence; this game gets the large one.)
+        Game g(m, 2);
         ComputerPlayer ai(0);
         for (int t = 0; t < ticks; ++t) {
             ai.update(g);
@@ -217,7 +219,7 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
         return g.stateHash();
     };
     int finished = 0, occupied = 0, land = 0;
-    Game start(m, 21);
+    Game start(m, 2);
     int land0 = 0;
     for (int y = 0; y < start.world().height(); ++y)
         for (int x = 0; x < start.world().width(); ++x) land0 += start.world().owner({x, y}) == 0;

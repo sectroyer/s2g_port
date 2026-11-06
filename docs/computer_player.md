@@ -40,3 +40,8 @@ away) is taken; the road is built right after.
 
 In the app, every player but player 0 is a computer player; `--computer`
 makes player 0 one too, to watch a game.
+
+*Known weakness:* on Europe it settles either on a small start (5
+buildings, 423 nodes of land after 20000 steps) or on a large one (11
+buildings, 632 nodes), depending on the random sequence; about half the
+games get each.

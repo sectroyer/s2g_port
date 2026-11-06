@@ -197,18 +197,21 @@ void Game::constructionRound(Building& b) {
     updateBuildQualityNeighbourhood(world_, {b.pos[0], b.pos[1]});
     if (b.builder < figures_.all().size()) {
         Figure& f = figures_.at(b.builder);
-        f.state = FigureState::GoingHome;
-        u16 storeId = homeFor(f.player, b.flag, kJobBuilder);
-        f.building = storeId;
-        Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
+        // Home within the game's 250 by road, else he is lost.
+        u16 storeId = homeFor(f.player, b.flag, kJobBuilder, 250);
         const Flag* siteFlag = network_.flag(b.flag);
-        std::vector<Dir> path{Dir::SouthEast};
-        if (store && siteFlag)
-            if (auto p = figures_.pathBetweenFlags(siteFlag->pos, network_.flag(store->flag)->pos)) {
-                path.insert(path.end(), p->begin(), p->end());
-                path.push_back(Dir::NorthWest);
-            }
-        figures_.go(f, path);
+        std::optional<std::vector<Dir>> p;
+        if (storeId != kNone && siteFlag) p = figures_.pathBetweenFlags(siteFlag->pos, network_.flag(buildings_[storeId].flag)->pos);
+        if (p) {
+            std::vector<Dir> path{Dir::SouthEast};
+            path.insert(path.end(), p->begin(), p->end());
+            path.push_back(Dir::NorthWest);
+            f.state = FigureState::GoingHome;
+            f.building = storeId;
+            figures_.go(f, path);
+        } else {
+            becomeLost(f);
+        }
     }
     b.builder = kNone;
 }

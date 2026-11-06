@@ -22,6 +22,7 @@ u16 Game::addAnimal(NodePos p, int species) {
     f.player = 7;  // nature
     f.species = static_cast<u8>(species);
     f.walkDir = static_cast<Dir>(rng_.below(kDirections));
+    f.face = static_cast<u8>(*f.walkDir);  // its heading
     return id;
 }
 
@@ -62,7 +63,7 @@ void Game::animalReady(u16 id, Figure& f) {
         return;
     }
     const AnimalSpecies& sp = animalSpecies(f.species);
-    const int heading = f.walkDir ? static_cast<int>(*f.walkDir) : 0;
+    const int heading = f.face % kDirections;  // its last step's direction (walkDir is cleared on arrival)
     std::vector<Dir> preferred, fallback;
     for (int d = 0; d < kDirections; ++d) {
         NodePos q = world_.neighbour(f.pos, static_cast<Dir>(d));
@@ -96,7 +97,9 @@ void Game::animalReady(u16 id, Figure& f) {
         f = Figure{};
         return;
     }
-    figures_.walk(f, pick[rng_.below(static_cast<std::uint32_t>(pick.size()))]);
+    const Dir step = pick[rng_.below(static_cast<std::uint32_t>(pick.size()))];
+    f.face = static_cast<u8>(step);
+    figures_.walk(f, step);
 }
 
 // Every 8 steps the game looks at the next 16x16 block of the map (blocks run

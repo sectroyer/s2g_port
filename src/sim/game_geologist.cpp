@@ -135,18 +135,7 @@ void Game::geologistReady(u16 id, Figure& f) {
         }
         case FigureState::Returning: {
             // At the flag again: along the roads to the nearest storehouse.
-            const Flag* flag = network_.flag(static_cast<u16>(f.target));
-            u16 storeId = flag ? homeFor(f.player, static_cast<u16>(f.target), static_cast<int>(f.job)) : kNone;
-            if (storeId == kNone || !flag) {
-                f = Figure{};
-                return;
-            }
-            auto path = figures_.pathBetweenFlags(flag->pos, network_.flag(buildings_[storeId].flag)->pos);
-            std::vector<Dir> steps = path ? *path : std::vector<Dir>{};
-            steps.push_back(Dir::NorthWest);
-            f.state = FigureState::GoingHome;
-            f.building = storeId;
-            figures_.go(f, steps);
+            sendHome(f, static_cast<u16>(f.target));
             return;
         }
         case FigureState::GoingHome:
@@ -234,22 +223,9 @@ void Game::scoutReady(Figure& f) {
         case FigureState::Working:  // (saved games of earlier builds)
             scoutNextSpot(f);
             return;
-        case FigureState::Returning: {
-            const Flag* flag = network_.flag(static_cast<u16>(f.target));
-            u16 storeId = flag ? homeFor(f.player, static_cast<u16>(f.target), kJobScout) : kNone;
-            if (storeId == kNone || !flag) {
-                f = Figure{};
-                return;
-            }
-            auto path = figures_.pathBetweenFlags(flag->pos, network_.flag(buildings_[storeId].flag)->pos);
-            std::vector<Dir> steps = path ? *path : std::vector<Dir>{};
-            steps.push_back(Dir::NorthWest);
-            f.state = FigureState::GoingHome;
-            f.building = kNone;
-            f.workPos = {buildings_[storeId].pos[0], buildings_[storeId].pos[1]};  // the storehouse he goes into
-            figures_.go(f, steps);
+        case FigureState::Returning:
+            sendHome(f, static_cast<u16>(f.target));
             return;
-        }
         case FigureState::GoingHome: {
             const u16 o = world_.object(f.workPos);
             if ((o & 0xC000) == kObjectBuilding && (o & 0x3FFF) < buildings_.size() && isStorehouse(buildings_[o & 0x3FFF]))

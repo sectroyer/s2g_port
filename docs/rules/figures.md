@@ -109,3 +109,26 @@ their way.
 
 *In the port:* all of the above. Donkeys, other jobs and the other scheduler
 periods are still to do.
+
+## Going home, and lost settlers
+
+A settler going home (a builder whose site is finished, a geologist or a
+scout back at his flag, and others in the game) looks along the roads for
+the nearest storehouse within a cost of 250 that takes his job in. With one
+he walks there by road and goes into its stock.
+
+With none in reach he is lost (figure class 3). What he carries is lost,
+and he has 30–129 steps (a soldier 254). At each of his steps:
+
+- his time goes down; at none he dies, leaving his remains (object
+  0xD7AF) on his node if it is empty;
+- one lost settler a step (the first to get there) looks for the nearest
+  storehouse of his player, in a straight line, that takes his job in; if
+  he can walk to its flag off-road (60 steps at most) he goes there and in;
+- otherwise he wanders to a passable neighbour not taken by a fight,
+  turning by one direction having 6 extra chances; with none he dies.
+
+*In the port* the geologist, the scout and the builder go home this way;
+carriers whose road is taken away still go straight back into their
+storehouse's stock, and the other settlers still look for a storehouse at
+any distance.

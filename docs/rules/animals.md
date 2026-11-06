@@ -55,6 +55,7 @@ When an animal has finished a step:
   - **Water animals:** neighbours with water all around.
   - **Snow animals:** neighbours with snow around.
 - Preferred neighbours one direction left or right of the current heading
+  (the direction of its last step)
   get 6 extra chances, and for deer one with a grown tree more (see
   below); one is picked at random. Fallbacks are used only if
   nothing is preferred.

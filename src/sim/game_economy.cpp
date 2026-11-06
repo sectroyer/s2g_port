@@ -43,24 +43,100 @@ bool Game::isStorehouse(const Building& b) const {
     return b.used && b.finished && buildingType(b.type).category() == 2;
 }
 
-u16 Game::nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept) const {
+u16 Game::nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept, int maxCost) const {
     u16 best = kNone;
     int bestCost = 1 << 30;
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         const Building& b = buildings_[i];
         if (!isStorehouse(b) || b.player != player || (accept && !accept(b))) continue;
         auto cost = network_.routeCost(b.flag, nearFlag);
-        if (!cost || *cost >= bestCost) continue;
+        if (!cost || *cost >= bestCost || *cost > maxCost) continue;
         bestCost = *cost;
         best = static_cast<u16>(i);
     }
     return best;
 }
 
-u16 Game::homeFor(int player, u16 nearFlag, int job) const {
+u16 Game::homeFor(int player, u16 nearFlag, int job, int maxCost) const {
     const auto j = static_cast<std::size_t>(job) % kJobTypes;
-    u16 st = nearestStorehouse(player, nearFlag, [&](const Building& b) { return !(b.storePeople[j] & Building::kStoreNot); });
-    return st != kNone ? st : nearestStorehouse(player, nearFlag);
+    u16 st = nearestStorehouse(player, nearFlag, [&](const Building& b) { return !(b.storePeople[j] & Building::kStoreNot); }, maxCost);
+    return st != kNone ? st : nearestStorehouse(player, nearFlag, {}, maxCost);
+}
+
+void Game::sendHome(Figure& f, u16 fromFlag) {
+    const Flag* from = network_.flag(fromFlag);
+    const u16 storeId = from ? homeFor(f.player, fromFlag, static_cast<int>(f.job), 250) : kNone;
+    auto path = storeId != kNone ? figures_.pathBetweenFlags(from->pos, network_.flag(buildings_[storeId].flag)->pos) : std::nullopt;
+    if (!path) return becomeLost(f);
+    path->push_back(Dir::NorthWest);
+    f.state = FigureState::GoingToStore;
+    f.building = storeId;
+    figures_.go(f, *path);
+}
+
+// The game's lost settler: what he carries is lost, and he has 30..129 steps
+// (a soldier 254) to find a storehouse.
+void Game::becomeLost(Figure& f) {
+    if (f.ware != kNone && f.ware < wares_.size()) wares_[f.ware] = Ware{};
+    f.ware = kNone;
+    f.carryItem = 0xFF;
+    f.building = kNone;
+    f.road = kNone;
+    const int job = static_cast<int>(f.job);
+    f.workTimer = job >= 22 && job <= 26 ? 254 : 30 + static_cast<int>(rng_.below(100));
+    f.state = FigureState::Lost;
+    f.path.clear();
+    f.face = static_cast<u8>(f.walkDir ? static_cast<int>(*f.walkDir) : 0);  // his heading
+}
+
+// Each step: one lost settler a step looks for the nearest storehouse of his
+// (straight line) that takes his job, and walks there off-road if he can
+// (60 steps at most); the others wander, keeping roughly their heading. When
+// his time is up, or he cannot step anywhere, he dies and leaves remains.
+void Game::lostStep(Figure& f) {
+    auto die = [&] {
+        if (world_.object(f.pos) == 0) {
+            world_.setObject(f.pos, 0xD7AF);  // his remains
+            updateBuildQualityNeighbourhood(world_, f.pos);
+        }
+        f = Figure{};
+    };
+    if (--f.workTimer <= 0) return die();
+    if (lostSearchTick_ != tick_) {
+        lostSearchTick_ = tick_;
+        const auto j = static_cast<std::size_t>(f.job) % kJobTypes;
+        u16 best = kNone;
+        int bestDist = 1 << 30;
+        for (std::size_t i = 0; i < buildings_.size(); ++i) {
+            const Building& b = buildings_[i];
+            if (!isStorehouse(b) || b.player != f.player || (b.storePeople[j] & Building::kStoreNot)) continue;
+            const Flag* fl = network_.flag(b.flag);
+            if (!fl) continue;
+            const int d = world_.distance(f.pos, fl->pos);
+            if (d < bestDist) bestDist = d, best = static_cast<u16>(i);
+        }
+        if (best != kNone)
+            if (auto path = offRoadPath(f.pos, network_.flag(buildings_[best].flag)->pos, 60)) {
+                path->push_back(Dir::NorthWest);
+                f.state = FigureState::GoingToStore;
+                f.building = best;
+                figures_.go(f, *path);
+                return;
+            }
+    }
+    const int heading = f.face % kDirections;  // (the step's direction is cleared on arrival)
+    std::vector<Dir> pick;
+    for (int d = 0; d < kDirections; ++d) {
+        const NodePos q = world_.neighbour(f.pos, static_cast<Dir>(d));
+        if (!nodePassable(world_, q) || fightAt(q)) continue;
+        pick.push_back(static_cast<Dir>(d));
+        if (d == (heading + 5) % 6 || d == (heading + 1) % 6)
+            for (int k = 0; k < 6; ++k) pick.push_back(static_cast<Dir>(d));
+    }
+    if (pick.empty()) return die();
+    const Dir d = pick[rng_.below(static_cast<std::uint32_t>(pick.size()))];
+    f.face = static_cast<u8>(d);
+    figures_.walk(f, d);
 }
 
 // The game's take-out (every other 48-step round of a storehouse with its
@@ -330,6 +406,15 @@ void Game::dispatch() {
 
 void Game::figureReady(u16 id) {
     Figure& f = figures_.at(id);
+    if (f.state == FigureState::Lost) return lostStep(f);
+    if (f.state == FigureState::GoingToStore) {
+        // Into the storehouse's stock.
+        if (f.building < buildings_.size() && buildings_[f.building].used && isStorehouse(buildings_[f.building]) &&
+            buildings_[f.building].player == f.player)
+            ++buildings_[f.building].stock.people[static_cast<std::size_t>(f.job) % kJobTypes];
+        f = Figure{};
+        return;
+    }
     if (f.job == static_cast<FigureJob>(21)) return geologistReady(id, f);
     if (f.job == static_cast<FigureJob>(27) && f.building == kNone && f.target >= 0) return scoutReady(f);  // a scout, not a lookout tower's
     switch (f.state) {

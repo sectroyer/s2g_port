@@ -47,6 +47,8 @@ enum class FigureState : u8 {
     SoldierHome,   // a soldier walking back home (into a building or storehouse)
     CarryingOut,   // a workshop's worker taking its product out to the flag and back
     Dying,         // a soldier that lost its fight, falling (then gone)
+    Lost,          // no storehouse in reach: wandering until one is found, or dying
+    GoingToStore,  // walking into storehouse `building` (then gone, into its stock)
 };
 
 struct Figure {

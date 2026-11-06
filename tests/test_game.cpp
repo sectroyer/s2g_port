@@ -165,6 +165,40 @@ TEST_CASE("economy: a site connected by road gets its builder and materials") {
     CHECK(g.buildings()[0].stock.people[kJobBuilder] == builders);
 }
 
+TEST_CASE("economy: a builder without a road home is lost and finds the storehouse off-road") {
+    Game g(flatMap(40, 40), 7);
+    NodePos site{16, 22};
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    NodePos siteFlag = g.world().neighbour(site, Dir::SouthEast);
+    g.submit(cmd::PlaceBuilding{0, site, 0});
+    g.submit(cmd::BuildRoad{0, hqFlag, siteFlag}, 1);
+    const int builders = g.buildings()[0].stock.people[kJobBuilder];
+    const BuildingTypeInfo& info = buildingType(0);
+    int t = 0;
+    for (; t < 4000; ++t) {
+        g.tick();
+        const Building& b = g.buildings()[1];
+        if (b.delivered[0] == info.material(0) && b.delivered[1] == info.material(1)) break;
+    }
+    REQUIRE(t < 4000);
+    // Cut the site off: the road is dug up.
+    const Road* r = nullptr;
+    for (u16 i = 0; i < g.network().roadCount() + 8 && !r; ++i) r = g.network().road(i);
+    REQUIRE(r);
+    REQUIRE(!r->nodes.empty());
+    g.submit(cmd::RemoveRoad{0, r->nodes[r->nodes.size() / 2]});
+    // (He is lost only until his first step finds the storehouse in reach.)
+    bool sawLost = false;
+    for (int i = 0; i < 3000 && g.buildings()[0].stock.people[kJobBuilder] != builders; ++i) {
+        g.tick();
+        for (const Figure& f : g.figures().all())
+            sawLost |= f.used && f.job == FigureJob::Builder && (f.state == FigureState::Lost || f.state == FigureState::GoingToStore);
+    }
+    CHECK(g.buildings()[1].finished);
+    CHECK(sawLost);
+    CHECK(g.buildings()[0].stock.people[kJobBuilder] == builders);
+}
+
 TEST_CASE("economy: wares are relayed flag to flag over several roads") {
     Game g(flatMap(40, 40), 7);
     NodePos site{13, 20};

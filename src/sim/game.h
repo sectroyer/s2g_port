@@ -515,10 +515,17 @@ private:
     bool isStorehouse(const Building& b) const;
     // The storehouse of `player` that is cheapest to reach by road from flag
     // `nearFlag` and passes `accept`; kNone if there is none.
-    u16 nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept = {}) const;
+    u16 nearestStorehouse(int player, u16 nearFlag, const std::function<bool(const Building&)>& accept = {}, int maxCost = 1 << 30) const;
     Building* storehouseOf(int player);
     // Where a settler of `job` goes home: the cheapest storehouse that takes it in.
-    u16 homeFor(int player, u16 nearFlag, int job) const;
+    u16 homeFor(int player, u16 nearFlag, int job, int maxCost = 1 << 30) const;
+    // A settler going home from flag `fromFlag` (standing on it): along the
+    // roads to the nearest storehouse within the game's 250 that takes his
+    // job; with none in reach he is lost (see docs/rules/figures.md).
+    void sendHome(Figure& f, u16 fromFlag);
+    void becomeLost(Figure& f);
+    void lostStep(Figure& f);
+    std::uint64_t lostSearchTick_ = ~std::uint64_t{0};  // one lost settler looks for a storehouse per step
     // Every other production round a storehouse sends out one ware set to go
     // out, in transport order; in the rounds between, one such settler.
     void takeOut(u16 storehouse);
