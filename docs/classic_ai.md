@@ -40,7 +40,7 @@ jobs exist; the lists of new jobs, round-robin jobs and jobs to remove hold
 |---|---|
 | wait | succeeds on its first turn |
 | site | spiral search (the centre, then rings 1..11, P(0) = 10 nodes per turn) for a node where the building fits; then asks *connect* for its flag |
-| connect | from a (planned) flag, a search of P(4) = 24 steps for the flag scoring best on 1000 − 2·steps − road cost to a warehouse (limit 200); building it: walk back, a flag every P(6) = 3 nodes, a road per segment |
+| connect | from a (planned) flag, a search of P(4) = 24 steps (through nodes of my land whose building-quality bits 0x10 and 0x40 are clear, over edges with walkable terrain, and on through flags) for the flag scoring best on 1000 − 2·steps − road cost to a warehouse (limit 200); building it: walk back, a flag every P(6) = 3 nodes, a road per segment |
 | shortcut | a road between two flags of mine (a search limited to my land); it always reports failure, as the game's does |
 | place | a *site* and a *wait*; when both succeed, placing builds the site and its roads |
 | build | a *place* for building type T near a node; up to 5 tries when placing fails |
@@ -118,21 +118,10 @@ in (or working for) its building.
   building military buildings near the marked places.
 - A building counts as working when finished and occupied (military), with
   its worker or productive (others), or always (storehouses).
-- Roads, flags and placement go through the port's road network, so nodes
-  with trees or stones are avoided by the searches (the game keeps them in
-  the quality layer).
+- Roads, flags and placement go through the port's road network.
 - Enemy strength counts buildings by distance rather than by a walk.
-- Its road searches avoid every object, decorations too (allowing removable
-  decorations, as players' roads do, made it play clearly worse).
 - Attacks use the port's count of available soldiers; the bonus for a
   building the attacker once owned is not used; alliances count both ways.
 
 The game's oddities are kept: the shortcut job always reports failure, and
 the "already planned" check matches placement jobs of *other* buildings.
-
-*Known weakness:* on land crowded with trees and decorations (Europe's
-first land), some games stall at the start: its early foresters fill the
-few free places, a military building may not stand within 4 of the
-headquarters, and the sites that are left cannot be connected by its road
-search (which avoids every object), so it never expands. About one game in
-six on Europe does this (by the random sequence).

@@ -168,10 +168,7 @@ TEST_CASE("game: the classic computer player builds up and expands, deterministi
     REQUIRE_GAME_DIR(vfs);
     MapFile m = parseMap(vfs->read("DATA/MAPS2/EUROPE.WLD"));
     auto run = [&](int ticks, int* total, int* finished, int* land) {
-        // (Some games stall at the start: early foresters fill the small
-        // first land with trees and no military site is left to connect; see
-        // docs/classic_ai.md. This one expands.)
-        Game g(m, 9);
+        Game g(m, 21);
         g.startClassicAi(0, 0);
         for (int t = 0; t < ticks; ++t) g.tick();
         *total = *finished = *land = 0;

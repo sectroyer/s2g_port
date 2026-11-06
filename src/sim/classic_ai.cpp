@@ -105,9 +105,11 @@ struct ClassicAccess {
     // The computer player keeps its roads off every object, decorations too:
     // the game's own test (the quality layer's impassable bit) is not kept
     // up to date in the port, and allowing decorations made it play worse.
+    // The game's road searches: the node's quality bits 0x10 (impassable) and
+    // 0x40 (a road, or an object in the way) clear.
     bool roadFree(NodePos p) const {
         NodePos q = w.wrap(p.x, p.y);
-        return nodePassable(w, q) && !nodeHasRoad(w, q) && w.roads(q) == 0 && !(w.object(q) & 0x8000) && (w.object(q) & 0xC000) != 0x4000;
+        return (w.quality(q) & 0x50) == 0;
     }
 
     // The hex rings 1..r around c, each node once (the game's ring walk).
