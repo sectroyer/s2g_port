@@ -123,10 +123,13 @@ order, 421 random: the headquarters' places swapped 100 times at random).
 Start 353 (40, 414, 170 × 20, green) and back 354 (420, 414, red); below
 them the game shows DOS memory lines (566..568), which the port leaves out.
 The map choice (359) is a 213 × 278 window over it: the tab's maps listed at
-(16, 25) 74 × 172 with a scroll bar at (94, 25), the tabs 575 own, 576 old,
-577 new maps at (114, 25 / 47 / 69) 20 high, Ok 382 (114, 133) and back 383
-(114, 165) 30 high, the chosen map's lines from (16, 197) 15 apart (name,
-author 578, size and players 380). *In the port* the second player's mode
+(16, 25) 74 × 172 with a scroll bar at (94, 25) 172 high, the tabs 575 own
+(WORLDS, *.SWD), 576 old (DATA/MAPS3) and 577 new maps (DATA/MAPS4; the tab
+it opens on) at (114, 25 / 47 / 69) 20 high, Ok 382 (114, 133) and back 383
+(114, 165) 30 high, and the chosen map's four lines from (16, 197) 15 apart:
+'name', "author: x" (578; 591 for a map that does not fit), "width:w
+height:h" (579, 580), "Players: n" (written by the game itself, "Spieler" in
+German). The world campaign's maps (DATA/MAPS2) are not offered. *In the port* the second player's mode
 stays the computer (the game's second human plays on a split screen).
 
 The main menu's nine buttons are 200 × 20 from (60, 140) of the picture, 30

@@ -50,7 +50,7 @@ public:
     // Unlimited play with its map choice open (for screenshots).
     void showMapChoice() {
         show(Screen::FreeGame);
-        if (!maps_.empty()) mapWindow_ = true, mapBefore_ = selectedMap_;
+        if (!maps_.empty()) mapWindow_ = true, mapBefore_ = selectedMap_, mapGroup_ = 1, mapTop_ = 0;
     }
     void showChapterEnd(int chapter) { chapterDone_ = chapter, show(Screen::ChapterEnd); }
     // Which of the ten campaign chapters are open.

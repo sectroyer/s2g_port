@@ -94,7 +94,9 @@ void StartScreens::loadCredits() {
 // the new ones (the world, MAPS2, and the Gold Edition's, MAPS4) and the own
 // ones (WORLDS, where the editor keeps them). Only their headers are read.
 void StartScreens::loadMaps() {
-    for (const char* dir : {"DATA/MAPS3", "DATA/MAPS2", "DATA/MAPS4", "WORLDS"}) {
+    // The game's three lists: old maps (DATA/MAPS3), new maps (DATA/MAPS4) and
+    // own maps (WORLDS); the world campaign's (DATA/MAPS2) are not offered.
+    for (const char* dir : {"DATA/MAPS3", "DATA/MAPS4", "WORLDS"}) {
         const int group = std::string(dir) == "DATA/MAPS3" ? 0 : std::string(dir) == "WORLDS" ? 2 : 1;
         std::vector<std::string> files = vfs_.list(dir);
         std::sort(files.begin(), files.end());
@@ -149,7 +151,7 @@ constexpr int kPortrait[12] = {30, 18, 19, 28, 23, 22, 21, 20, 27, 25, 29, 24};
 // The map choice window (title 359), 213 x 278, centred on the picture.
 constexpr SDL_FRect kMapWin{(640 - 213) / 2.0f, (480 - 278) / 2.0f, 213, 278};
 constexpr float kMapRow = 11;
-constexpr int kMapRows = 15;
+constexpr int kMapRows = 15;  // the list (16, 25) 74 x 172
 SDL_FRect inMapWin(SDL_FRect r) { return {kMapWin.x + r.x, kMapWin.y + r.y, r.w, r.h}; }
 }  // namespace
 
@@ -168,6 +170,7 @@ std::vector<StartScreens::Item> StartScreens::freeGameItems() const {
         v.push_back({inMapWin({114, 69, 83, 20}), kMapGroup + 1});  // new maps (577)
         v.push_back({inMapWin({114, 133, 83, 30}), kMapOk});
         v.push_back({inMapWin({114, 165, 83, 30}), kMapBack});
+        // The scroll bar beside the list (94, 25), 172 high: its ends.
         v.push_back({inMapWin({94, 25, 16, 16}), kMapUp});
         v.push_back({inMapWin({94, 181, 16, 16}), kMapDown});
         const std::vector<int> shown = mapsShown();
@@ -278,13 +281,13 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
             else ui.ioIcon(it.id == kMapUp ? 38 : 39, r);
         }
         if (m) {
-            std::string size = gameText(texts, 380);
-            char buf[64];
-            std::snprintf(buf, sizeof buf, "(%d x %d) - %d", m->width, m->height, m->players);
-            if (auto p = size.rfind("%d"); p != std::string::npos) size = buf + size.substr(p + 2);
-            const std::string lines[3] = {m->title, gameText(texts, 578) + ": " + m->author, size};
-            for (int i = 0; i < 3; ++i) {
-                const SDL_FRect r = at(inMapWin({16, 197 + 15.0f * static_cast<float>(i), 181, 15}));
+            // The game's four lines: 'name', author, width and height (579, 580), players
+            // (the game writes "Players" / "Spieler" itself).
+            char size[96];
+            std::snprintf(size, sizeof size, "%s:%d %s:%d", gameText(texts, 579).c_str(), m->width, gameText(texts, 580).c_str(), m->height);
+            const std::string lines[4] = {"'" + m->title + "'", gameText(texts, 578) + ": " + m->author, size, "Players: " + std::to_string(m->players)};
+            for (int i = 0; i < 4; ++i) {
+                const SDL_FRect r = at(inMapWin({16, 197 + 15.0f * static_cast<float>(i), 181, 20}));
                 ui.text(r.x, r.y + 2, lines[i], Ui::FontSize::Small);
             }
         }
@@ -327,12 +330,8 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
         switch (id) {
             case kScenario:
                 if (maps_.empty()) return std::nullopt;
-                mapWindow_ = true, mapBefore_ = selectedMap_, mapGroup_ = maps_[static_cast<std::size_t>(selectedMap_)].group;
-                {
-                    const std::vector<int> shown = mapsShown();
-                    const auto at = std::find(shown.begin(), shown.end(), selectedMap_);
-                    mapTop_ = std::max(0, static_cast<int>(at - shown.begin()) - kMapRows / 2);
-                }
+                // The game opens it on the new maps.
+                mapWindow_ = true, mapBefore_ = selectedMap_, mapGroup_ = 1, mapTop_ = 0;
                 return std::nullopt;
             case kAlliances: alliances_ = (alliances_ + 1) % 3; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
