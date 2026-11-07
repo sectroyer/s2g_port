@@ -240,8 +240,8 @@ SDL_FRect menuAt(SDL_FRect f, SDL_FRect r) { return {f.x + r.x, f.y + r.y, r.w, 
 // The port's own, under the game's: autosave, full screen, quit.
 constexpr SDL_FRect kMenuAutosave{17, 430, 210, 20}, kMenuFullscreen{17, 454, 104, 20}, kMenuQuit{123, 454, 104, 20};
 constexpr int kMenuRed = 2;
-void centredText(Ui& ui, SDL_FRect r, const std::string& t, Ui::FontSize size = Ui::FontSize::Small) {
-    ui.text(r.x + (r.w - ui.textWidth(t, size)) / 2, r.y + (r.h - (size == Ui::FontSize::Small ? 9.0f : 11.0f)) / 2, t, size);
+void centredText(Ui& ui, SDL_FRect r, const std::string& t, Ui::FontSize size = Ui::FontSize::Small, int color = Ui::kTextYellow) {
+    ui.text(r.x + (r.w - ui.textWidth(t, size)) / 2, r.y + (r.h - (size == Ui::FontSize::Small ? 9.0f : 11.0f)) / 2, t, size, color);
 }
 }  // namespace
 
@@ -249,8 +249,12 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     const SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 155), this);
-    // The game's name, edition, copyright and version (texts 0..3).
-    for (int i = 0; i < 4; ++i) centredText(ui, menuAt(f, {12, 46.0f + 12.0f * static_cast<float>(i), 222, 16}), gameText(texts, static_cast<std::size_t>(i)));
+    // A settler (io012) over the game's name, edition, copyright and version
+    // (texts 0..3) in the window font, the version in grey (colour 98).
+    ui.ioIcon(30, menuAt(f, {12, 30, 222, 16}));
+    for (int i = 0; i < 4; ++i)
+        centredText(ui, menuAt(f, {12, 46.0f + 12.0f * static_cast<float>(i), 222, 16}), gameText(texts, static_cast<std::size_t>(i)), Ui::FontSize::Normal,
+                    i == 3 ? 98 : Ui::kTextYellow);
     for (const MenuRow& r : kMenuRows) {
         ui.button(menuAt(f, r.button), kBackOptions);
         ui.ioIcon(r.icon, menuAt(f, r.button));
@@ -264,13 +268,13 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     ui.ioIcon(music_ ? 116 : 117, menuAt(f, kMenuMusic));
     ui.tip(menuAt(f, kMenuMusic), gameText(texts, 222));
     ui.button(menuAt(f, kMenuMidi), kBackOptions);
-    centredText(ui, menuAt(f, kMenuMidi), gameText(texts, 188));
+    centredText(ui, menuAt(f, kMenuMidi), gameText(texts, 188), Ui::FontSize::Normal);
     ui.button(menuAt(f, kMenuCd), kBackOptions);
-    centredText(ui, menuAt(f, kMenuCd), gameText(texts, 181));
+    centredText(ui, menuAt(f, kMenuCd), gameText(texts, 181), Ui::FontSize::Normal);
     for (int k = 0; k < 2; ++k) {
         const float y = kVolumeY[k];
         const int v = k == 0 ? musicVolume_ : effectsVolume_;
-        centredText(ui, menuAt(f, {17, y, 120, 20}), gameText(texts, k == 0 ? 223 : 221));
+        centredText(ui, menuAt(f, {17, y, 120, 20}), gameText(texts, k == 0 ? 223 : 221), Ui::FontSize::Normal);
         ui.button(menuAt(f, {137, y, 20, 20}), kBackOptions);
         ui.ioIcon(38, menuAt(f, {137, y, 20, 20}));
         const SDL_FRect bar = menuAt(f, {157, y, 50, 20});
