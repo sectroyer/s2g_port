@@ -927,7 +927,8 @@ void MusicWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     auto labelled = [&](SDL_FRect r, int text, bool on) {
         ui.button(r, on ? kBackGreen : kBackStone, on);
         const std::string label = gameText(texts, static_cast<std::size_t>(text));
-        ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + 6, label, Ui::FontSize::Small);
+        // The game's text buttons: the style's font (font11) centred, one pixel lower.
+        ui.text(r.x + (r.w - ui.textWidth(label)) / 2, r.y + (r.h - 11) / 2 + 1, label);
     };
     if (cd_ && tracks_.empty()) {
         const std::string t = gameText(texts, 315);
