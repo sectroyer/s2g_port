@@ -31,6 +31,10 @@ public:
         std::array<bool, 7> players{};   // FreeGame: which of the map's players take part
         int objective = 0;               // FreeGame: 0 none, 1 three quarters of the land, 2 total domination
         std::array<int, 7> leaders{};    // FreeGame: each player's leader (0..11: three per nation)
+        int alliances = 0;               // FreeGame: 0 each for himself, 1 humans against computers, 2 by nation
+        int startGoods = 2;              // FreeGame: the headquarters' stock factor (small 1, normal 2, large 4)
+        bool exploration = true;         // FreeGame: fog of war
+        bool randomStart = false;        // FreeGame: the start positions shuffled
     };
 
     StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
@@ -43,6 +47,11 @@ public:
     // A campaign chapter (0..9) completed: the gate (the last one's own
     // picture) with "you have completed chapter n"; any key or click goes
     // on to the main menu.
+    // Unlimited play with its map choice open (for screenshots).
+    void showMapChoice() {
+        show(Screen::FreeGame);
+        if (!maps_.empty()) mapWindow_ = true, mapBefore_ = selectedMap_;
+    }
     void showChapterEnd(int chapter) { chapterDone_ = chapter, show(Screen::ChapterEnd); }
     // Which of the ten campaign chapters are open.
     void setChapters(const std::array<bool, 10>& open) { chapters_ = open; }
@@ -61,7 +70,7 @@ public:
 
 private:
     struct MapEntry {
-        std::string path, title;
+        std::string path, title, author;
         int width = 0, height = 0, players = 0;
         std::array<bool, 7> hasPlayer{};
         std::array<int, 7> nation{};
@@ -95,7 +104,24 @@ private:
     std::array<int, 7> leaders_{};
     void pickMap(int i);
     int objective_ = 0;
+    // Unlimited play's setup as the game has it (screen 2 on SETUP015), in
+    // the picture's 640 x 480 pixels: per player in game, leader and mode
+    // (0 human, 2 computer); scenario, alliances, goal, wares, exploration,
+    // start position; the map choice window over it.
+    std::array<int, 7> modes_{};
+    int alliances_ = 0, stockLevel_ = 1;
+    bool exploration_ = true, inOrder_ = true;
+    bool mapWindow_ = false;
+    int mapTop_ = 0, mapBefore_ = 0;
+    struct Item {
+        SDL_FRect r;
+        int id;
+    };
+    std::vector<Item> freeGameItems() const;
+    void drawFreeGame(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh);
+    std::optional<Action> clickFreeGame(float x, float y);
     std::unordered_map<int, SDL_Texture*> pictures_;
+    std::unordered_map<int, Palette> palettes_;  // each picture's own
     // The world campaign's map (GFX/PICS/WORLD.LBM), its continents
     // (WORLDMSK.LBM), the darkening of those not open yet (DATA/REMAP.DAT).
     void loadWorld();

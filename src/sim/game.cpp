@@ -24,7 +24,7 @@ struct Fnv {
 
 }  // namespace
 
-Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world_), figures_(world_, network_), rng_(seed) {
+Game::Game(const MapFile& map, std::uint32_t seed, int startGoods) : world_(map), network_(world_), figures_(world_, network_), rng_(seed) {
     // Each start position holds a headquarters: it claims land and has its
     // flag on the south-east node.
     for (std::size_t i = 0; i < 7; ++i) nations_[i] = static_cast<u8>(map.nation[i]);
@@ -42,7 +42,7 @@ Game::Game(const MapFile& map, std::uint32_t seed) : world_(map), network_(world
         if (!id) continue;
         Inventory& inv = buildings_[*id].stock;
         for (const StockEntry& e : headquartersStartStock()) {
-            int n = e.count * kStartGoodsFactor;
+            int n = e.count * startGoods;
             if (e.kind == 0) inv.wares[e.id] += n;
             else inv.people[e.id] += n;
         }

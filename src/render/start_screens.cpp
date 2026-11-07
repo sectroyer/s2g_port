@@ -20,6 +20,7 @@ enum : int {
     kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro,
     kWorld = 30, kWorldStart = 31,
     kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
+    kModeItem = 360, kScenario = 370, kAlliances, kStock, kExploration, kStartPos, kMapOk, kMapBack, kMapUp, kMapDown,
 };
 
 std::string gameText(const TextArchive* t, int i) {
@@ -110,6 +111,7 @@ void StartScreens::loadMaps() {
             m.path = path;
             m.group = group;
             for (std::size_t i = 10; i < 34 && d[i]; ++i) m.title += static_cast<char>(d[i]);
+            for (std::size_t i = 36; i < 56 && d[i]; ++i) m.author += static_cast<char>(d[i]);
             // The dimensions at 2342 are the reliable ones (see docs/formats/map.md).
             m.width = d[2348] | d[2349] << 8;
             m.height = d[2350] | d[2351] << 8;
@@ -132,12 +134,229 @@ std::vector<int> StartScreens::mapsShown() const {
     return v;
 }
 
-// A map's players, each with a leader of the map's nation for it.
+// A map's players, each with a leader of the map's nation for it; the
+// first is the human player, the others computers.
 void StartScreens::pickMap(int i) {
     selectedMap_ = i;
     const MapEntry& m = maps_[static_cast<std::size_t>(i)];
     inGame_ = m.hasPlayer;
-    for (std::size_t p = 0; p < 7; ++p) leaders_[p] = 3 * m.nation[p] + static_cast<int>(p % 3);
+    for (std::size_t p = 0; p < 7; ++p) leaders_[p] = 3 * m.nation[p] + static_cast<int>(p % 3), modes_[p] = p == 0 ? 0 : 2;
+}
+
+namespace {
+// The leaders' portraits (IO.DAT 233 + n, as the statistics show them).
+constexpr int kPortrait[12] = {30, 18, 19, 28, 23, 22, 21, 20, 27, 25, 29, 24};
+// The map choice window (title 359), 213 x 278, centred on the picture.
+constexpr SDL_FRect kMapWin{(640 - 213) / 2.0f, (480 - 278) / 2.0f, 213, 278};
+constexpr float kMapRow = 11;
+constexpr int kMapRows = 15;
+SDL_FRect inMapWin(SDL_FRect r) { return {kMapWin.x + r.x, kMapWin.y + r.y, r.w, r.h}; }
+}  // namespace
+
+// The game's setup screen: per player row y 90 + 30 i the colour (30, 20 x
+// 20), "Player n" (50, 100 wide), in game (155, 40 x 20: io014 / io022),
+// the leader (230, 130 wide) with the portrait (375 / 385, 36 x 47, 14
+// higher), the mode (440, 100 wide: a button for the first two players);
+// the options in three columns (x 40, 230, 420; 170 wide): scenario and
+// alliances, goal and wares, exploration and start position (labels at y
+// 320 and 360, buttons at 340 and 380); start (40, 414) and back (420, 414).
+std::vector<StartScreens::Item> StartScreens::freeGameItems() const {
+    std::vector<Item> v;
+    if (mapWindow_) {
+        v.push_back({inMapWin({114, 25, 83, 20}), kMapGroup + 2});  // own maps (575)
+        v.push_back({inMapWin({114, 47, 83, 20}), kMapGroup + 0});  // old maps (576)
+        v.push_back({inMapWin({114, 69, 83, 20}), kMapGroup + 1});  // new maps (577)
+        v.push_back({inMapWin({114, 133, 83, 30}), kMapOk});
+        v.push_back({inMapWin({114, 165, 83, 30}), kMapBack});
+        v.push_back({inMapWin({94, 25, 16, 16}), kMapUp});
+        v.push_back({inMapWin({94, 181, 16, 16}), kMapDown});
+        const std::vector<int> shown = mapsShown();
+        for (int r = 0; r < kMapRows && mapTop_ + r < static_cast<int>(shown.size()); ++r)
+            v.push_back({inMapWin({16, 25 + kMapRow * static_cast<float>(r), 74, kMapRow}), kMapItem + shown[static_cast<std::size_t>(mapTop_ + r)]});
+        return v;
+    }
+    const int players = maps_.empty() ? 0 : maps_[static_cast<std::size_t>(selectedMap_)].players;
+    for (int p = 0; p < std::min(players, 7); ++p) {
+        const float y = 90 + 30.0f * static_cast<float>(p);
+        v.push_back({{155, y, 40, 20}, kPlayerItem + p});
+        if (!inGame_[static_cast<std::size_t>(p)]) continue;
+        v.push_back({{230, y, 130, 20}, kLeaderItem + p});
+        if (p < 2) v.push_back({{440, y, 100, 20}, kModeItem + p});
+    }
+    v.push_back({{40, 340, 170, 20}, kScenario});
+    v.push_back({{40, 380, 170, 20}, kAlliances});
+    v.push_back({{230, 340, 170, 20}, kObjective});
+    v.push_back({{230, 380, 170, 20}, kStock});
+    v.push_back({{420, 340, 170, 20}, kExploration});
+    v.push_back({{420, 380, 170, 20}, kStartPos});
+    v.push_back({{40, 414, 170, 20}, kStart});
+    v.push_back({{420, 414, 170, 20}, kBack});
+    return v;
+}
+
+void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
+    // Drawn in the picture's pixels: the UI scaled as the picture is.
+    const float k = std::min(sw / 640.0f, sh / 480.0f), ox = (sw - 640 * k) / 2 / k, oy = (sh - 480 * k) / 2 / k;
+    const float old = ui.scale();
+    ui.setScale(old * k);
+    auto at = [&](SDL_FRect r) { return SDL_FRect{ox + r.x, oy + r.y, r.w, r.h}; };
+    auto centred = [&](SDL_FRect r, const std::string& t, Ui::FontSize f = Ui::FontSize::Normal) {
+        const SDL_FRect a = at(r);
+        ui.text(a.x + (a.w - ui.textWidth(t, f)) / 2, a.y + (a.h - (f == Ui::FontSize::Large ? 14.0f : 11.0f)) / 2, t, f);
+    };
+    centred({70, 20, 500, 20}, gameText(texts, 348), Ui::FontSize::Large);
+    centred({100, 70, 150, 20}, gameText(texts, 350));
+    centred({230, 70, 130, 20}, gameText(texts, 351));
+    centred({440, 70, 100, 20}, gameText(texts, 352));
+    const MapEntry* m = maps_.empty() ? nullptr : &maps_[static_cast<std::size_t>(selectedMap_)];
+    for (int p = 0; m && p < std::min(m->players, 7); ++p) {
+        const float y = 90 + 30.0f * static_cast<float>(p);
+        // The player's colour from the picture's own palette (129 + 4 p).
+        if (auto pal = palettes_.find(15); pal != palettes_.end()) {
+            const Rgb c = pal->second.colors[static_cast<std::size_t>(129 + 4 * p)];
+            const SDL_FRect r = at({30, y, 20, 20}), d{r.x * ui.scale(), r.y * ui.scale(), r.w * ui.scale(), r.h * ui.scale()};
+            SDL_SetRenderDrawColor(renderer_, c.r, c.g, c.b, 255);
+            SDL_RenderFillRect(renderer_, &d);
+        } else ui.fill(at({30, y, 20, 20}), 129 + 4 * p);
+        centred({50, y, 100, 20}, withNumber(gameText(texts, 349), p + 1));
+        if (!inGame_[static_cast<std::size_t>(p)]) continue;
+        const int l = leaders_[static_cast<std::size_t>(p)];
+        if (l >= 0 && l < 12) ui.ioIcon(233 + kPortrait[l], at({375 + 10.0f * static_cast<float>(p & 1), y - 14, 36, 47}));
+        if (p >= 2) centred({440, y, 100, 20}, gameText(names, 170 + modes_[static_cast<std::size_t>(p)]));
+    }
+    auto label = [&](int id) -> std::string {
+        if (id >= kPlayerItem && id < kPlayerItem + 7) return {};
+        if (id >= kLeaderItem && id < kLeaderItem + 7) return gameText(names, 250 + leaders_[static_cast<std::size_t>(id - kLeaderItem)]);
+        if (id >= kModeItem && id < kModeItem + 7) return gameText(names, 170 + modes_[static_cast<std::size_t>(id - kModeItem)]);
+        switch (id) {
+            case kScenario: return m ? "'" + m->title + "'" : std::string{};
+            case kAlliances: return gameText(texts, 430 + alliances_);
+            case kObjective: return gameText(texts, 385 + objective_);
+            case kStock: return gameText(texts, 426 + stockLevel_);
+            case kExploration: return gameText(texts, exploration_ ? 418 : 419);
+            case kStartPos: return gameText(texts, inOrder_ ? 420 : 421);
+            case kStart: return gameText(texts, 353);
+            case kBack: return gameText(texts, 354);
+            default: return {};
+        }
+    };
+    const std::vector<Item> items = freeGameItems();
+    if (!mapWindow_)
+        for (const Item& it : items) {
+            const int back = it.id == kStart ? kBackGreen : it.id == kBack ? kBackRed : kBackStone;
+            ui.button(at(it.r), back);
+            if (it.id >= kPlayerItem && it.id < kPlayerItem + 7) ui.ioIcon(inGame_[static_cast<std::size_t>(it.id - kPlayerItem)] ? 32 : 40, at(it.r));
+            else centred(it.r, label(it.id));
+        }
+    if (!mapWindow_) {
+        static constexpr std::array<std::pair<SDL_FRect, int>, 6> kLabels = {{{{40, 320, 170, 20}, 357}, {{40, 360, 170, 20}, 429},
+                                                                             {{230, 320, 170, 20}, 384}, {{230, 360, 170, 20}, 425},
+                                                                             {{420, 320, 170, 20}, 423}, {{420, 360, 170, 20}, 424}}};
+        for (const auto& [r, t] : kLabels) centred(r, gameText(texts, t));
+    } else {
+        // The map choice: the list of the tab's maps on the left with its
+        // scroll buttons, the tabs, Ok and back on the right, the chosen
+        // map's name, author, size and players below.
+        const SDL_FRect f = at(kMapWin);
+        ui.window(f, gameText(texts, 359));
+        const std::vector<int> shown = mapsShown();
+        for (const Item& it : items) {
+            const SDL_FRect r = at(it.r);
+            if (it.id >= kMapItem) {
+                const int i = it.id - kMapItem;
+                if (i == selectedMap_) ui.fill(r, 0x4C);
+                const std::string& t = maps_[static_cast<std::size_t>(i)].title;
+                ui.text(r.x + 2, r.y + 1, t, Ui::FontSize::Small);
+                continue;
+            }
+            const bool tab = it.id >= kMapGroup && it.id < kMapGroup + 3;
+            ui.button(r, kBackStone, tab && it.id - kMapGroup == mapGroup_);
+            static constexpr int kTabText[3] = {576, 577, 575};
+            if (tab) centred(it.r, gameText(texts, kTabText[it.id - kMapGroup]));
+            else if (it.id == kMapOk) centred(it.r, gameText(texts, 382));
+            else if (it.id == kMapBack) centred(it.r, gameText(texts, 383));
+            else ui.ioIcon(it.id == kMapUp ? 38 : 39, r);
+        }
+        if (m) {
+            std::string size = gameText(texts, 380);
+            char buf[64];
+            std::snprintf(buf, sizeof buf, "(%d x %d) - %d", m->width, m->height, m->players);
+            if (auto p = size.rfind("%d"); p != std::string::npos) size = buf + size.substr(p + 2);
+            const std::string lines[3] = {m->title, gameText(texts, 578) + ": " + m->author, size};
+            for (int i = 0; i < 3; ++i) {
+                const SDL_FRect r = at(inMapWin({16, 197 + 15.0f * static_cast<float>(i), 181, 15}));
+                ui.text(r.x, r.y + 2, lines[i], Ui::FontSize::Small);
+            }
+        }
+    }
+    ui.setScale(old);
+}
+
+std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y) {
+    for (const Item& it : freeGameItems()) {
+        if (!hit(it.r, x, y)) continue;
+        const int id = it.id;
+        if (mapWindow_) {
+            const int n = static_cast<int>(mapsShown().size());
+            if (id >= kMapItem) pickMap(id - kMapItem);
+            else if (id >= kMapGroup && id < kMapGroup + 3) mapGroup_ = id - kMapGroup, mapTop_ = 0;
+            else if (id == kMapUp) mapTop_ = std::max(0, mapTop_ - 1);
+            else if (id == kMapDown) mapTop_ = std::max(0, std::min(mapTop_ + 1, n - kMapRows));
+            else if (id == kMapOk) mapWindow_ = false;
+            else if (id == kMapBack) {
+                mapWindow_ = false;
+                if (mapBefore_ != selectedMap_) pickMap(mapBefore_);
+                mapGroup_ = maps_[static_cast<std::size_t>(selectedMap_)].group;
+            }
+            return std::nullopt;
+        }
+        if (id >= kPlayerItem && id < kPlayerItem + 7) {
+            const int p = id - kPlayerItem;
+            const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
+            // The human player stays; a player the map has no headquarters for cannot play.
+            if (p != 0 && m.hasPlayer[static_cast<std::size_t>(p)]) inGame_[static_cast<std::size_t>(p)] = !inGame_[static_cast<std::size_t>(p)];
+            return std::nullopt;
+        }
+        if (id >= kLeaderItem && id < kLeaderItem + 7) {
+            auto& l = leaders_[static_cast<std::size_t>(id - kLeaderItem)];
+            l = (l + 1) % 12;
+            return std::nullopt;
+        }
+        // (The second player's mode: the game's split screen; the port plays it by the computer.)
+        if (id >= kModeItem && id < kModeItem + 7) return std::nullopt;
+        switch (id) {
+            case kScenario:
+                if (maps_.empty()) return std::nullopt;
+                mapWindow_ = true, mapBefore_ = selectedMap_, mapGroup_ = maps_[static_cast<std::size_t>(selectedMap_)].group;
+                {
+                    const std::vector<int> shown = mapsShown();
+                    const auto at = std::find(shown.begin(), shown.end(), selectedMap_);
+                    mapTop_ = std::max(0, static_cast<int>(at - shown.begin()) - kMapRows / 2);
+                }
+                return std::nullopt;
+            case kAlliances: alliances_ = (alliances_ + 1) % 3; return std::nullopt;
+            case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
+            case kStock: stockLevel_ = (stockLevel_ + 1) % 3; return std::nullopt;
+            case kExploration: exploration_ = !exploration_; return std::nullopt;
+            case kStartPos: inOrder_ = !inOrder_; return std::nullopt;
+            case kBack: screen_ = Screen::Main; return std::nullopt;
+            case kStart: {
+                if (maps_.empty()) return std::nullopt;
+                Action a = actionOf(Action::Kind::FreeGame);
+                a.map = maps_[static_cast<std::size_t>(selectedMap_)].path;
+                a.players = inGame_;
+                a.objective = objective_;
+                a.leaders = leaders_;
+                a.alliances = alliances_;
+                a.startGoods = stockLevel_ == 0 ? 1 : 2 * stockLevel_;
+                a.exploration = exploration_;
+                a.randomStart = !inOrder_;
+                return a;
+            }
+            default: return std::nullopt;
+        }
+    }
+    return std::nullopt;
 }
 
 // The world campaign's continents (the game's table): the three it borders
@@ -244,6 +463,7 @@ SDL_Texture* StartScreens::picture(int number) {
                 rgba[4 * i] = c.r, rgba[4 * i + 1] = c.g, rgba[4 * i + 2] = c.b, rgba[4 * i + 3] = 255;
             }
             tex = createRgbaTexture(renderer_, img.width, img.height, rgba);
+            palettes_[number] = *img.palette;
         }
     } catch (...) {
     }
@@ -300,57 +520,7 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
             b.push_back({{cx, y + kButtonH + 6, kButtonW, kButtonH}, 354, {}, kBack});
             break;
         }
-        case Screen::FreeGame: {
-            // Maps in two columns on the left, players on the right.
-            const float colW = 170, rowH = 14, x0 = std::max(8.0f, sw / 2 - 2 * colW - 30), y0 = std::max(8.0f, sh / 2 - 170);
-            const int perColumn = 20, perPage = 2 * perColumn;
-            // The lists (ONGAME.ENG 576 old maps, 577 new maps, 575 own maps).
-            static constexpr int kGroupText[3] = {576, 577, 575};
-            for (int g = 0; g < 3; ++g) {
-                Button tab{{x0 + static_cast<float>(g) * (colW * 2 / 3 + 3), y0 - kButtonH - 6, colW * 2 / 3, kButtonH}, kGroupText[g], {}, kMapGroup + g};
-                tab.selected = g == mapGroup_;
-                b.push_back(tab);
-            }
-            const std::vector<int> shown = mapsShown();
-            const int pages = std::max(1, (static_cast<int>(shown.size()) + perPage - 1) / perPage);
-            const int page = std::clamp(mapPage_, 0, pages - 1);
-            for (int k = page * perPage; k < std::min(static_cast<int>(shown.size()), (page + 1) * perPage); ++k) {
-                const int i = shown[static_cast<std::size_t>(k)], at = k - page * perPage;
-                const float x = x0 + static_cast<float>(at / perColumn) * (colW + 4);
-                const float y = y0 + static_cast<float>(at % perColumn) * rowH;
-                Button bt{{x, y, colW, rowH - 1}, -1, maps_[static_cast<std::size_t>(i)].title, kMapItem + i};
-                bt.selected = i == selectedMap_;
-                b.push_back(bt);
-            }
-            if (pages > 1) {
-                Button prev{{x0, y0 + perColumn * rowH + 4, 60, kButtonH}, -1, "<", kMapPrev};
-                prev.enabled = page > 0;
-                Button next{{x0 + 2 * colW + 4 - 60, y0 + perColumn * rowH + 4, 60, kButtonH}, -1, ">", kMapNext};
-                next.enabled = page + 1 < pages;
-                b.push_back(prev);
-                b.push_back(next);
-            }
-            const float px = x0 + 2 * (colW + 4) + 16;
-            float y = y0;
-            if (!maps_.empty()) {
-                const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
-                for (int p = 0; p < 7; ++p) {
-                    if (!m.hasPlayer[static_cast<std::size_t>(p)]) continue;
-                    Button bt{{px, y, 96, kButtonH}, -1, {}, kPlayerItem + p};
-                    bt.selected = inGame_[static_cast<std::size_t>(p)];
-                    bt.enabled = p != 0;  // player 0 is the human player
-                    b.push_back(bt);
-                    Button lead{{px + 100, y, 100, kButtonH}, -1, {}, kLeaderItem + p};
-                    lead.selected = inGame_[static_cast<std::size_t>(p)];
-                    b.push_back(lead);
-                    y += kButtonH + 4;
-                }
-            }
-            b.push_back({{px, y + 8, 200, kButtonH}, -1, {}, kObjective});
-            b.push_back({{px, y0 + 20 * rowH - 2 * kButtonH - 8, 200, kButtonH}, 353, {}, kStart});
-            b.push_back({{px, y0 + 20 * rowH - kButtonH, 200, kButtonH}, 354, {}, kBack});
-            break;
-        }
+        case Screen::FreeGame: break;  // drawFreeGame
     }
     return b;
 }
@@ -418,6 +588,10 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
             SDL_RenderTexture(renderer_, worldTex_, nullptr, &dst);
         }
     }
+    if (screen_ == Screen::FreeGame) {
+        drawFreeGame(ui, texts, names, sw, sh);
+        return;
+    }
     const int titles[] = {0, 340, 394, 348, 0, 394};
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
@@ -450,14 +624,6 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         const float ty = screen_ == Screen::Main ? (bt.r.h - 14) / 2 : small ? 2 : 5;
         ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + ty, label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
     }
-    if (screen_ == Screen::FreeGame && !maps_.empty()) {
-        const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
-        std::string info = gameText(texts, 380);
-        char buf[96];
-        std::snprintf(buf, sizeof buf, "(%d x %d) - %d", m.width, m.height, m.players);
-        if (auto p = info.find("%d"); p != std::string::npos) info = buf + std::string(" ") + info.substr(info.rfind("%d") + 2);
-        ui.text((sw - ui.textWidth(info)) / 2, sh - 40, m.title + " " + info);
-    }
 }
 
 std::optional<StartScreens::Action> StartScreens::click(float x, float y, float sw, float sh) {
@@ -468,6 +634,11 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
     if (screen_ == Screen::Credits) {
         if (++creditPage_ >= static_cast<int>(creditPages_.size())) screen_ = Screen::Main;
         return std::nullopt;
+    }
+    if (screen_ == Screen::FreeGame) {
+        // In the picture's pixels.
+        const float k = std::min(sw / 640.0f, sh / 480.0f);
+        return clickFreeGame((x - (sw - 640 * k) / 2) / k, (y - (sh - 480 * k) / 2) / k);
     }
     if (screen_ == Screen::World) {
         // A continent on the map: chosen when it is open.

@@ -57,6 +57,7 @@
 #include "formats/xmidi.h"
 #include "render/ui.h"
 
+#include <random>
 #include <atomic>
 #include <thread>
 #include <SDL3/SDL.h>
@@ -178,6 +179,11 @@ struct App {
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
     int fogPlayer = -1;
+    // Unlimited play's options for the next game set up (see StartScreens::Action).
+    struct FreeSetup {
+        int alliances = 0, startGoods = 2;
+        bool exploration = true, randomStart = false;
+    } freeSetup;
     std::uint64_t frame = 0;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
     bool showSites = false;                // the menu bar's house: building sites shown (clicks as usual)
@@ -238,7 +244,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -749,6 +755,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->startScreen > 0) {
         openStartMenu(*app);
         if (opts->startScreen == 7) app->start->showChapterEnd(3);  // the end of chapter 4
+        else if (opts->startScreen == 8) app->start->showMapChoice();
         else app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
@@ -973,10 +980,28 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
             auto& idx = app.map.layers[s2::MapFile::ObjectIndex];
             for (std::size_t i = 0; i < type.size(); ++i)
                 if (type[i] == 0x80 && idx[i] < 7 && !(*players)[idx[i]]) type[i] = 0, idx[i] = 0;
+            if (app.freeSetup.randomStart) {
+                // The start positions shuffled: 100 swaps of two of them, as the game does.
+                std::vector<std::size_t> at;
+                for (std::size_t i = 0; i < type.size(); ++i)
+                    if (type[i] == 0x80 && idx[i] < 7) at.push_back(i);
+                std::mt19937 rng(static_cast<std::uint32_t>(SDL_GetTicks()));
+                for (int n = 0; n < 100 && at.size() > 1; ++n) std::swap(idx[at[rng() % at.size()]], idx[at[rng() % at.size()]]);
+            }
         }
         app.landscape = s2::loadLandscape(*app.vfs, app.map.landscape);
         app.nations = s2::loadNationSprites(*app.vfs, app.map.landscape);
-        app.game = std::make_unique<s2::Game>(app.map, 1);
+        app.game = std::make_unique<s2::Game>(app.map, 1, players ? app.freeSetup.startGoods : s2::Game::kStartGoodsFactor);
+        if (players) {
+            // Alliances: humans against computers (the human player alone here), or by nation.
+            const int mode = app.freeSetup.alliances;
+            for (int a = 0; a < 7; ++a)
+                for (int b = 0; b < 7; ++b) {
+                    if (a == b || !(*players)[static_cast<std::size_t>(a)] || !(*players)[static_cast<std::size_t>(b)]) continue;
+                    if ((mode == 1 && a != 0 && b != 0) || (mode == 2 && (app.map.nation[static_cast<std::size_t>(a)] & 3) == (app.map.nation[static_cast<std::size_t>(b)] & 3)))
+                        app.game->setAlliance(a, b);
+                }
+        }
         app.post.clear();
         app.savedAt = 0;
         app.reminded30 = app.reminded60 = false;
@@ -1009,11 +1034,13 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
         app.view->setMissionSprites(mis);
     }
     app.view->setHarbourSites([g = app.game.get()](s2::NodePos p) { return g->harbourSite(p); });
-    app.view->setViewer(0);
+    // Without exploration (unlimited play) the whole land is seen.
+    const bool fog = !players || app.freeSetup.exploration;
+    app.view->setViewer(fog ? 0 : -1);
     app.view->setZoom(zoom);
-    app.fogPlayer = 0;
+    app.fogPlayer = fog ? 0 : -1;
     app.minimap = std::make_unique<s2::Minimap>(app.renderer, app.map, app.landscape);
-    app.minimap->applyFog(app.game->world(), 0);
+    app.minimap->applyFog(app.game->world(), app.fogPlayer);
     app.ui->setMapArchive(&app.landscape.objects, &app.landscape.palette);
     app.ui->setNationArchives({&app.nations[0], &app.nations[1], &app.nations[2], &app.nations[3]});
     app.computers.clear();
@@ -1543,6 +1570,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case Kind::World: started = startContinent(*app, a->mission); break;
                     case Kind::FreeGame:
                         app->leaders = a->leaders;
+                        app->freeSetup = {a->alliances, a->startGoods, a->exploration, a->randomStart};
                         started = setupGame(*app, a->map, {}, &a->players);
                         if (started) app->game->setObjective(static_cast<s2::Game::Objective>(a->objective));
                         break;

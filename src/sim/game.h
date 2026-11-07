@@ -301,7 +301,8 @@ private:
 class Game {
 public:
 
-    Game(const MapFile& map, std::uint32_t seed);
+    // `startGoods`: the headquarters' stock factor (unlimited play: small 1, normal 2, large 4).
+    Game(const MapFile& map, std::uint32_t seed, int startGoods = kStartGoodsFactor);
     // A game saved by the original game, carried on (see game_original.cpp).
     Game(const OriginalSave& save, std::uint32_t seed);
     // The road network and the figures refer to this game's world: no copies.

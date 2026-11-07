@@ -103,13 +103,37 @@ chapters.
 The unlimited play maps are in `DATA/MAPS3` (the game's own),
 `DATA/MAPS2` (the world) and `DATA/MAPS4` (the Gold Edition's).
 
+Unlimited play's setup (348) is drawn on SETUP015 in the picture's 640 × 480
+pixels (rects x, y, w, h): the title centred in (70, 20, 500, 20) in font14;
+the headers 350 (100, 70, 150), 351 (230, 70, 130), 352 (440, 70, 100); per
+player of the map, row y = 90 + 30 i: its colour (30, y, 20 × 20; the
+picture palette's 129 + 4 i), "Player %ld" (349) in (50, y, 100), in game
+(155, y, 40 × 20: io014 a tick / io022 a cross); while in game the leader
+(230, y, 130 × 20, NAMES 250 + leader; a click takes the next) with the
+portrait (375 + 10 (i & 1), y − 14, 36 × 47) and the mode (440, y, 100:
+NAMES 170 + mode, 0 human, 2 computer; a button for the first two players,
+text for the others). The options, 170 wide in three columns at x 40, 230,
+420, labels at y 320 and 360, buttons at 340 and 380: scenario 357 (the
+map's name in quotes: opens the map choice) and alliances 429 (430 each for
+himself, 431 humans against computers, 432 by nation: players of the same
+nation are allied); goal 384 (385..387) and wares in the headquarters 425
+(426 small, 427 normal, 428 large: the start stock × 1, 2, 4); exploration
+423 (418 on, 419 off: the whole land seen) and start position 424 (420 in
+order, 421 random: the headquarters' places swapped 100 times at random).
+Start 353 (40, 414, 170 × 20, green) and back 354 (420, 414, red); below
+them the game shows DOS memory lines (566..568), which the port leaves out.
+The map choice (359) is a 213 × 278 window over it: the tab's maps listed at
+(16, 25) 74 × 172 with a scroll bar at (94, 25), the tabs 575 own, 576 old,
+577 new maps at (114, 25 / 47 / 69) 20 high, Ok 382 (114, 133) and back 383
+(114, 165) 30 high, the chosen map's lines from (16, 197) 15 apart (name,
+author 578, size and players 380). *In the port* the second player's mode
+stays the computer (the game's second human plays on a split screen).
+
 *In the port:* the title (click to go on), the main menu (campaign,
 continue, load the quick save, unlimited play, quit), the campaign's
-chapters (the open ones can be played) and unlimited play (a map and its
-players and each player's leader (NAMES.ENG 250..261: three per nation,
-Romans, Vikings, Japanese, Africans; the leader sets the nation and the
-computer player's difficulty); player 1 is the human player, the others
-computer players; and
+chapters (the open ones can be played) and unlimited play as above (each
+player's leader, NAMES.ENG 250..261: three per nation, Romans, Vikings,
+Japanese, Africans, sets the nation and the computer player's difficulty;
 the objective, see [../rules/objectives.md](../rules/objectives.md)). Esc
 in a game opens the main menu. The credits (346): pages of `DATA/TXT2/CREDITnn.ENG` (plain text, one
 line per line) on picture 990, the first pages with the person's photo
