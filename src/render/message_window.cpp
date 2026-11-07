@@ -69,16 +69,27 @@ void MessageWindow::draw(Ui& ui, const TextArchive& texts, const TextArchive* on
         if (y > f.y + f.h - 70) break;
         ui.text(f.x + 20, y, l), y += kLine;
     }
-    const SDL_FRect b = continueButton(f);
+    const SDL_FRect b = continueButton(f, m.final);
     ui.button(b, 0);
     const std::string label = ongame ? textAt(*ongame, 144) : std::string("OK");
     ui.text(b.x + (b.w - ui.textWidth(label)) / 2, b.y + 4, label);
+    if (m.final) {
+        const SDL_FRect e = endButton(f);
+        ui.button(e, 2);  // red
+        const std::string end = ongame ? textAt(*ongame, 145) : std::string("End");
+        ui.text(e.x + (e.w - ui.textWidth(end)) / 2, e.y + 4, end);
+    }
 }
 
 bool MessageWindow::click(float x, float y, float sw, float sh) {
     if (queue_.empty()) return false;
-    const SDL_FRect b = continueButton(frame(sw, sh));
+    const bool final = queue_.front().final;
+    const SDL_FRect b = continueButton(frame(sw, sh), final);
     if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) pop();
+    else if (final) {
+        const SDL_FRect e = endButton(frame(sw, sh));
+        if (x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h) pop(), end_ = true;
+    }
     return true;
 }
 

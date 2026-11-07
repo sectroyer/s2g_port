@@ -214,7 +214,7 @@ void Game::checkMission() {
         if (!missionEventDone(*e)) continue;
         if (e->textA != -1) {
             if (open) continue;
-            missionMessages_.push_back({e->textA, e->textB});
+            missionMessages_.push_back({e->textA, e->textB, e->type == MissionEvent::End && e->final});
             open = true;
         }
         for (u8 t : e->enable)

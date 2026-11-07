@@ -253,10 +253,12 @@ bottom; with a gate, *Continue* and *Enter gate* (145) side by side
 is 500×300.
 
 
-The diary has two more forms in the game: 500 × 300 without the picture,
-and Continue with a second button "Enter gate" (145). A mission event never
-asks for them (the event's field for it is set by no script command), so
-mission messages always come in the large form with Continue alone.
+The diary has one more form in the game, 500 × 300 without the picture,
+which missions do not use. The message of a mission's winning event has
+*Continue* with a second button, red: *Enter gate* (145; "Zakończ" in the
+Polish texts). *Continue* goes on playing the conquered land; *Enter gate*
+ends the chapter (the campaign comes up). The next chapters are open
+either way.
 
 ## The activity window
 

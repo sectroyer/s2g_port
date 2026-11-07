@@ -2286,12 +2286,16 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
     app->messages.draw(*app->ui, app->missionTexts, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
-    // A mission won opens up the next ones, and the campaign window comes up.
+    // A mission won opens up the next ones; the campaign window comes up when
+    // the player ends the chapter (the winning message's End), else the game
+    // goes on, as in the game.
     if (app->game->mission().won && !app->wonNoted && !app->messages.isOpen()) {
         app->wonNoted = true;
         for (s2::u16 m : app->game->mission().unlocked)
             if (m < app->progress.open.size()) app->progress.open[m] = true;
         app->progress.save(userFile("campaign.dat"));
+    }
+    if (app->messages.takeEnd()) {
         fillCampaign(*app);
         app->campaign.open();
     }

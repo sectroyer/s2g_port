@@ -56,6 +56,7 @@ struct MissionState {
 // file, followed by its goal (text textA + 1); `textB` numbers the goal.
 struct MissionMessage {
     int textA = -1, textB = -1;
+    bool final = false;  // the winning event's: Continue or End (the chapter)
 };
 
 }  // namespace s2
