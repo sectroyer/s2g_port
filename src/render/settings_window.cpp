@@ -94,6 +94,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
     const SDL_FRect f = frame(sw, sh);
     const Layout& l = kLayout[static_cast<int>(page_)];
     ui.window(f, gameName(texts, static_cast<std::size_t>(l.title)), this);
+    if (page_ != Page::Military) ui.stripes(f);  // the game's distribution, transport and tools
     ui.helpButtonAt(in(f, l.helpButton), l.help);
     iconButton(ui, in(f, l.defaultButton), kIconDefault, gameName(texts, kTipDefault));
     switch (page_) {

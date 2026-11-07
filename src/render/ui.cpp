@@ -100,6 +100,10 @@ void Ui::screenFrame(float w, float h) {
     if (const Tex* t = resource("dskbobur")) blit(t, w - static_cast<float>(t->w), h - static_cast<float>(t->h));
 }
 
+void Ui::stripes(SDL_FRect o) {
+    tile(tex(assets_.io, 5), {o.x + kSideWidth, o.y + kTitleHeight, o.w - 2 * kSideWidth, o.h - kTitleHeight - kBottomHeight});
+}
+
 // Repeats `t` over `r`, cutting the last row and column.
 void Ui::tile(const Tex* t, SDL_FRect r) {
     if (!t || t->w <= 0 || t->h <= 0) return;

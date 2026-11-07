@@ -61,6 +61,10 @@ public:
     // A window frame with title bar (and its close button on the left);
     // `outer` in unscaled UI pixels. Returns the client area.
     SDL_FRect window(SDL_FRect outer, std::string_view gameTitle, Movable* movable = nullptr);
+    // The green striped background (IO back_05) some of the game's windows
+    // have over the whole client area: the main selection, distribution,
+    // tools, transport and game over.
+    void stripes(SDL_FRect outer);
     // Moving windows: the title bars drawn this frame are handles; a press
     // on one (not on the close button) picks its window up, motion moves it.
     void beginFrame() { handles_.clear(), helpButtons_.clear(); }

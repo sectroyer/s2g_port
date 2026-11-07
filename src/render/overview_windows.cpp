@@ -58,6 +58,7 @@ void MainMenuWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) 
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 175), this);
+    ui.stripes(f);
     for (int i = 0; i < static_cast<int>(kMenuButtons.size()); ++i) {
         SDL_FRect r = button(f, i);
         ui.button(r, kBackGreen);
@@ -393,6 +394,7 @@ void GameOverWindow::draw(Ui& ui, const Game& game, const std::array<int, 7>& le
     if (!open_) return;
     const SDL_FRect f = frame(sw, sh);
     ui.window(f, gameText(texts, 561), this);
+    ui.stripes(f);
     auto centred = [&](float y, const std::string& t) { ui.text(f.x + (f.w - ui.textWidth(t)) / 2, y, t); };
     if (message_ >= 0) {
         centred(f.y + 44, gameText(texts, static_cast<std::size_t>(message_)));
