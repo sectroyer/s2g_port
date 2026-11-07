@@ -150,8 +150,8 @@ private:
     void loadWorld();
     void buildWorld();
     bool open(int continent) const;
-    int continentAt(float x, float y, float sw) const;
-    SDL_FRect worldRect(float sw) const;
+    int continentAt(float x, float y, float sw, float sh) const;
+    SDL_FRect worldRect(float sw, float sh) const;
     std::array<bool, kContinents> conquered_{};
     int continent_ = -1;
     bool worldLoaded_ = false, worldDirty_ = true;

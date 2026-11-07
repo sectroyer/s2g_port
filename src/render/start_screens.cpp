@@ -13,7 +13,7 @@ namespace s2 {
 namespace {
 
 constexpr int kBackGreen = 6, kBackStone = 0, kBackRed = 2;  // the game's menu buttons (IO.DAT pairs)
-constexpr float kButtonW = 300, kButtonH = 22;
+constexpr float kButtonH = 22;
 
 // Button ids.
 enum : int {
@@ -55,6 +55,8 @@ StartScreens::~StartScreens() {
 
 void StartScreens::show(Screen s) {
     screen_ = s;
+    // The world campaign always has a continent chosen (the last one, Europe at first).
+    if (s == Screen::World && (continent_ < 0 || !open(continent_))) continent_ = 0, worldDirty_ = true;
     if (s == Screen::FreeGame && maps_.empty()) loadMaps();
     if (s == Screen::Credits) {
         if (creditPages_.empty()) loadCredits();
@@ -363,18 +365,19 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
 struct Continent {
     std::array<int, 3> neighbours;
     const char* map;
-    int x, y;  // a point inside it on WORLD.LBM
+    int x, y;    // a point inside it on WORLD.LBM: the marker of the chosen one (IO iobob_03)
+    int cx, cy;  // where a conquered one has its castle (IO iobob_04)
 };
 constexpr std::array<Continent, StartScreens::kContinents> kContinentTable = {{
-    {{1, 4, 6}, "EUROPE.WLD", 242, 96},
-    {{0, 7, -1}, "AFRICA.WLD", 243, 187},
-    {{4, 3, -1}, "NAMERICA.WLD", 63, 80},
-    {{2, -1, -1}, "SAMERICA.WLD", 119, 190},
-    {{2, 0, -1}, "GREEN.WLD", 164, 47},
-    {{7, 8, -1}, "AUSTRA.WLD", 429, 262},
-    {{0, 8, 7}, "NASIA.WLD", 366, 79},
-    {{1, 6, 5}, "SASIA.WLD", 361, 142},
-    {{6, 5, -1}, "JAPAN.WLD", 467, 149},
+    {{1, 4, 6}, "EUROPE.WLD", 242, 96, 262, 94},
+    {{0, 7, -1}, "AFRICA.WLD", 243, 187, 223, 158},
+    {{4, 3, -1}, "NAMERICA.WLD", 63, 80, 55, 67},
+    {{2, -1, -1}, "SAMERICA.WLD", 119, 190, 120, 202},
+    {{2, 0, -1}, "GREEN.WLD", 164, 47, 174, 25},
+    {{7, 8, -1}, "AUSTRA.WLD", 429, 262, 460, 262},
+    {{0, 8, 7}, "NASIA.WLD", 366, 79, 403, 80},
+    {{1, 6, 5}, "SASIA.WLD", 361, 142, 395, 142},
+    {{6, 5, -1}, "JAPAN.WLD", 467, 149, 482, 125},
 }};
 
 std::string StartScreens::continentMap(int k) { return std::string("DATA/MAPS2/") + kContinentTable[static_cast<std::size_t>(k % kContinents)].map; }
@@ -425,9 +428,6 @@ void StartScreens::buildWorld() {
         const bool sea = worldPixels_[i] == worldPixels_[0];  // the picture's key colour, as at its corner
         // Darkening may land on the key colour: a dark pixel then, not the key's red.
         Rgb col = !sea && c == worldPixels_[0] ? Rgb{16, 16, 16} : worldPalette_.colors[c];
-        auto mix = [&](Rgb t, int w) { col = {static_cast<u8>((col.r * (100 - w) + t.r * w) / 100), static_cast<u8>((col.g * (100 - w) + t.g * w) / 100), static_cast<u8>((col.b * (100 - w) + t.b * w) / 100)}; };
-        if (k >= 0 && conquered_[static_cast<std::size_t>(k)]) mix({40, 80, 220}, 35);
-        if (k >= 0 && k == continent_) mix({255, 255, 255}, 30);
         // The sea shows what is behind it.
         rgba[4 * i] = col.r, rgba[4 * i + 1] = col.g, rgba[4 * i + 2] = col.b, rgba[4 * i + 3] = sea ? 0 : 255;
     }
@@ -436,11 +436,15 @@ void StartScreens::buildWorld() {
     if (worldTex_) SDL_SetTextureBlendMode(worldTex_, SDL_BLENDMODE_BLEND);
 }
 
-SDL_FRect StartScreens::worldRect(float sw) const { return {(sw - static_cast<float>(worldW_)) / 2, 44, static_cast<float>(worldW_), static_cast<float>(worldH_)}; }
+// The world map at ((640 - w) / 2, 30) of the background picture, as the game places it.
+SDL_FRect StartScreens::worldRect(float sw, float sh) const {
+    return onPicture({(640 - static_cast<float>(worldW_)) / 2, 30, static_cast<float>(worldW_), static_cast<float>(worldH_)}, sw, sh);
+}
 
-int StartScreens::continentAt(float x, float y, float sw) const {
-    const SDL_FRect r = worldRect(sw);
-    const int px = static_cast<int>(x - r.x), py = static_cast<int>(y - r.y);
+int StartScreens::continentAt(float x, float y, float sw, float sh) const {
+    const SDL_FRect r = worldRect(sw, sh);
+    if (r.w <= 0 || r.h <= 0) return -1;
+    const int px = static_cast<int>((x - r.x) * static_cast<float>(worldW_) / r.w), py = static_cast<int>((y - r.y) * static_cast<float>(worldH_) / r.h);
     if (worldW_ == 0 || px < 0 || py < 0 || px >= worldW_ || py >= worldH_) return -1;
     const u8 m = worldMask_[static_cast<std::size_t>(py * worldW_ + px)];
     for (int k = 0; k < kContinents; ++k)
@@ -484,7 +488,6 @@ SDL_FRect StartScreens::onPicture(SDL_FRect r, float sw, float sh) {
 
 std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const {
     std::vector<Button> b;
-    const float cx = (sw - kButtonW) / 2;
     switch (screen_) {
         case Screen::None:
         case Screen::Title:
@@ -530,11 +533,11 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
             b.push_back({onPicture({220, 440, 200, 20}, sw, sh), 399, {}, kChaptersBack});
             break;
         case Screen::World: {
-            const float y = 44 + static_cast<float>(worldH_) + 12;
-            Button start{{cx, y, kButtonW, kButtonH}, 574, {}, kWorldStart};
+            // The game's: start (574) at (240, 380) and back (354) at (240, 410), 160 x 20.
+            Button start{onPicture({240, 380, 160, 20}, sw, sh), 574, {}, kWorldStart};
             start.enabled = continent_ >= 0;
             b.push_back(start);
-            b.push_back({{cx, y + kButtonH + 6, kButtonW, kButtonH}, 354, {}, kBack});
+            b.push_back({onPicture({240, 410, 160, 20}, sw, sh), 354, {}, kBack});
             break;
         }
         case Screen::FreeGame: break;  // drawFreeGame
@@ -551,10 +554,10 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::Campaign:
         case Screen::Chapters: pic = 896; break;
         case Screen::FreeGame: pic = 15; break;
-        case Screen::Credits: pic = 990; break;
+        case Screen::Credits: pic = -1; break;  // none: black, as the game's credits are
         case Screen::Options: pic = 10; break;
         case Screen::Loading: pic = loadingPicture_; break;
-        case Screen::World: pic = 896; break;
+        case Screen::World: pic = 990; break;  // the green background
         case Screen::ChapterEnd: pic = chapterDone_ >= 9 ? 895 : 896; break;
         default: break;
     }
@@ -610,17 +613,32 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         if (!worldLoaded_) loadWorld();
         if (worldDirty_) buildWorld();
         if (worldTex_) {
-            const SDL_FRect r = worldRect(sw);
+            const SDL_FRect r = worldRect(sw, sh);
             const float s = ui.scale();
             const SDL_FRect dst{r.x * s, r.y * s, r.w * s, r.h * s};
             SDL_RenderTexture(renderer_, worldTex_, nullptr, &dst);
+            // A castle (IO iobob_04) on each conquered continent, the marker
+            // (iobob_03) on the chosen one, in the picture's pixels.
+            const float k = r.w / static_cast<float>(worldW_), old = ui.scale();
+            ui.setScale(old * k);
+            const float ox = r.x / k, oy = r.y / k;
+            for (int c = 0; c < kContinents; ++c)
+                if (conquered_[static_cast<std::size_t>(c)]) {
+                    const Continent& t = kContinentTable[static_cast<std::size_t>(c)];
+                    ui.ioSprite(232, ox + static_cast<float>(t.cx), oy + static_cast<float>(t.cy));
+                }
+            if (continent_ >= 0) {
+                const Continent& t = kContinentTable[static_cast<std::size_t>(continent_)];
+                ui.ioSprite(231, ox + static_cast<float>(t.x), oy + static_cast<float>(t.y));
+            }
+            ui.setScale(old);
         }
     }
     if (screen_ == Screen::FreeGame) {
         drawFreeGame(ui, texts, names, sw, sh);
         return;
     }
-    const int titles[] = {0, 340, 394, 348, 0, 394, 0, 390, 0, 398};
+    const int titles[] = {0, 340, 394, 348, 0, 0, 0, 390, 0, 398};  // (the world campaign has none)
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
     if (screen_ == Screen::Main) {
@@ -637,7 +655,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
             const SDL_FRect r = onPicture({170, 130, 300, 20}, sw, sh);
             ui.text(r.x + (r.w - ui.textWidth(c, Ui::FontSize::Large)) / 2, r.y, c, Ui::FontSize::Large);
         }
-    } else {
+    } else if (titleText > 0) {
         ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
     }
     if (screen_ == Screen::Options) {
@@ -653,7 +671,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         const bool isMap = bt.id >= kMapItem || (bt.id >= kMapGroup && bt.id < kMapGroup + 3);
         const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
         // Quitting and going back are red, as in the game.
-        const bool red = bt.id == kQuit || bt.id == kBack || bt.id == kChaptersBack;
+        const bool red = bt.id == kQuit || bt.id == kBack || bt.id == kChaptersBack || bt.id == kWorldStart;
         ui.button(bt.r, red ? kBackRed : green ? kBackGreen : kBackStone, bt.selected);
         std::string label = bt.text >= 0 ? gameText(texts, bt.text) : bt.label;
         if (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) {
@@ -692,7 +710,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
     }
     if (screen_ == Screen::World) {
         // A continent on the map: chosen when it is open.
-        if (const int k = continentAt(x, y, sw); k >= 0) {
+        if (const int k = continentAt(x, y, sw, sh); k >= 0) {
             if (open(k)) continent_ = k, worldDirty_ = true;
             return std::nullopt;
         }
@@ -720,8 +738,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             }
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
             case kWorld:
-                screen_ = Screen::World;
-                continent_ = -1, worldDirty_ = true;
+                show(Screen::World);
                 return std::nullopt;
             case kWorldStart: {
                 if (continent_ < 0) return std::nullopt;

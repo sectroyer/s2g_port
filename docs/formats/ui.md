@@ -148,6 +148,14 @@ game" (391) at (170, 150) 300 × 20 and back (393) at (220, 440) 200 × 20.
 *In the port* the resolution button switches full screen, and the line shows
 the game's resolution nearest to the window's width.
 
+The world campaign's screen (10) is SETUP990 (the green background) with
+WORLD.LBM at ((640 − w) / 2, 30) of it, and for each continent the game's
+record (63 bytes from 0x1F9BF3): the chosen one marked with IO iobob_03 at
+its first point, every conquered one with a castle (iobob_04) at its second
+point; start (574) at (240, 380) and back (354) at (240, 410), 160 × 20,
+red. A continent is always chosen (Europe at first). No title. (The credits
+are on black, not on SETUP990.)
+
 The Roman campaign is two screens on SETUP896: the campaign (394 at (170,
 40)) names the chapter to play at (170, 130) (the last one played) with
 "choose chapter" (395) at (220, 150) 200 × 20, "play chapter" (396) at
