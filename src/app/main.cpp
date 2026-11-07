@@ -179,7 +179,8 @@ struct App {
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
     int fogPlayer = -1;
-    std::uint64_t loadingUntil = 0;  // the loading picture's end (SDL ticks)
+    std::uint64_t loadingUntil = 0;
+    bool continentWon = false;  // the world campaign's continent just won  // the loading picture's end (SDL ticks)
     // Unlimited play's options for the next game set up (see StartScreens::Action).
     struct FreeSetup {
         int alliances = 0, startGoods = 2;
@@ -245,7 +246,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options, 10 the loading picture, 11 the chapter selection; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options, 10 the loading picture, 11 the chapter selection, 12 a continent won; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -756,6 +757,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         else if (opts->startScreen == 8) app->start->showMapChoice();
         else if (opts->startScreen == 10) app->start->showLoading(app->map.landscape, -1, 0, app->map.title);
         else if (opts->startScreen == 11) app->start->show(s2::StartScreens::Screen::Chapters);
+        else if (opts->startScreen == 12) app->start->showContinentWon(false);
         else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
@@ -975,6 +977,7 @@ void fillCampaign(App& app) {
 // player 0 is a computer player (in a mission, those it names).
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players) {
     app.continent = -1;  // the world campaign sets it again
+    app.continentWon = false;
     try {
         app.view.reset();
         app.minimap.reset();
@@ -1816,7 +1819,11 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 if (app->gameOver.isOpen()) {
                     if (auto it = app->gameOver.click(ux, uy, uw, uh, &inside))
-                        if (*it == s2::GameOverWindow::Item::End) openStartMenu(*app);
+                        if (*it == s2::GameOverWindow::Item::End) {
+                            openStartMenu(*app);
+                            if (app->continentWon)
+                                app->start->showContinentWon(std::all_of(app->conquered.begin(), app->conquered.end(), [](bool c) { return c; }));
+                        }
                     break;  // the window holds the game until answered
                 }
                 if (app->saveLoad.isOpen()) {
@@ -2347,15 +2354,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
         if (app->game->over() && !app->overNoted) {
             app->overNoted = true;
-            int message = -1;
             if (app->continent >= 0 && app->game->winner() == 0) {
-                // A continent conquered (581); with all of them, the world (582).
+                // A continent conquered: kept; "End game" shows its picture (581, 582 with all of them).
                 app->conquered[static_cast<std::size_t>(app->continent)] = true;
                 saveWorld(*app);
                 app->start->setWorld(app->conquered);
-                message = std::all_of(app->conquered.begin(), app->conquered.end(), [](bool c) { return c; }) ? 582 : 581;
+                app->continentWon = true;
             }
-            app->gameOver.open(app->game->winner(), message);
+            app->gameOver.open(app->game->winner(), -1);
         }
         std::array<int, 7> overLeaders{};
         for (int p = 0; p < 7; ++p) {

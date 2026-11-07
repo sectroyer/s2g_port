@@ -558,7 +558,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::Options: pic = 10; break;
         case Screen::Loading: pic = loadingPicture_; break;
         case Screen::World: pic = 990; break;  // the green background
-        case Screen::ChapterEnd: pic = chapterDone_ >= 9 ? 895 : 896; break;
+        case Screen::ChapterEnd: pic = chapterDone_ == kWorldWon ? 666 : chapterDone_ == kContinentWon ? 667 : chapterDone_ >= 9 ? 895 : 896; break;
         default: break;
     }
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
@@ -582,9 +582,11 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
     if (screen_ == Screen::ChapterEnd) {
         // ONGAME.ENG 422 "completed chapter %d", centred in (40, 420) 560 x 40 of the picture
         // (none after the last chapter).
-        if (chapterDone_ >= 9) return;
-        std::string t = texts && texts->strings.size() > 422 && texts->strings[422] ? *texts->strings[422] : std::string{};
-        if (auto at = t.find("%d"); at != std::string::npos) t.replace(at, 2, std::to_string(chapterDone_ + 1));
+        // (The world campaign: 581 a continent ruled, 582 the world conquered.)
+        const bool world = chapterDone_ >= kContinentWon;
+        if (chapterDone_ >= 9 && !world) return;
+        std::string t = gameText(texts, world ? (chapterDone_ == kWorldWon ? 582 : 581) : 422);
+        if (auto at = t.find("%d"); at != std::string::npos && !world) t.replace(at, 2, std::to_string(chapterDone_ + 1));
         // In the picture's pixels: the UI scaled as the picture is.
         const float k = std::min(sw / 640.0f, sh / 480.0f), ox = (sw - 640 * k) / 2 / k, oy = (sh - 480 * k) / 2 / k;
         const float old = ui.scale();

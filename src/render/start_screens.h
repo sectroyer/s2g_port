@@ -64,6 +64,10 @@ public:
         show(Screen::Loading);
     }
     void showChapterEnd(int chapter) { chapterDone_ = chapter, show(Screen::ChapterEnd); }
+    // A continent of the world campaign won: its picture (SETUP667, the world SETUP666)
+    // with 581 "you rule this continent" (582 "you have conquered the world").
+    void showContinentWon(bool world) { chapterDone_ = world ? kWorldWon : kContinentWon, show(Screen::ChapterEnd); }
+    static constexpr int kContinentWon = 100, kWorldWon = 101;
     // Which of the ten campaign chapters are open.
     void setChapters(const std::array<bool, 10>& open) {
         chapters_ = open;
