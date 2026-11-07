@@ -219,7 +219,7 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
 }
 
 OriginalSave parseOriginalSave(ByteSpan world, ByteSpan control, ByteSpan transport) {
-    OriginalSave s{parseOriginalWorld(world), parseOriginalControl(control), parseOriginalTransport(transport)};
+    OriginalSave s{parseOriginalWorld(world), parseOriginalControl(control), parseOriginalTransport(transport), {}};
     if (s.transport.width != s.world.width || s.transport.height != s.world.height)
         throw std::runtime_error("saved game: the files do not belong together");
     return s;
@@ -247,6 +247,35 @@ MapFile mapFileOf(const OriginalSave& save) {
     for (u8& t : m.layers[MapFile::TerrainUsd]) t &= 0x7F;
     for (const auto& p : save.control.players) m.players += p.active;
     return m;
+}
+
+// MAILS: a u32 counter, then per player (8) a u8 "has a post"; with it a
+// u32 count and that many 28-byte letters.
+std::vector<OriginalLetter> parseOriginalMails(ByteSpan d) {
+    std::vector<OriginalLetter> out;
+    std::size_t pos = 4;
+    auto u16at = [&](std::size_t o) { return static_cast<int>(d[o] | d[o + 1] << 8); };
+    auto u32at = [&](std::size_t o) { return static_cast<u32>(d[o] | d[o + 1] << 8 | d[o + 2] << 16 | static_cast<u32>(d[o + 3]) << 24); };
+    for (int p = 0; p < 8 && pos < d.size(); ++p) {
+        if (!d[pos++]) continue;
+        if (pos + 4 > d.size()) break;
+        const u32 n = u32at(pos);
+        pos += 4;
+        for (u32 i = 0; i < n && pos + 28 <= d.size(); ++i, pos += 28) {
+            OriginalLetter l;
+            l.player = p;
+            l.category = d[pos];
+            l.kind = d[pos + 1];
+            l.time = u32at(pos + 3);
+            const int x = u16at(pos + 11), y = u16at(pos + 13);
+            if (x != 0xFFFF && y != 0xFFFF) l.x = x, l.y = y;
+            const int t = u16at(pos + 18);
+            l.buildingType = t == 0xFFFF ? -1 : t;
+            l.extra = u32at(pos + 20);
+            out.push_back(l);
+        }
+    }
+    return out;
 }
 
 }  // namespace s2

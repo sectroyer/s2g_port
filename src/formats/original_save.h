@@ -124,10 +124,22 @@ struct OriginalTransport {
 OriginalTransport parseOriginalTransport(ByteSpan data);
 
 // The files of one slot that the port reads.
+// A letter in the post (MAILS): 28 bytes, see docs/formats/original_save.md.
+struct OriginalLetter {
+    int player = 0;
+    int category = 0, kind = 0;
+    u32 time = 0;            // the game clock when it came
+    int x = -1, y = -1;      // where it is about (-1: nowhere)
+    int buildingType = -1;
+    u32 extra = 0;           // a geologist's find, a ship
+};
+std::vector<OriginalLetter> parseOriginalMails(ByteSpan mails);
+
 struct OriginalSave {
     OriginalWorld world;
     OriginalControl control;
     OriginalTransport transport;
+    std::vector<OriginalLetter> letters;
 };
 
 OriginalSave parseOriginalSave(ByteSpan world, ByteSpan control, ByteSpan transport);

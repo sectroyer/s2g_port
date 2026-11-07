@@ -159,3 +159,37 @@ TEST_CASE("original save: the world of a real saved game") {
     MESSAGE("owned nodes in the saved game: " << owned);
     CHECK(owned > 0);
 }
+
+TEST_CASE("original save: the post's letters") {
+    s2::Bytes d = {0x4C, 0, 0, 0};                 // the counter
+    d.push_back(1);                                // player 0 has a post
+    for (u8 b : {2, 0, 0, 0}) d.push_back(b);      // two letters
+    auto letter = [&](u8 kind, u32 time, u16 x, u16 y, u16 type, u8 extra) {
+        s2::Bytes l(28, 0);
+        l[0] = 1, l[1] = kind;
+        for (int i = 0; i < 4; ++i) l[static_cast<std::size_t>(3 + i)] = static_cast<u8>(time >> (8 * i));
+        l[11] = static_cast<u8>(x), l[12] = static_cast<u8>(x >> 8), l[13] = static_cast<u8>(y), l[14] = static_cast<u8>(y >> 8);
+        l[18] = static_cast<u8>(type), l[19] = static_cast<u8>(type >> 8);
+        l[20] = extra;
+        d.insert(d.end(), l.begin(), l.end());
+    };
+    letter(1, 1234, 40, 50, 0xFFFF, 3);   // a geologist's find
+    letter(15, 99999, 0xFFFF, 0xFFFF, 26, 0);  // a building lost, nowhere
+    d.push_back(0);                       // player 1: none
+    d.push_back(1);                       // player 2: one letter
+    for (u8 b : {1, 0, 0, 0}) d.push_back(b);
+    letter(24, 7, 3, 4, 28, 0);
+    const auto ls = s2::parseOriginalMails(d);
+    REQUIRE(ls.size() == 3);
+    CHECK(ls[0].player == 0);
+    CHECK(ls[0].kind == 1);
+    CHECK(ls[0].time == 1234);
+    CHECK(ls[0].x == 40);
+    CHECK(ls[0].y == 50);
+    CHECK(ls[0].buildingType == -1);
+    CHECK(ls[0].extra == 3);
+    CHECK(ls[1].x == -1);
+    CHECK(ls[1].buildingType == 26);
+    CHECK(ls[2].player == 2);
+    CHECK(ls[2].kind == 24);
+}

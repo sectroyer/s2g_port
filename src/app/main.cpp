@@ -492,6 +492,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 return w.parent_path() / n;
             };
             originalSave = s2::parseOriginalSave(readFile(w), readFile(sibling("CNTRL")), readFile(sibling("TRANS")));
+            if (fs::exists(sibling("MAILS"))) originalSave->letters = s2::parseOriginalMails(readFile(sibling("MAILS")));
             app->map = s2::mapFileOf(*originalSave);
         } else {
             app->map = s2::parseMap(app->vfs->read(mapPath));
@@ -517,6 +518,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         if (originalSave) {
             app->game = std::make_unique<s2::Game>(*originalSave, 1);
             app->savedAt = app->game->currentTick();  // reminders count from the load, as in the game
+            // The player's letters, as they were.
+            for (const s2::OriginalLetter& l : originalSave->letters)
+                if (l.player == 0 && l.kind >= 0 && l.kind <= 24) {
+                    s2::Game::Notice n{0, static_cast<s2::Game::Notice::Kind>(l.kind), -1, {std::max(0, l.x), std::max(0, l.y)}, l.buildingType};
+                    if (l.kind == s2::Game::Notice::GeologistFound) n.ship = static_cast<int>(l.extra & 0xFF);
+                    app->post.add(n, l.time);
+                }
             for (const auto& hq : app->game->headquarters())
                 if (hq.player >= 0 && hq.player < 7) app->map.hqX[static_cast<std::size_t>(hq.player)] = hq.pos.x, app->map.hqY[static_cast<std::size_t>(hq.player)] = hq.pos.y;
         } else {

@@ -112,7 +112,10 @@ human player, others the computer).
 
 ## CONTI
 
-2250 raw bytes of further game state, not decoded yet.
+2250 raw bytes: the game's table of regions (the land and sea areas of
+layer 14), 250 records of 9 bytes: u8 kind (2 water), u16 x, u16 y (a node
+of it), u32 its size in nodes. The game fills it while it floods the map
+into regions. *The port* works the regions out itself.
 
 ## TRANS
 
@@ -220,7 +223,21 @@ Per open map window: a u32, 900 bytes and 12 bytes of its state (916 bytes
 
 ## MAILS
 
-The letters waiting for the player (a list). Not decoded yet.
+The post: a u32 counter (the letters' serial numbers), then for each of
+the 8 players a u8 (1: the player has a post) and, with it, a u32 count and
+that many 28-byte letters:
+
+| offset | meaning |
+|---|---|
+| +0 | category (the post's filters) |
+| +1 | kind (the port's notices use the same numbers: 0 military building occupied, 1 a geologist's find, 15 building lost, 24 under attack ...) |
+| +3 | u32 the game clock when it came |
+| +7 | u32 its serial number |
+| +11, +13 | u16 x, y of what it is about (0xFFFF none) |
+| +15 | u16 (a flag) |
+| +17 | the building's owner |
+| +18 | u16 the building's type (0xFFFF none) |
+| +20 | the find of a geologist (u8), a ship, or for some kinds two u32 at +20 and +24 |
 
 ## COMPY
 
@@ -244,9 +261,10 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - every road gets a carrier at once (none is taken from a storehouse);
 - land is worked out again by the port's rules;
 - the game time goes on from the save's clock;
+- the player's letters are in the post again, with their times;
 - other figures under way (workers out, soldiers in the field, geologists,
-  scouts), requests, statistics, letters, windows and the computer players'
-  state are not carried over yet.
+  scouts), requests, statistics, windows and the computer players' state
+  are not carried over yet.
 
 The port's own saved games are a different format: see
 [savegame.md](savegame.md).
