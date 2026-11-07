@@ -214,7 +214,7 @@ the map around the view. A click centres the view there.
 Pointing at a button shows its name from ONGAME.ENG next to the pointer:
 building and flag windows (246 build road, 503 demolish, 506 geologist,
 507 scouts, 508 remove flag, 509 attack, 502 next page, 519 ships/boats, 535
-expedition / 552 stop it, 545 production on/off, 547 send out, 548 take no
+expedition, 545 production on/off, 547 send out, 548 take no
 more in, 553 select all), the menu bar (208 map, 175 main selection, 253
 construction aid, 179 post), the post (456..459 first ..
 last letter, 460 go to, 461 delete), the ship list (528..531, 532 go to the
@@ -365,7 +365,9 @@ Two windows ask before something cannot be undone:
 | end game | 240 × 100 | 190 "End game?" (198 "End chapter?" in a campaign mission) | (16, 24) 70 × 56 yes (io014, green, 216), (88, 24) 70 × 56 no (io022, red, 217), (160, 24) 64 × 56 save (io029, grey: the save window) |
 
 Button backs by the game's style number s: IO textures 2s, 2s + 1 (0 grey,
-1 red, 3 green). The demolish window opens from a building's window and the
+1 red, 3 green). A disabled button ignores clicks and is drawn greyed (the
+game runs its rect three times through shadow tables; *in the port* each
+colour becomes its grey). The demolish window opens from a building's window and the
 activity window; the end-game window from Alt-Q and the game menu's quit.
 *In the port* the main menu's quit leaves without asking, as in the game.
 
@@ -495,6 +497,8 @@ for every item of the page, the next time off again. A help line at (12,
 at y 65, then per rank (30 apart) its picture framed at (22, 98), held/
 wanted right-aligned at x 98, y 92, and − and + text buttons (24×24) at
 (52, 109) and (116, 109) in the window, with the rank's name as tooltip.
+On the reserve page the three store buttons are disabled; the expedition
+button is disabled while the harbour prepares one.
 
 ## Labels on the houses
 

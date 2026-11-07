@@ -71,15 +71,16 @@ public:
     static SDL_FRect closeButton(SDL_FRect outer) { return {outer.x + 10, outer.y + 2, 16, 16}; }
 
     // A raised button filled with background texture `back` (IO back_00..11,
-    // in pairs: see button()); lit while the pointer is over it.
-    void button(SDL_FRect r, int back, bool pressed = false);
+    // in pairs: see button()); lit while the pointer is over it. A disabled
+    // one is drawn grey and never lit.
+    void button(SDL_FRect r, int back, bool pressed = false, bool disabled = false);
     // The pointer in UI pixels, and whether it is over `r`.
     SDL_FPoint pointer() const;
     // A fixed pointer instead of the mouse's (for screenshots).
     void setPointer(std::optional<SDL_FPoint> p) { fixedPointer_ = p; }
     bool under(SDL_FRect r) const;
-    // A picture centred in `r`.
-    void ioIcon(int index, SDL_FRect r);
+    // A picture centred in `r`, grey on a disabled button.
+    void ioIcon(int index, SDL_FRect r, bool disabled = false);
     void buildingIcon(int nation, int gfx, SDL_FRect r);
     // A RESOURCE.DAT picture by name, top-left at (x, y); returns its size.
     SDL_FPoint resourcePicture(std::string_view name, float x, float y);
@@ -163,6 +164,8 @@ private:
     std::array<const ItemArchive*, 4> nations_{};
     const Palette* mapPalette_ = nullptr;
     std::unordered_map<std::uint64_t, Tex> cache_;
+    // The UI palette with every colour turned to its grey (disabled buttons).
+    Palette grey_{};
 };
 
 }  // namespace s2

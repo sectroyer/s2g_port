@@ -15,6 +15,9 @@ constexpr int kBack = 0;  // grey stone buttons, as the game's windows have
 constexpr int kIconDemolish = 23, kIconHelp = 225;  // io005, io207
 // The game's building windows (IO.DAT index = ioNNN + 18).
 constexpr int kIconGoTo = 107, kIconPage = 84, kIconBoatsMode = 219, kIconShipsMode = 218, kIconExpedition = 176;
+// A harbour preparing an expedition.
+bool preparing(const Game& game, const Building& b) { return b.harbour < game.harbours().size() && game.harbours()[b.harbour].expedition; }
+
 constexpr int kIconStoreOut = 211, kIconStoreNot = 212, kIconSelectAll = 223, kMarkOut = 221, kMarkNot = 222;
 constexpr int kIconWorking = 196, kIconStopped = 197;
 constexpr int kIconCoins = 227, kIconNoCoins = 226;  // io301, io300 (IO.DAT has them in 208/209's places)
@@ -176,12 +179,14 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
         bool pressed = false;
         if (bt.action == Action::StoreOut) pressed = storeMode_ == Building::kStoreOut;
         if (bt.action == Action::StoreNot) pressed = storeMode_ == Building::kStoreNot;
-        if (bt.action == Action::Expedition) pressed = b.harbour < game.harbours().size() && game.harbours()[b.harbour].expedition;
-        ui.button(bt.r, kBack, pressed);
-        int tip = bt.tip;
-        if (bt.action == Action::Expedition && pressed) tip = 552;
+        // The reserve page has no use for the store buttons: they are greyed.
+        // While an expedition is prepared its button is greyed too.
+        const bool off = (page_ == 2 && (bt.action == Action::StoreOut || bt.action == Action::StoreNot || bt.action == Action::SelectAll)) ||
+                         (bt.action == Action::Expedition && preparing(game, b));
+        ui.button(bt.r, kBack, pressed, off);
+        const int tip = bt.tip;
         if (tip >= 0) ui.tip(bt.r, gameName(texts, static_cast<std::size_t>(tip)));
-        ui.ioIcon(bt.icon, bt.r);
+        ui.ioIcon(bt.icon, bt.r, off);
     }
     if (info.category() == 2 && b.finished) {
         const std::string tip = ui.currentTip();
@@ -253,15 +258,21 @@ std::optional<InfoWindow::Action> InfoWindow::click(float x, float y, const Game
             case Action::NextPage:
                 page_ = (page_ + 1) % (b && b->type == kBuildingHeadquarters ? 3 : 2);
                 return std::nullopt;
-            case Action::StoreOut: storeMode_ = Building::kStoreOut; return std::nullopt;
-            case Action::StoreNot: storeMode_ = Building::kStoreNot; return std::nullopt;
+            case Action::StoreOut:
+                if (page_ != 2) storeMode_ = Building::kStoreOut;
+                return std::nullopt;
+            case Action::StoreNot:
+                if (page_ != 2) storeMode_ = Building::kStoreNot;
+                return std::nullopt;
             case Action::SelectAll:
                 if (page_ == 2) return std::nullopt;
                 storeAll_ = !storeAll_;
                 return Action::StoreAll;
             case Action::ShipMode:
-            case Action::Production:
-            case Action::Expedition: return bt.action;  // the window stays
+            case Action::Production: return bt.action;  // the window stays
+            case Action::Expedition:
+                if (b && preparing(game, *b)) return std::nullopt;
+                return bt.action;
             default: break;
         }
         // Help and demolish leave the window open behind what they open, as the game's do.

@@ -25,7 +25,15 @@ UiAssets loadUiAssets(const Vfs& vfs) {
     return a;
 }
 
-Ui::Ui(SDL_Renderer* renderer, const UiAssets& assets) : renderer_(renderer), assets_(assets) {}
+Ui::Ui(SDL_Renderer* renderer, const UiAssets& assets) : renderer_(renderer), assets_(assets) {
+    // The game greys a disabled button with its shadow tables; the port
+    // keeps each colour's brightness and drops its hue.
+    for (std::size_t i = 0; i < grey_.colors.size(); ++i) {
+        const Rgb c = assets_.palette.colors[i];
+        const auto y = static_cast<u8>((c.r * 30 + c.g * 59 + c.b * 11) / 100);
+        grey_.colors[i] = {y, y, y};
+    }
+}
 
 Ui::~Ui() {
     for (auto& [k, t] : cache_)
@@ -34,6 +42,7 @@ Ui::~Ui() {
 
 const Ui::Tex* Ui::tex(const ItemArchive& a, std::size_t index, int color, const Palette* pal) {
     std::uint64_t key = reinterpret_cast<std::uintptr_t>(&a) * 31 + index * 1024 + static_cast<std::uint64_t>(color);
+    if (pal == &grey_) key ^= std::uint64_t{1} << 63;
     auto it = cache_.find(key);
     if (it == cache_.end()) {
         Tex t;
@@ -140,12 +149,12 @@ bool Ui::under(SDL_FRect r) const {
     return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
 
-void Ui::button(SDL_FRect r, int back, bool pressed) {
+void Ui::button(SDL_FRect r, int back, bool pressed, bool disabled) {
     // The backgrounds come in pairs (IO.DAT 0..11): the even one lit, for a
     // button under the pointer, the odd one as usual. A pressed (chosen)
     // button does not light up.
     const int lit = back & ~1;
-    tile(tex(assets_.io, static_cast<std::size_t>(!pressed && under(r) ? lit : lit + 1)), r);
+    tile(tex(assets_.io, static_cast<std::size_t>(!pressed && !disabled && under(r) ? lit : lit + 1), 128, disabled ? &grey_ : nullptr), r);
     // Bevel: light top and left, dark bottom and right (swapped when pressed).
     auto line = [&](float x0, float y0, float x1, float y1, bool light) {
         SDL_SetRenderDrawColor(renderer_, light ? 230 : 40, light ? 220 : 35, light ? 180 : 30, 255);
@@ -182,8 +191,8 @@ SDL_FPoint Ui::ioSize(int index) {
     return t ? SDL_FPoint{static_cast<float>(t->w), static_cast<float>(t->h)} : SDL_FPoint{0, 0};
 }
 
-void Ui::ioIcon(int index, SDL_FRect r) {
-    const Tex* t = tex(assets_.io, static_cast<std::size_t>(index));
+void Ui::ioIcon(int index, SDL_FRect r, bool disabled) {
+    const Tex* t = tex(assets_.io, static_cast<std::size_t>(index), 128, disabled ? &grey_ : nullptr);
     if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
 }
 
