@@ -25,8 +25,8 @@ bool hit(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y 
 }  // namespace
 
 // The general statistics are the game's window: 252 x 336, the players'
-// portraits along the top, the graph, eight statistic buttons and the four
-// time spans; the ware statistics keep the port's layout.
+// portraits along the top, the graph on the parchment, eight statistic
+// buttons and the four time spans; the ware statistics keep the port's layout.
 SDL_FRect StatisticsWindow::frame(float sw, float sh) const {
     if (!wares_) return moved({std::max(4.0f, (sw - 252) / 2), std::max(4.0f, (sh - 336) / 2), 252, 336});
     if (wares_) return moved({std::max(4.0f, (sw - 252) / 2), std::max(4.0f, (sh - 310) / 2), 252, 310});
@@ -35,7 +35,7 @@ SDL_FRect StatisticsWindow::frame(float sw, float sh) const {
 }
 
 SDL_FRect StatisticsWindow::graph(SDL_FRect f) const {
-    if (!wares_) return {f.x + 11, f.y + 84, 230, 160};
+    if (!wares_) return {f.x + 11, f.y + 84, 230, 162};
     if (wares_) return {f.x + 11, f.y + 24, 230, 160};
     return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 6, f.w - 2 * Ui::kSideWidth - 12, kGraphH};
 }
@@ -93,7 +93,7 @@ void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArch
         }
     }
     SDL_FRect g = graph(f);
-    ui.button(g, kBackStone, true);
+    if (wares_) ui.button(g, kBackStone, true);
     const SDL_FRect area{g.x + 4, g.y + 14, g.w - 8, g.h - 18};
     const auto sc = static_cast<std::size_t>(scale_);
     auto lineAt = [&](std::size_t i, u32 value, u32 top) {
@@ -141,9 +141,34 @@ void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArch
         }
         return;
     }
-    // The players who have played (any sample with land).
+    // The game's graph, in the panel's pixels on the parchment (iobob_00), in
+    // colour 26: the statistic's name centred at y 20, the time axis from x 25
+    // to 203 at y 120 with its labels at y 124, the value axis at x 203 up to
+    // y 40 (ticks at 40 and 80) with the largest value written to its left
+    // at y 38; each player a line two pixels thick in its colour, the newest
+    // sample at the right, 4.56 pixels apart, y = 118 − 80 · value / largest.
+    constexpr int kInk = 26;
+    const float px = g.x, py = g.y;
+    ui.ioIcon(228, g);
     const auto si = static_cast<std::size_t>(stat_);
-    const auto& scale = static_cast<std::size_t>(scale_);
+    const auto scale = static_cast<std::size_t>(scale_);
+    {
+        const std::string name = gameText(520 + si);
+        ui.text(px + (g.w - ui.textWidth(name)) / 2, py + 20 - 5, name, Ui::FontSize::Normal, kInk);
+    }
+    ui.line(px + 25, py + 120, px + 203, py + 120, kInk);
+    ui.line(px + 203, py + 123, px + 203, py + 40, kInk);
+    ui.line(px + 200, py + 80, px + 203, py + 80, kInk);
+    ui.line(px + 200, py + 40, px + 203, py + 40, kInk);
+    static constexpr int kStep[kStatScales] = {3, 10, 60, 240}, kLabels[kStatScales] = {6, 7, 5, 5};
+    const int labels = kLabels[scale];
+    for (int i = 0; i < labels; ++i) {
+        const std::string t = std::to_string(-kStep[scale] * (labels - 1 - i));
+        const float x = px + 25 + static_cast<float>(i * (17800 / (labels - 1)) / 100);
+        ui.text(x - ui.textWidth(t) / 2, py + 124, t, Ui::FontSize::Normal, kInk);
+        if (i < labels - 1) ui.line(x, py + 121, x, py + 122, kInk);
+    }
+    // The players who have played (any sample with land).
     u32 top = 0;
     std::array<bool, 8> shown{};
     for (int p = 0; p < 8; ++p) {
@@ -155,22 +180,25 @@ void StatisticsWindow::draw(Ui& ui, const Game& game, int viewer, const TextArch
         }
     }
     if (stat_ == Stat::Productivity) top = 100;
+    {
+        const std::string t = std::to_string(top);
+        ui.text(px + 203 - ui.textWidth(t) - 4, py + 38 - 10, t, Ui::FontSize::Normal, kInk);
+    }
     top = std::max<u32>(top, 1);
-    ui.text(g.x + 4, g.y + 3, std::to_string(top), Ui::FontSize::Small);
     for (int p = 0; p < 8; ++p) {
         if (!shown[static_cast<std::size_t>(p)]) continue;
         const auto& h = game.statistics(p).history[scale];
-        const int colour = 128 + 4 * (p % 7) + 1;
+        const int colour = 128 + 4 * (p % 7);
         auto at = [&](std::size_t i) {
-            // Newest sample on the right.
-            float x = area.x + area.w - area.w * static_cast<float>(i) / static_cast<float>(kStatSamples - 1);
-            float y = area.y + area.h - area.h * static_cast<float>(h[i].value[si]) / static_cast<float>(top);
+            const float x = px + 25 + 4.56f * static_cast<float>(kStatSamples - 1 - static_cast<int>(i));
+            const float y = py + 118 - 80.0f * static_cast<float>(h[i].value[si]) / static_cast<float>(top);
             return SDL_FPoint{x, y};
         };
-        const std::size_t n = game.statistics(p).samples[scale];
+        const std::size_t n = std::min<std::size_t>(game.statistics(p).samples[scale], kStatSamples);
         for (std::size_t i = 0; i + 1 < n; ++i) {
-            SDL_FPoint a = at(i), b = at(i + 1);
+            const SDL_FPoint a = at(i + 1), b = at(i);
             ui.line(a.x, a.y, b.x, b.y, colour);
+            ui.line(a.x, a.y + 1, b.x, b.y + 1, colour);
         }
     }
     for (int i = 0; i < kStats; ++i) {

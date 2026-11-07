@@ -63,6 +63,17 @@ out), the graph at (11, 84), the eight statistic buttons at (18 + 27 i,
 250) 26 × 30 (io149..155, io199; texts 520..527), the four time spans at
 (51 + 45 i, 288) 43 × 28 (texts 310..313) and the help button at (18, 288).
 
+The graph (230 × 162) is drawn on the parchment `iobob_00`, in colour 26
+and the window font (font11): the statistic's name centred at y 20; the
+time axis from (25, 120) to (203, 120) and the value axis from (203, 123)
+up to (203, 40) with ticks (200..203) at y 40 and 80; the time labels per
+span (−15 … 0 in steps of 3, −60 … 0 by 10, −240 … 0 by 60, −960 … 0 by
+240) centred at 25 + i · 178 / (n − 1), y 124, each but the last with a tick
+at y 121..122; the largest value of all players' 40 samples (100 for
+productivity) right-aligned at 203 − 4, y 38. Each player's line is two
+pixels thick in colour 128 + 4 · player: sample k (0 the newest) at
+x = 25 + 4.56 · (39 − k), y = 118 − 80 · value / largest.
+
 The ware statistics window is the game's too (title 178, 252 × 310): the
 graph at (11, 24), the 14 transport groups in two rows of seven at (18 +
 31 i, 193 + 35 row) 30 × 30 (each group's picture, NAMES 180 + group, a
