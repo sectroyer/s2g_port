@@ -110,7 +110,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
                 iconButton(ui, in(f, {25, y, 26, 26}), kDistLess, name);
                 drawBar(ui, in(f, {53, y + 6, 120, 16}), s.distribution[static_cast<std::size_t>(group_)][static_cast<std::size_t>(j)]);
                 iconButton(ui, in(f, {176, y, 26, 26}), kDistMore, name);
-                centred(ui, in(f, {53, y - 4, 120, 16}), name, Ui::FontSize::Small);
+                ui.label(in(f, {53, y - 4, 120, 16}), name, Ui::FontSize::Small);  // the game's label 10 above the bar
             }
             break;
         }

@@ -2,6 +2,7 @@
 #include "render/ui.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "assets/rgba.h"
 #include "core/vfs.h"
@@ -312,6 +313,13 @@ void Ui::text(float x, float y, std::string_view s, FontSize size, int color) {
         blit(&it->second, x, y);
         x += static_cast<float>(g->width);
     }
+}
+
+void Ui::label(SDL_FRect r, std::string_view s, FontSize size, int color) {
+    if (size == FontSize::Normal && textWidth(s, size) > r.w) size = FontSize::Small;
+    const Font* f = font(size);
+    const float h = f ? static_cast<float>(f->dy) : 11;
+    text(r.x + std::floor((r.w - textWidth(s, size)) / 2), r.y + std::floor((r.h - h) / 2) + 1, s, size, color);
 }
 
 void Ui::line(float x0, float y0, float x1, float y1, int paletteIndex) {
