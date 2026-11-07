@@ -471,71 +471,22 @@ std::optional<int> SaveLoadWindow::click(float x, float y, float sw, float sh, b
     return std::nullopt;
 }
 
-// Ways around the ship like the sectors of the search: 0 north, then clockwise.
-SDL_FRect ExpeditionWindow::button(SDL_FRect f, int i) {
-    const float cx = f.x + f.w / 2, cy = f.y + Ui::kTitleHeight + 66;
-    static constexpr float kAt[6][2] = {{0, -50}, {44, -25}, {44, 25}, {0, 50}, {-44, 25}, {-44, -25}};
-    if (i < 6) return {cx + kAt[i][0] - 18, cy + kAt[i][1] - 15, 36, 30};
-    if (i == 8) return {cx - 22, cy - 18, 44, 36};
-    const float y = f.y + f.h - Ui::kBottomHeight - 38;
-    return i == 6 ? SDL_FRect{f.x + Ui::kSideWidth + 8, y, 40, 34} : SDL_FRect{f.x + f.w - Ui::kSideWidth - 48, y, 40, 34};
-}
-
-// Texts (ONGAME.ENG): 535 expedition; IO.DAT 181..186 arrows, 176 a ship,
-// 94 the anchor flag (found a colony), 40 a red cross.
-void ExpeditionWindow::draw(Ui& ui, const Game& game, const TextArchive* texts, float sw, float sh) {
-    if (!open_) return;
-    if (ship_ < 0 || static_cast<std::size_t>(ship_) >= game.ships().size() || game.ships()[static_cast<std::size_t>(ship_)].mode != Ship::Mode::Expedition) {
-        close();
-        return;
-    }
-    const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
-    SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, 535), this);
-    static constexpr int kArrows[6] = {185, 183, 184, 182, 186, 181};
-    for (int k = 0; k < 6; ++k) {
-        const bool on = s.sectors[static_cast<std::size_t>(k)] && !s.sailing;
-        SDL_FRect r = button(f, k);
-        ui.button(r, on ? kBackGreen : kBackStone);
-        if (on) ui.ioIcon(kArrows[k], r);
-        static constexpr int kWays[6] = {536, 538, 539, 541, 540, 537};  // north, north-east .. north-west
-        if (on) ui.tip(r, gameText(texts, static_cast<std::size_t>(kWays[k])));
-    }
-    ui.ioIcon(176, button(f, 8));
-    if (s.canFound && !s.sailing) {
-        ui.button(button(f, 6), kBackGreen);
-        ui.ioIcon(94, button(f, 6));
-        ui.tip(button(f, 6), gameText(texts, 542));
-    }
-    ui.button(button(f, 7), kBackGreen);
-    ui.ioIcon(40, button(f, 7));
-    ui.tip(button(f, 7), gameText(texts, 552));
-}
-
-std::optional<cmd::ShipCommand> ExpeditionWindow::click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside) {
-    *inside = false;
-    if (!open_) return std::nullopt;
-    SDL_FRect f = frame(sw, sh);
-    *inside = hit(f, x, y);
-    if (!*inside) return std::nullopt;
-    if (closeHit(f, x, y)) {
-        close();
-        return std::nullopt;
-    }
-    if (ship_ < 0 || static_cast<std::size_t>(ship_) >= game.ships().size()) return std::nullopt;
-    const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
-    for (int k = 0; k < 6; ++k)
-        if (hit(button(f, k), x, y) && s.sectors[static_cast<std::size_t>(k)] && !s.sailing) return cmd::ShipCommand{viewer, ship_, k};
-    if (hit(button(f, 6), x, y) && s.canFound && !s.sailing) {
-        close();
-        return cmd::ShipCommand{viewer, ship_, cmd::ShipCommand::kFound};
-    }
-    if (hit(button(f, 7), x, y)) {
-        close();
-        return cmd::ShipCommand{viewer, ship_, cmd::ShipCommand::kCancel};
-    }
-    return std::nullopt;
-}
+namespace {
+// The register's buttons (window coordinates, the game's): help, first,
+// previous, next, last, go to, and the ship's own (target harbour / stop).
+constexpr SDL_FRect kShipButtons[7] = {{18, 238 - 48, 30, 32}, {55, 194, 28, 24},  {83, 194, 28, 24}, {111, 194, 28, 24},
+                                       {139, 194, 28, 24},     {171, 194, 28, 24}, {199, 194, 28, 24}};
+// The ways (0 north, then clockwise: the expedition's sectors), 18 x 18 around
+// the colony button at (60, 81): IO picture, tooltip.
+constexpr struct {
+    float x, y;
+    int icon, tip;
+} kWays[6] = {{60, 61, 185, 536}, {80, 70, 186, 538}, {80, 90, 181, 539}, {60, 100, 182, 541}, {40, 90, 183, 540}, {40, 70, 184, 537}};
+constexpr SDL_FRect kColony{60, 81, 18, 18};
+SDL_FRect inWindow(SDL_FRect f, SDL_FRect r) { return {f.x + r.x, f.y + r.y, r.w, r.h}; }
+// An expedition ship waiting for orders.
+bool waiting(const Ship& s) { return s.mode == Ship::Mode::Expedition && !s.sailing; }
+}  // namespace
 
 std::vector<int> ShipListWindow::shipsOf(const Game& game, int viewer) {
     std::vector<int> out;
@@ -544,65 +495,92 @@ std::vector<int> ShipListWindow::shipsOf(const Game& game, int viewer) {
     return out;
 }
 
-SDL_FRect ShipListWindow::button(SDL_FRect f, int i) {
-    const float y = f.y + f.h - Ui::kBottomHeight - 38, x0 = f.x + Ui::kSideWidth + 6;
-    return {x0 + static_cast<float>(i) * 38, y, 34, 34};
+int ShipListWindow::current(const Game& game, int viewer) {
+    const std::vector<int> v = shipsOf(game, viewer);
+    if (v.empty()) return -1;
+    for (std::size_t i = 0; i < v.size(); ++i)
+        if (v[i] == ship_) return static_cast<int>(i);
+    ship_ = v.front();
+    return 0;
 }
 
-// Texts (ONGAME.ENG): 519 ships, 528..531 first/previous/next/last ship
-// (the buttons), 533 no ships, 534 target harbour, 535 expedition.
-// IO.DAT 176 a ship, 102..105 first/previous/next/last, 107 go to, 175 expedition.
-void ShipListWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh) {
+// Texts (ONGAME.ENG): 187 the title, 528..531 first .. last ship, 532 go to the
+// ship, 533 no ships, 534 target harbour, 552 stop the expedition, 536..541
+// the ways, 542 found a colony. IO.DAT 228 the parchment (iobob_00), 102..105
+// first .. last, 107 go to, 178 target harbour, 213 stop, 181..186 the ways,
+// 187 found a colony. The name: NAMES.ENG 200 + the ship's record (past the
+// 39 names the first one with a number), in colour 26.
+void ShipListWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    std::string title = gameText(texts, 519);
-    if (auto slash = title.find('/'); slash != std::string::npos) title.resize(slash);
-    ui.window(f, title, this);
-    ui.helpButton(f, 1004);  // the game's help
-    const float x0 = f.x + Ui::kSideWidth + 6;
-    float y = f.y + Ui::kTitleHeight + 6;
+    ui.window(f, gameText(texts, 187), this);
+    const float px = f.x + 11, py = f.y + 21;
+    ui.ioIcon(228, {px, py, 230, 162});
+    ui.helpButtonAt(inWindow(f, kShipButtons[0]), 1004);
+    static constexpr int kIcons[5] = {102, 103, 104, 105, 107};
+    static constexpr int kTips[5] = {528, 529, 530, 531, 532};
+    for (int i = 0; i < 5; ++i) {
+        const SDL_FRect r = inWindow(f, kShipButtons[i + 1]);
+        ui.button(r, kBackGreen);
+        ui.ioIcon(kIcons[i], r);
+        ui.tip(r, gameText(texts, static_cast<std::size_t>(kTips[i])));
+    }
     const std::vector<int> ships = shipsOf(game, viewer);
-    if (ships.empty()) {
-        ui.text(x0, y + 40, gameText(texts, 533));
+    const int k = current(game, viewer);
+    constexpr int kInk = 26;
+    if (k < 0) {
+        const std::string t = gameText(texts, 533);
+        ui.text(px + (230 - ui.textWidth(t)) / 2, py + 81 - 5, t, Ui::FontSize::Normal, kInk);
         return;
     }
-    at_ = std::clamp(at_, 0, static_cast<int>(ships.size()) - 1);
-    const Ship& s = game.ships()[static_cast<std::size_t>(ships[static_cast<std::size_t>(at_)])];
-    ui.ioIcon(176, {x0, y, 44, 36});
-    ui.text(x0 + 52, y + 4, std::to_string(s.number) + "  (" + std::to_string(at_ + 1) + " / " + std::to_string(ships.size()) + ")");
-    std::string where;
-    if (s.mode == Ship::Mode::Expedition) where = gameText(texts, 535);
-    else if (s.harbour < game.harbours().size() && game.harbours()[s.harbour].used) {
-        where = gameText(texts, 534);
-        const Building& h = game.buildings()[game.harbours()[s.harbour].building];
-        where += ": " + std::to_string(h.pos[0]) + ", " + std::to_string(h.pos[1]);
+    const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
+    // Named by its record: the first ship Neptun, ...; from the 40th the first name with a number.
+    std::string name = gameText(names, static_cast<std::size_t>(ship_ < 39 ? 200 + ship_ : 200));
+    if (ship_ >= 39) name += " " + std::to_string(ship_ - 37);
+    ui.text(px + 30, py + 21, name, Ui::FontSize::Normal, kInk);
+    ui.text(px + 180, py + 21, std::to_string(k + 1) + "/" + std::to_string(ships.size()), Ui::FontSize::Normal, kInk);
+    if (shipSprites_) ui.sprite(*shipSprites_, 12, px + 126, py + 97, 128 + 4 * (viewer % 7), ui.mapPalette());
+    // The cargo: wares 10 apart, 16 to a row, then the people.
+    int slot = 0;
+    for (int w = 0; w < kWareTypes; ++w)
+        for (int j = 0; j < s.wares[static_cast<std::size_t>(w)]; ++j, ++slot)
+            ui.mapSprite(2200 + wareGraphic(w), px + 40 + 10 * static_cast<float>(slot % 16), py + 108 + 14 * static_cast<float>(slot / 16));
+    static constexpr int kPeopleOrder[kJobTypes] = {0,  19, 20, 1,  3,  5,  2,  6,  4,  7,  13, 14, 8,  9,  10,
+                                                    12, 11, 15, 18, 16, 17, 28, 21, 27, 29, 22, 23, 24, 25, 26};
+    for (int job : kPeopleOrder)
+        for (int j = 0; j < s.people[static_cast<std::size_t>(job)]; ++j, ++slot) {
+            const float x = px + 50 + 10 * static_cast<float>(slot % 16), y = py + 115 + 14 * static_cast<float>(slot / 16);
+            if (job == 29) ui.mapSprite(2016, x, y);  // a donkey
+            else ui.figure(nation, job, viewer, x, y);
+        }
+    // The ship's own button.
+    const SDL_FRect own = inWindow(f, kShipButtons[6]);
+    if (s.mode == Ship::Mode::Trade) {
+        ui.button(own, kBackGreen);
+        ui.ioIcon(178, own);
+        ui.tip(own, gameText(texts, 534));
+    } else if (s.mode == Ship::Mode::Expedition) {
+        ui.button(own, kBackGreen);
+        ui.ioIcon(213, own);
+        ui.tip(own, gameText(texts, 552));
     }
-    ui.text(x0 + 52, y + 20, where, Ui::FontSize::Small);
-    y += 44;
-    // The cargo: wares, then people, four per row.
-    int k = 0;
-    auto item = [&](bool ware, int i, int n) {
-        float cx = x0 + static_cast<float>(k % 4) * 56, cy = y + static_cast<float>(k / 4) * 22;
-        if (ware) ui.wareIcon(i, {cx, cy, 20, 22});
-        else ui.mapIcon(jobPicture(i), {cx, cy, 20, 22});
-        ui.text(cx + 22, cy + 4, std::to_string(n), Ui::FontSize::Small);
-        ++k;
-    };
-    for (int i = 0; i < kWareTypes && k < 20; ++i)
-        if (s.wares[static_cast<std::size_t>(i)]) item(true, i, s.wares[static_cast<std::size_t>(i)]);
-    for (int i = 0; i < kJobTypes && k < 20; ++i)
-        if (s.people[static_cast<std::size_t>(i)]) item(false, i, s.people[static_cast<std::size_t>(i)]);
-    static constexpr int kIcons[6] = {102, 103, 104, 105, 107, 175};
-    static constexpr int kTips[6] = {528, 529, 530, 531, 532, 535};  // first .. last ship, go to, expedition
-    for (int i = 0; i < 6; ++i) {
-        if (i == 5 && s.mode != Ship::Mode::Expedition) continue;
-        ui.button(button(f, i), kBackGreen);
-        ui.ioIcon(kIcons[i], button(f, i));
-        ui.tip(button(f, i), gameText(texts, static_cast<std::size_t>(kTips[i])));
+    if (!waiting(s)) return;
+    if (s.canFound) {
+        const SDL_FRect r = inWindow(f, kColony);
+        ui.button(r, kBackGreen);
+        ui.ioIcon(187, r);
+        ui.tip(r, gameText(texts, 542));
+    }
+    for (int d = 0; d < 6; ++d) {
+        if (!s.sectors[static_cast<std::size_t>(d)]) continue;
+        const SDL_FRect r = inWindow(f, {kWays[d].x, kWays[d].y, 18, 18});
+        ui.button(r, kBackGreen);
+        ui.ioIcon(kWays[d].icon, r);
+        ui.tip(r, gameText(texts, static_cast<std::size_t>(kWays[d].tip)));
     }
 }
 
-std::optional<std::pair<ShipListWindow::Action, int>> ShipListWindow::click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside) {
+std::optional<ShipListWindow::Result> ShipListWindow::click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside) {
     *inside = false;
     if (!open_) return std::nullopt;
     SDL_FRect f = frame(sw, sh);
@@ -613,16 +591,28 @@ std::optional<std::pair<ShipListWindow::Action, int>> ShipListWindow::click(floa
         return std::nullopt;
     }
     const std::vector<int> ships = shipsOf(game, viewer);
-    if (ships.empty()) return std::nullopt;
+    const int k = current(game, viewer);
+    if (k < 0) return std::nullopt;
     const int last = static_cast<int>(ships.size()) - 1;
-    at_ = std::clamp(at_, 0, last);
-    if (hit(button(f, 0), x, y)) at_ = 0;
-    else if (hit(button(f, 1), x, y)) at_ = std::max(0, at_ - 1);
-    else if (hit(button(f, 2), x, y)) at_ = std::min(last, at_ + 1);
-    else if (hit(button(f, 3), x, y)) at_ = last;
-    else if (hit(button(f, 4), x, y)) return std::pair{Action::GoTo, ships[static_cast<std::size_t>(at_)]};
-    else if (hit(button(f, 5), x, y) && game.ships()[static_cast<std::size_t>(ships[static_cast<std::size_t>(at_)])].mode == Ship::Mode::Expedition)
-        return std::pair{Action::Expedition, ships[static_cast<std::size_t>(at_)]};
+    auto show = [&](int i) { ship_ = ships[static_cast<std::size_t>(std::clamp(i, 0, last))]; };
+    const Ship& s = game.ships()[static_cast<std::size_t>(ship_)];
+    if (hit(inWindow(f, kShipButtons[1]), x, y)) show(0);
+    else if (hit(inWindow(f, kShipButtons[2]), x, y)) show(k - 1);
+    else if (hit(inWindow(f, kShipButtons[3]), x, y)) show(k + 1);
+    else if (hit(inWindow(f, kShipButtons[4]), x, y)) show(last);
+    else if (hit(inWindow(f, kShipButtons[5]), x, y)) return Result{s.pos, std::nullopt};
+    else if (hit(inWindow(f, kShipButtons[6]), x, y)) {
+        if (s.mode == Ship::Mode::Trade && s.harbour < game.harbours().size() && game.harbours()[s.harbour].used) {
+            const Building& h = game.buildings()[game.harbours()[s.harbour].building];
+            return Result{NodePos{h.pos[0], h.pos[1]}, std::nullopt};
+        }
+        if (s.mode == Ship::Mode::Expedition) return Result{std::nullopt, cmd::ShipCommand{viewer, ship_, cmd::ShipCommand::kCancel}};
+    } else if (waiting(s)) {
+        if (s.canFound && hit(inWindow(f, kColony), x, y)) return Result{std::nullopt, cmd::ShipCommand{viewer, ship_, cmd::ShipCommand::kFound}};
+        for (int d = 0; d < 6; ++d)
+            if (s.sectors[static_cast<std::size_t>(d)] && hit(inWindow(f, {kWays[d].x, kWays[d].y, 18, 18}), x, y))
+                return Result{std::nullopt, cmd::ShipCommand{viewer, ship_, d}};
+    }
     return std::nullopt;
 }
 

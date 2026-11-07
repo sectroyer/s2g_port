@@ -88,7 +88,7 @@ window, ships:
   While one is prepared the button is disabled (grey): it cannot be called
   off from the harbour.
 - A ship at a harbour with a ready expedition takes it on board and becomes an
-  **expedition ship** (text 490); its window opens. With no harbour site in
+  **expedition ship** (text 490). With no harbour site in
   any direction the expedition is called off and its things go back into the
   stock.
 - **Ways**: around the ship, rings 3..129, the side of a ring walked in
@@ -103,10 +103,32 @@ window, ships:
   player's, a harbour construction site is placed with the ship's boards and
   stones, and its builder goes ashore and starts. While built, the site holds
   the land right around it.
-- Calling it off sends the ship to the next harbour, where it unloads.
+- Stopping it (the ship register's io195) makes it a trade ship again: it
+  sails to the next harbour, where it unloads.
 
 ## The ship register
 
-The ship register (window 187) shows the player's ships one at a time. It
-opens from the main selection at the first ship, and with a click on one of
-the player's ships on the map at that ship.
+The ship register (window 187, 252×238) shows the player's ships one at a
+time. It opens from the main selection at the first ship, and with a click
+on the map at a ship: when there is no building on the node clicked, the
+game looks for one of the player's ships on it, then on its neighbours west,
+north-west, north-east, east, south-east and south-west.
+
+- The help (io207) at (18, h − 48) 30×32; first, previous, next, last
+  (io084..087, 528..531) from (55, 194) 28×24, 28 apart; go to the ship
+  (io089, 532) at (171, 194).
+- The ship's own button at (199, 194): a trade ship's target harbour (io160,
+  534: the view goes to it), an expedition ship's stop (io195, 552).
+- The panel (11, 21) 230×162 is the parchment `iobob_00`. On it, in colour 26:
+  the ship's name at (30, 21), NAMES.ENG 200 + the ship's record (Neptun,
+  Mars, …; from the 40th ship "Neptun 2", …), and "n/total" at (180, 21);
+  the ship (BOOT_Z.LST 12) at (126, 97); its cargo one by one, the wares
+  first (their small map pictures, 2200 + graphic) from (40, 108), then the
+  people in the inventory's order standing (their walking figure facing
+  south-east, a donkey map picture 2016) from (50, 115), 10 apart and 16 to a
+  row, rows 14 apart. Without ships: 533 "no ships".
+- While an expedition waits for orders: the ways it can sail, 18×18 buttons
+  around (60, 81) — north io167 (60, 61), north-east io168 (80, 70),
+  south-east io163 (80, 90), south io164 (60, 100), south-west io165 (40, 90),
+  north-west io166 (40, 70), tooltips 536, 538, 539, 541, 540, 537 — and,
+  where a colony can be founded, io169 (542) at (60, 81).

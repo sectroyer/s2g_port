@@ -217,9 +217,9 @@ building and flag windows (246 build road, 503 demolish, 506 geologist,
 expedition, 545 production on/off, 547 send out, 548 take no
 more in, 553 select all), the menu bar (208 map, 175 main selection, 253
 construction aid, 179 post), the post (456..459 first ..
-last letter, 460 go to, 461 delete), the ship list (528..531, 532 go to the
-ship), the expedition window (536..541 the ways, 542 found a colony) and the
-map window (521 buildings, 206 zoom).
+last letter, 460 go to, 461 delete), the ship register (528..531, 532 go to
+the ship, 534 target harbour, 552 stop the expedition, 536..541 the ways, 542
+found a colony) and the map window (521 buildings, 206 zoom).
 
 ## Moving windows
 

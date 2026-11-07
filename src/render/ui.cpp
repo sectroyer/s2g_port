@@ -6,6 +6,7 @@
 #include "assets/rgba.h"
 #include "core/vfs.h"
 #include "render/sprite_cache.h"
+#include "sim/figures.h"
 #include "sim/wares.h"
 
 namespace s2 {
@@ -37,6 +38,8 @@ Ui::Ui(SDL_Renderer* renderer, const UiAssets& assets) : renderer_(renderer), as
 
 Ui::~Ui() {
     for (auto& [k, t] : cache_)
+        if (t.texture) SDL_DestroyTexture(t.texture);
+    for (auto& [k, t] : bobCache_)
         if (t.texture) SDL_DestroyTexture(t.texture);
 }
 
@@ -350,6 +353,35 @@ SDL_FPoint Ui::picture(const ItemArchive& a, int index, float x, float y, const 
 
 void Ui::sprite(const ItemArchive& a, int index, float x, float y, int color, const Palette* pal) {
     if (const Tex* t = tex(a, static_cast<std::size_t>(index), color, pal)) blit(t, x - static_cast<float>(t->nx), y - static_cast<float>(t->ny));
+}
+
+void Ui::figure(int nation, int job, int player, float x, float y) {
+    if (!jobs_ || !mapPalette_) return;
+    // Body frame + 8 * direction + 48 * variant, overlay by link direction +
+    // 6 * variant + 12 * frame + 96 * item (see MapView::drawFigure); the
+    // register draws direction 2, frame 0.
+    constexpr int kDir = 2;
+    const JobFigure jf = jobFigure(nation, job);
+    const int color = 128 + 4 * (player % 7);
+    auto draw = [&](const Bitmap& bm, std::uint64_t key, float dy) {
+        key = key << 8 | static_cast<std::uint64_t>(color);
+        auto it = bobCache_.find(key);
+        if (it == bobCache_.end()) {
+            Tex t;
+            t.texture = createRgbaTexture(renderer_, bm.width, bm.height, bitmapToRgba(bm, *mapPalette_, color));
+            t.w = bm.width, t.h = bm.height, t.nx = bm.nx, t.ny = bm.ny;
+            it = bobCache_.emplace(key, t).first;
+        }
+        if (it->second.texture) blit(&it->second, x - static_cast<float>(it->second.nx), y + dy - static_cast<float>(it->second.ny));
+    };
+    const std::size_t body = static_cast<std::size_t>(8 * kDir + 48 * jf.variant);
+    if (body < jobs_->bodies.size()) draw(jobs_->bodies[body], body, 0);
+    const std::size_t link = static_cast<std::size_t>(kDir + 6 * jf.variant + 96 * jf.item);
+    if (link < jobs_->links.size()) {
+        const BobSet::Link& l = jobs_->links[link];
+        if (l.overlay < jobs_->overlays.size() && jobs_->overlayUsed[l.overlay])
+            draw(jobs_->overlays[l.overlay], (1ULL << 20) | l.overlay, static_cast<float>(static_cast<s16>(l.flag)));
+    }
 }
 
 SDL_FPoint Ui::pictureSize(const ItemArchive& a, int index, const Palette* pal) {

@@ -125,7 +125,6 @@ struct App {
     s2::MainMenuWindow mainMenu;
     s2::OptionsWindow options;
     s2::AttackWindow attackWin;
-    s2::ExpeditionWindow expedition;
     s2::ShipListWindow shipList;
     s2::PostWindow post;
     // Reminders to save: the step of the last save, and which were sent.
@@ -655,6 +654,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
     app->ui->setNationArchives({&app->nations[0], &app->nations[1], &app->nations[2], &app->nations[3]});
+    app->ui->setJobFigures(&app->jobs);
+    app->shipList.setShipSprites(app->shipSprites.size() ? &app->shipSprites : nullptr);
     app->mapPath = opts->map;
     app->start = std::make_unique<s2::StartScreens>(app->renderer, *app->vfs);
     if (!opts->computerAll && !opts->demo) {
@@ -812,7 +813,20 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openWindow == "people") app->inventory.open(1);
     if (opts->openWindow == "ships") app->shipList.open();
     if (opts->openWindow == "post") app->post.open();
-    if (opts->openWindow == "expedition") app->expedition.open(0);
+    if (opts->openWindow == "expedition" || opts->openWindow == "expedition-ready") {
+        // A ship with an expedition's cargo next to the headquarters (for screenshots);
+        // "-ready" has it wait for orders with two ways and a colony to found.
+        for (const auto& h : app->game->headquarters())
+            if (h.player == 0 && app->game->ships().empty()) app->game->addShipForTesting(0, {h.pos.x + 3, h.pos.y + 2});
+        if (!app->game->ships().empty()) {
+            s2::Ship& s = app->game->shipForTesting(0);
+            s.mode = s2::Ship::Mode::Expedition;
+            s.wares[1] = 4, s.wares[2] = 6, s.people[s2::kJobBuilder] = 1;
+            const bool ready = opts->openWindow == "expedition-ready";
+            s.sailing = !ready, s.sectors = {false, false, true, true, false, false}, s.canFound = ready;
+            app->shipList.openAt(0);
+        }
+    }
     if (opts->openWindow == "buildings") app->buildingList.open(false);
     if (opts->openWindow == "productivity") app->buildingList.open(true);
     if (opts->openWindow == "wares") app->stats.openWares();
@@ -1382,7 +1396,6 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     else if (app->helpLine.isOpen()) app->helpLine.close();
                     else if (app->musicWindow.isOpen()) app->musicWindow.close();
                     else if (app->post.isOpen()) app->post.close();
-                    else if (app->expedition.isOpen()) app->expedition.close();
                     else if (app->shipList.isOpen()) app->shipList.close();
                     else if (app->attackWin.isOpen()) app->attackWin.close();
                     else if (app->info.isOpen()) app->info.close();
@@ -1810,15 +1823,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     if (inside) break;
                 }
-                if (app->expedition.isOpen()) {
-                    if (auto c = app->expedition.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*c);
-                    if (inside) break;
-                }
                 if (app->shipList.isOpen()) {
                     if (auto a = app->shipList.click(ux, uy, *app->game, 0, uw, uh, &inside)) {
-                        const s2::Ship& ship = app->game->ships()[static_cast<std::size_t>(a->second)];
-                        if (a->first == s2::ShipListWindow::Action::Expedition) app->expedition.open(a->second);
-                        else jumpTo(*app, static_cast<float>(ship.pos.x), static_cast<float>(ship.pos.y), sw, sh);
+                        if (a->command) app->game->submit(*a->command);
+                        if (a->goTo) jumpTo(*app, static_cast<float>(a->goTo->x), static_cast<float>(a->goTo->y), sw, sh);
                     }
                     if (inside) break;
                 }
@@ -1990,15 +1998,22 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             } else if (app->buildMode) {
                 game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
             } else if (auto ship = [&]() -> int {
-                           // One of the player's ships there: the ship register at it.
+                           // No building there and one of the player's ships on the node or
+                           // next to it (the game looks there, then west and round clockwise): the ship register at it.
+                           if ((game.world().object(*node) & 0xC000) == s2::kObjectBuilding) return -1;
                            const auto& ships = game.ships();
-                           for (std::size_t i = 0; i < ships.size(); ++i)
-                               if (ships[i].used && ships[i].player == kPlayer && (ships[i].pos == *node || (ships[i].sailing && ships[i].from == *node)))
-                                   return static_cast<int>(i);
+                           static constexpr s2::Dir kRound[6] = {s2::Dir::West, s2::Dir::NorthWest, s2::Dir::NorthEast,
+                                                                 s2::Dir::East, s2::Dir::SouthEast, s2::Dir::SouthWest};
+                           for (int k = -1; k < 6; ++k) {
+                               const s2::NodePos at = k < 0 ? *node : game.world().neighbour(*node, kRound[k]);
+                               for (std::size_t i = 0; i < ships.size(); ++i)
+                                   if (ships[i].used && ships[i].player == kPlayer && (ships[i].pos == at || (ships[i].sailing && ships[i].from == at)))
+                                       return static_cast<int>(i);
+                           }
                            return -1;
                        }();
                        ship >= 0) {
-                app->shipList.openAt(game, kPlayer, ship);
+                app->shipList.openAt(ship);
             } else if ((game.world().object(*node) & 0xC000) == s2::kObjectBuilding &&
                        (game.world().object(*node) & 0x3FFF) < game.buildings().size() &&
                        game.buildings()[game.world().object(*node) & 0x3FFF].player == kPlayer) {
@@ -2201,13 +2216,12 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->musicWindow.draw(*app->ui, &app->texts, uw, uh);
         }
         app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
-        app->shipList.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
-        app->expedition.draw(*app->ui, *app->game, &app->texts, uw, uh);
+        app->shipList.draw(*app->ui, *app->game, 0, nation, &app->texts, &app->names, uw, uh);
         // Notices (ONGAME.ENG 483 no ship site, 484 ship ready, 490/491 the
-        // expedition is ready / has landed: its window opens).
+        // expedition is ready / has landed).
         // The game's letters go to the post (the pigeon on the bar), with the
         // game's sound (effect 60 for a building occupied or taken, else 64);
-        // the newest shows for a moment at the top; an expedition's opens its window.
+        // the newest shows for a moment at the top.
         std::vector<s2::Game::Notice> letters = app->game->takeNotices();
         {
             using N = s2::Game::Notice;
@@ -2219,7 +2233,6 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         for (const s2::Game::Notice& n : letters) {
             if (n.player != 0) continue;
             using N = s2::Game::Notice;
-            if (n.kind == N::ExpeditionReady || n.kind == N::ExpeditionLanded) app->expedition.open(n.ship);
             if (!app->post.add(n, app->game->currentTick())) continue;
             {
                 // Also in the terminal, to follow a game afterwards.

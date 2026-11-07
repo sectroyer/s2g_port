@@ -326,6 +326,7 @@ public:
         return id;
     }
     void addShipForTesting(int player, NodePos at) { createShip(player, at); }
+    Ship& shipForTesting(std::size_t i) { return ships_[i]; }
     const Figures& figures() const { return figures_; }
     const std::vector<World::StartPos>& headquarters() const { return headquarters_; }
     const std::vector<Building>& buildings() const { return buildings_; }

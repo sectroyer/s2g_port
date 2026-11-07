@@ -2,6 +2,7 @@
 #pragma once
 
 #include "formats/archive.h"
+#include "formats/bob.h"
 
 #include <SDL3/SDL.h>
 
@@ -87,6 +88,7 @@ public:
     // Pictures from the landscape's map archive (ware icons are 2250 + graphic).
     void setMapArchive(const ItemArchive* archive, const Palette* palette) { map_ = archive, mapPalette_ = palette; }
     void mapIcon(int index, SDL_FRect r);
+    const Palette* mapPalette() const { return mapPalette_; }
     // Any picture of an archive (in `pal`, else the UI palette), top-left at (x, y); returns its size.
     SDL_FPoint picture(const ItemArchive& a, int index, float x, float y, const Palette* pal = nullptr);
     SDL_FPoint pictureSize(const ItemArchive& a, int index, const Palette* pal = nullptr);
@@ -96,6 +98,10 @@ public:
     void mapSprite(int index, float x, float y) {
         if (map_ && mapPalette_) sprite(*map_, index, x, y, 128, mapPalette_);
     }
+    // A settler standing (JOBS.BOB, facing south-east, first frame) with its
+    // feet at (x, y), as the ship register shows its passengers.
+    void setJobFigures(const BobSet* jobs) { jobs_ = jobs; }
+    void figure(int nation, int job, int player, float x, float y);
     // The nations' map archives (buildings), in the landscape's palette.
     void setNationArchives(const std::array<const ItemArchive*, 4>& a) { nations_ = a; }
     // A nation's picture placed by its origin, in `player`'s colour (-1: none, e.g. a shadow).
@@ -163,6 +169,8 @@ private:
     const ItemArchive* map_ = nullptr;
     std::array<const ItemArchive*, 4> nations_{};
     const Palette* mapPalette_ = nullptr;
+    const BobSet* jobs_ = nullptr;
+    std::unordered_map<std::uint64_t, Tex> bobCache_;
     std::unordered_map<std::uint64_t, Tex> cache_;
     // The UI palette with every colour turned to its grey (disabled buttons).
     Palette grey_{};

@@ -80,52 +80,38 @@ private:
     int count_ = 1;
 };
 
-// An expedition ship waiting for orders: sail one of six ways (where a
-// harbour site lies), found a colony, or call it off.
-class ExpeditionWindow : public Movable {
-public:
-    void open(int ship) { open_ = true, ship_ = ship; }
-    void close() { open_ = false; }
-    bool isOpen() const { return open_; }
-    int ship() const { return ship_; }
-    void draw(Ui& ui, const Game& game, const TextArchive* texts, float sw, float sh);
-    std::optional<cmd::ShipCommand> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
-
-private:
-    static constexpr float kW = 200, kH = 200;
-    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, sw - kW - 12), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    static SDL_FRect button(SDL_FRect f, int i);  // 0..5 the ways (N, NE, SE, S, SW, NW), 6 found, 7 cancel, 8 the ship
-    bool open_ = false;
-    int ship_ = -1;
-};
-
-// The player's ships, one at a time: where it is, what it carries; go to
-// it on the map, or open its expedition window.
+// The game's ship register: one of the player's ships at a time on a
+// parchment (its name, number, picture and cargo); first, previous, next,
+// last, go to it; a trade ship's target harbour, an expedition ship's stop;
+// while an expedition waits for orders its ways and "found a colony".
 class ShipListWindow : public Movable {
 public:
-    enum class Action { GoTo, Expedition };
-    void open() { open_ = true; }
-    // Open at one ship (a click on it on the map, as in the game).
-    void openAt(const Game& game, int viewer, int ship) {
-        const std::vector<int> v = shipsOf(game, viewer);
-        for (std::size_t i = 0; i < v.size(); ++i)
-            if (v[i] == ship) at_ = static_cast<int>(i);
-        open_ = true;
-    }
+    // What a click asks for: the view to a place, or a command to the ship.
+    struct Result {
+        std::optional<NodePos> goTo;
+        std::optional<cmd::ShipCommand> command;
+    };
+    // At the player's first ship.
+    void open() { open_ = true, ship_ = -1; }
+    // At one ship (a click on it on the map, as in the game).
+    void openAt(int ship) { open_ = true, ship_ = ship; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
-    void draw(Ui& ui, const Game& game, int viewer, const TextArchive* texts, float sw, float sh);
-    // The action and the ship it is for.
-    std::optional<std::pair<Action, int>> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
+    // The ship picture (BOOT_Z.LST).
+    void setShipSprites(const ItemArchive* a) { shipSprites_ = a; }
+    void draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, const TextArchive* names, float sw, float sh);
+    std::optional<Result> click(float x, float y, const Game& game, int viewer, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 260, kH = 250;
+    static constexpr float kW = 252, kH = 238;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    static SDL_FRect button(SDL_FRect f, int i);  // 0 first, 1 previous, 2 next, 3 last, 4 go to, 5 expedition
     // The viewer's ships (indices into the game's ships).
     static std::vector<int> shipsOf(const Game& game, int viewer);
+    // The ship shown (its position in shipsOf), or -1 without ships.
+    int current(const Game& game, int viewer);
     bool open_ = false;
-    int at_ = 0;  // position in shipsOf
+    int ship_ = -1;
+    const ItemArchive* shipSprites_ = nullptr;
 };
 
 // The post: the game's letters to the player (at most 20, the oldest goes),
