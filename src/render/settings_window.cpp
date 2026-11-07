@@ -130,7 +130,7 @@ void SettingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, cons
                 iconButton(ui, in(f, {126, y, 26, 26}), kToolIcon[i][1], name);
             }
             // The help line: what the pointer is over.
-            centred(ui, in(f, {11, 364, 144, 16}), ui.currentTip(), Ui::FontSize::Small);
+            centred(ui, in(f, {11, 364, 144, 16}), ui.currentTip(), Ui::FontSize::Normal);
             break;
         case Page::Transport:
             for (int i = 0; i < kTransportGroups; ++i) {

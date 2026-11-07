@@ -266,6 +266,10 @@ last letter, 460 go to, 461 delete), the ship register (528..531, 532 go to
 the ship, 534 target harbour, 552 stop the expedition, 536..541 the ways, 542
 found a colony) and the map window (521 buildings, 206 zoom).
 
+Help lines (the text naming what the pointer is over, along a window's
+bottom) are written in the window font (font11), as the game's style 0 has
+it.
+
 ## Moving windows
 
 Like the game's, a window can be dragged by its title bar (not the close

@@ -327,7 +327,7 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
     // The help line: what the pointer is over.
     {
         const std::string tip = ui.currentTip();
-        ui.text(frame_.x + 11 + (frame_.w - 22 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, frame_.y + frame_.h - 31 + 2, tip, Ui::FontSize::Small);
+        ui.text(frame_.x + 11 + (frame_.w - 22 - ui.textWidth(tip, Ui::FontSize::Normal)) / 2, frame_.y + frame_.h - 31 + 2, tip, Ui::FontSize::Normal);
     }
     if (tabs_[tab_] == Tab::Attack) {
         const int n = available();

@@ -65,7 +65,7 @@ void MainMenuWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) 
         ui.tip(r, gameText(texts, static_cast<std::size_t>(kMenuButtons[static_cast<std::size_t>(i)].tip)));
     }
     const std::string tip = ui.currentTip();
-    ui.text(f.x + 12 + (166 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + 166 + 1, tip, Ui::FontSize::Small);
+    ui.text(f.x + 12 + (166 - ui.textWidth(tip, Ui::FontSize::Normal)) / 2, f.y + 166 + 1, tip, Ui::FontSize::Normal);
 }
 
 std::optional<MainMenuWindow::Item> MainMenuWindow::click(float x, float y, float sw, float sh, bool* inside) {
@@ -128,7 +128,7 @@ void InventoryWindow::draw(Ui& ui, const Game& game, int viewer, const TextArchi
     ui.ioIcon(84, r);  // io066
     ui.tip(r, gameText(texts, 502));
     const std::string tip = ui.currentTip();
-    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + 306, tip, Ui::FontSize::Small);
+    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Normal)) / 2, f.y + 306, tip, Ui::FontSize::Normal);
 }
 
 void InventoryWindow::click(float x, float y, float sw, float sh, bool* inside) {
@@ -165,7 +165,7 @@ void BuildingsWindow::drawProductivity(Ui& ui, const Game& game, int viewer, int
         if (w >= 1) ui.fill({bar.x + 3, bar.y + 3, w, bar.h - 6}, v < 15 ? 0x89 : v < 50 ? 5 : 45);
     }
     const std::string tip = ui.currentTip();
-    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + f.h - 34, tip, Ui::FontSize::Small);
+    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Normal)) / 2, f.y + f.h - 34, tip, Ui::FontSize::Normal);
 }
 
 void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
@@ -205,7 +205,7 @@ void BuildingsWindow::draw(Ui& ui, const Game& game, int viewer, int nation, con
     }
     // The help line: what the pointer is over.
     const std::string tip = ui.currentTip();
-    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, f.y + f.h - 34, tip, Ui::FontSize::Small);
+    ui.text(f.x + 12 + (f.w - 24 - ui.textWidth(tip, Ui::FontSize::Normal)) / 2, f.y + f.h - 34, tip, Ui::FontSize::Normal);
 }
 
 void BuildingsWindow::click(float x, float y, float sw, float sh, bool* inside) {

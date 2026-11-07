@@ -190,7 +190,7 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
     }
     if (info.category() == 2 && b.finished) {
         const std::string tip = ui.currentTip();
-        ui.text(frame_.x + 12 + (frame_.w - 24 - ui.textWidth(tip, Ui::FontSize::Small)) / 2, frame_.y + 305 + 6, tip, Ui::FontSize::Small);
+        ui.text(frame_.x + 12 + (frame_.w - 24 - ui.textWidth(tip, Ui::FontSize::Normal)) / 2, frame_.y + 305 + 6, tip, Ui::FontSize::Normal);
     }
 }
 
