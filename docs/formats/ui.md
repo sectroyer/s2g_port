@@ -488,3 +488,19 @@ for every item of the page, the next time off again. A help line at (12,
 at y 65, then per rank (30 apart) its picture framed at (22, 98), held/
 wanted right-aligned at x 98, y 92, and − and + text buttons (24×24) at
 (52, 109) and (116, 109) in the window, with the rank's name as tooltip.
+
+## Labels on the houses
+
+With the houses' names (C) and status (S) shown, the game writes on each of
+the player's houses, centred on its node: the name (NAMES 50 + type) 24
+pixels above it, colour 132; the status 16 above it: a site
+"(under construction)" (549, 132); a workshop without its worker (544) or
+stopped (546) in 137 (red), else, if it makes something, "(n%)" in 137
+below 15, 5 (yellow) below 50, 45 (green) from 50; a military building not
+occupied (544, 137), "(1 soldier)" (550) or "(n soldiers)" (551) in 132.
+
+## The marks on the map
+
+At the top right of the map, from (w − 44, 20) leftwards 36 apart: the
+cheat (io057) when it is on, acceleration (io146) when the game runs
+faster, the zoom (io018) while the view is doubled.

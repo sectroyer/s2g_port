@@ -1211,28 +1211,49 @@ int constructionPercent(const s2::Building& b) {
 
 // C and S: the name of each of the player's houses on the map, and its
 // status: how far a site is, how productive a workshop is.
+// The game's labels on the player's houses (its rules from the map's object
+// pass), centred on the house's node: the name 24 pixels above it, the
+// status 16: a site "(under construction)" (549); a workshop without its
+// worker "(not occupied)" (544) or stopped (546) in red, else its
+// productivity "(n%)" in red, yellow or green (below 15, 50, from 50); a
+// military building not occupied (544, red) or its soldiers (550, 551).
 void drawHouseLabels(App& app, int w, int h) {
     const float s = app.ui->scale(), zoom = app.view->zoom();
+    auto text = [&](std::size_t i) { return i < app.texts.strings.size() && app.texts.strings[i] ? *app.texts.strings[i] : std::string(); };
+    constexpr int kWhite = 132, kRed = 137, kYellow = 5, kGreen = 45;
     for (const s2::Building& b : app.game->buildings()) {
         if (!b.used || b.player != 0) continue;
         const s2::NodePos n{b.pos[0], b.pos[1]};
         if (!app.game->world().seen(n, 0)) continue;
         const SDL_FPoint p = app.view->screenOf(n);
         if (p.x < -100 || p.y < -60 || p.x > static_cast<float>(w) + 100 || p.y > static_cast<float>(h) + 60) continue;
-        // Above the house: higher for the larger ones, the headquarters highest.
-        const int size = s2::buildingType(b.type).size();
-        float y = (p.y - (b.type == s2::kBuildingHeadquarters ? 100.0f : size == 4 ? 70.0f : size == 2 ? 46.0f : 34.0f) * zoom) / s;
         const float x = p.x / s;
-        auto label = [&](const std::string& t, int colour) {
-            app.ui->text(x - app.ui->textWidth(t, s2::Ui::FontSize::Small) / 2, y, t, s2::Ui::FontSize::Small, colour);
-            y += 10;
+        auto label = [&](const std::string& t, float up, int colour) {
+            app.ui->text(x - app.ui->textWidth(t, s2::Ui::FontSize::Small) / 2, (p.y - up * zoom) / s, t, s2::Ui::FontSize::Small, colour);
         };
         const std::size_t name = static_cast<std::size_t>(50 + b.type);
-        if (app.showNames && name < app.names.strings.size() && app.names.strings[name]) label(*app.names.strings[name], s2::Ui::kTextYellow);
-        if (app.showStatus) {
-            if (!b.finished) label("(" + std::to_string(constructionPercent(b)) + "%)", s2::Ui::kTextYellow + 2);
-            else if (s2::buildingType(b.type).category() == 1 && s2::buildingType(b.type).workerJob() != 0xFF)
-                label(std::to_string(b.productivity) + "%", b.productivity >= 50 ? s2::Ui::kTextYellow : s2::Ui::kTextYellow + 3);
+        if (app.showNames && name < app.names.strings.size() && app.names.strings[name]) label(*app.names.strings[name], 24, kWhite);
+        if (!app.showStatus) continue;
+        const s2::BuildingTypeInfo& info = s2::buildingType(b.type);
+        if (!b.finished) {
+            label(text(549), 16, kWhite);
+        } else if (info.category() == 1) {
+            if (info.workerJob() != 0xFF && !b.workerHome && !b.waiting) label(text(544), 16, kRed);
+            else if (b.stopped) label(text(546), 16, kRed);
+            else if (info.product() != 0xFF) {
+                const int v = b.productivity;
+                label("(" + std::to_string(v) + "%)", 16, v < 15 ? kRed : v < 50 ? kYellow : kGreen);
+            }
+        } else if (info.military()) {
+            int inside = 0;
+            for (int k : b.soldiers) inside += k;
+            if (!b.occupied) label(text(544), 16, kRed);
+            else if (inside == 1) label(text(550), 16, kWhite);
+            else {
+                std::string t = text(551);
+                if (auto at = t.find("%d"); at != std::string::npos) t.replace(at, 2, std::to_string(inside));
+                label(t, 16, kWhite);
+            }
         }
     }
 }
@@ -2146,15 +2167,16 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     if (app->showNames || app->showStatus) drawHouseLabels(*app, w, h);
     app->ui->screenFrame(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());  // the game's desktop
     {
-        // The game's marks at the right edge of the map: the cheat (a red "!",
-        // IO.DAT iocon_057) and acceleration (a runner with a stopwatch, iocon_146).
+        // The game's marks at the top right of the map (from (w - 44, 20),
+        // 36 apart leftwards): the cheat (a red "!", IO.DAT iocon_057),
+        // acceleration (a runner with a stopwatch, iocon_146) and the zoom (a
+        // magnifier, iocon_018) while the view is doubled.
         constexpr int kMarkCheat = 75, kMarkFast = 164;
-        const float us = app->ui->scale(), uw = static_cast<float>(w) / us, uh = static_cast<float>(h) / us;
+        const float us = app->ui->scale(), uw = static_cast<float>(w) / us;
         float x = uw - 44;
-        if (app->cheat) app->ui->ioIcon(kMarkCheat, {x, uh - 44, 36, 36}), x -= 36;
-        if (app->speed > 1) app->ui->ioIcon(kMarkFast, {x, uh - 44, 36, 36}), x -= 36;
-        // And the zoom (a magnifier, iocon_018) while the view is doubled.
-        if (app->view->zoom() >= 1.5f * SDL_GetWindowPixelDensity(app->window)) app->ui->ioIcon(36, {x, uh - 44, 36, 36});
+        if (app->cheat) app->ui->ioSprite(kMarkCheat, x, 20), x -= 36;
+        if (app->speed > 1) app->ui->ioSprite(kMarkFast, x, 20), x -= 36;
+        if (app->view->zoom() >= 1.5f * SDL_GetWindowPixelDensity(app->window)) app->ui->ioSprite(36, x, 20);
     }
     app->action.draw(*app->ui, nation, &app->names, &app->texts);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
