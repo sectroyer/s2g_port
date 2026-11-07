@@ -567,6 +567,14 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         SDL_FRect dst{(w - 640 * k) / 2, (h - 480 * k) / 2, 640 * k, 480 * k};
         SDL_RenderTexture(renderer_, t, nullptr, &dst);
     }
+    if (screen_ == Screen::Loading && !loadingTitle_.empty()) {
+        // The map's title centred 50 above the picture's bottom in font14, as the game writes it.
+        const float k = std::min(sw / 640.0f, sh / 480.0f), ox = (sw - 640 * k) / 2 / k, oy = (sh - 480 * k) / 2 / k;
+        const float old = ui.scale();
+        ui.setScale(old * k);  // in the picture's pixels
+        ui.text(ox + (640 - ui.textWidth(loadingTitle_, Ui::FontSize::Large)) / 2, oy + 480 - 50, loadingTitle_, Ui::FontSize::Large);
+        ui.setScale(old);
+    }
     if (screen_ == Screen::Title || screen_ == Screen::Loading) return;
     if (screen_ == Screen::ChapterEnd) {
         // ONGAME.ENG 422 "completed chapter %d", centred in (40, 420) 560 x 40 of the picture

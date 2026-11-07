@@ -55,7 +55,8 @@ public:
     // A game being set up: the game's loading picture for the landscape (0
     // greenland: one of five, 1 wasteland, 2 winter: one of two), or in the
     // world campaign the continent's own; `pick` chooses among them.
-    void showLoading(int landscape, int continent, unsigned pick) {
+    void showLoading(int landscape, int continent, unsigned pick, std::string title = {}) {
+        loadingTitle_ = std::move(title);
         loadingPicture_ = continent >= 0 ? 2000 + continent
                           : landscape == 1 ? 804
                           : landscape == 2 ? (pick & 1 ? 811 : 810)
@@ -116,7 +117,8 @@ private:
     bool canContinue_ = false, fullscreen_ = false;
     int chapterDone_ = 0;
     int chapter_ = -1;
-    int loadingPicture_ = 801;  // 2000 + n: the world campaign's continent n
+    int loadingPicture_ = 801;
+    std::string loadingTitle_;  // the map's title, written on the loading picture  // 2000 + n: the world campaign's continent n
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;
     int mapGroup_ = 0, mapPage_ = 0;  // the tab of the map list and its page

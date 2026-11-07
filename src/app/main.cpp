@@ -754,7 +754,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
         if (opts->startScreen == 7) app->start->showChapterEnd(3);  // the end of chapter 4
         else if (opts->startScreen == 8) app->start->showMapChoice();
-        else if (opts->startScreen == 10) app->start->showLoading(app->map.landscape, -1, 0);
+        else if (opts->startScreen == 10) app->start->showLoading(app->map.landscape, -1, 0, app->map.title);
         else if (opts->startScreen == 11) app->start->show(s2::StartScreens::Screen::Chapters);
         else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
@@ -1176,7 +1176,7 @@ void showLoading(App& app, bool resume) {
         app.start->show(s2::StartScreens::Screen::None);
         return;
     }
-    app.start->showLoading(app.map.landscape, app.continent, static_cast<unsigned>(SDL_GetTicks()));
+    app.start->showLoading(app.map.landscape, app.continent, static_cast<unsigned>(SDL_GetTicks()), app.map.title);
     app.loadingUntil = SDL_GetTicks() + 1500;
 }
 
