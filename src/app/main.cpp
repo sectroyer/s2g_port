@@ -2144,6 +2144,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->view->draw(w, h, SDL_GetTicks());
     int nation = app->map.nation[0] & 3;
     if (app->showNames || app->showStatus) drawHouseLabels(*app, w, h);
+    app->ui->screenFrame(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());  // the game's desktop
     {
         // The game's marks at the right edge of the map: the cheat (a red "!",
         // IO.DAT iocon_057) and acceleration (a runner with a stopwatch, iocon_146).

@@ -9,8 +9,8 @@ of the game screen:
 |---|---|
 | `font09`, `font11`, `font14` | fonts (see [font.md](font.md)) |
 | `roemerpal` | the palette for these pictures |
-| `msk_6_*`, `msk_8_*`, `msk10_*`, `msk12_*` | screen frame masks for 640×480 … 1280×1024 |
-| `dskbobol/or/ul/ur`, `dskov*`, `dskbobic` | the desktop frame's corner statues and parts |
+| `msk_6_*`, `msk_8_*`, `msk10_*`, `msk12_*` | the screen's frame for 640×480 … 1280×1024 (`_1` the whole screen, `_2l`/`_2r` its halves for the split screen): a 12-pixel border around the map. *In the port* the frame of the nearest size is fitted to the window (its corners as they are, its edges repeated) |
+| `dskbobol/or/ul/ur`, `dskov*`, `dskbobic` | the desktop frame's corner statues (o/u top/bottom, l/r left/right: 48×84 at the top, 96×112 at the bottom, in the screen's corners), side strips (for the split screen) and the menu bar (centred at the bottom) |
 | `handa`…`handl` | mouse pointers (hands) |
 | `leftbord` (35×20), `titleact`/`titlepas`/`titleslc` (64×20), `rghtbord` (34×20) | a window's title bar: left end with the close button, middle (active, passive, selected), right end |
 | `leftfram`, `rghtfram` (10×64), `bottfram` (64×11) | a window's sides and bottom |

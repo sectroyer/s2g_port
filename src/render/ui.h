@@ -103,6 +103,11 @@ public:
     void ioSprite(int index, float x, float y);
     // Darkens `r` like three shadows over it (the game's strips behind wares).
     void shade(SDL_FRect r);
+    // The game's desktop around the map: its 12-pixel frame (RESOURCE.DAT
+    // msk_6_1 / msk_8_1 / msk10_1 by the screen's size, its edges repeated
+    // to fit) and the four corner statues (dskbobol, dskbobor, dskbobul,
+    // dskbobur), for a screen of `w` x `h` UI pixels.
+    void screenFrame(float w, float h);
     // A texture filling `r` (UI pixels).
     void texture(SDL_Texture* t, SDL_FRect r);
     // The size of an IO.DAT picture (0, 0 if there is none).

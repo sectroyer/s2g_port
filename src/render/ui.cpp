@@ -57,6 +57,37 @@ void Ui::blit(const Tex* t, float x, float y) {
     SDL_RenderTexture(renderer_, t->texture, nullptr, &dst);
 }
 
+void Ui::screenFrame(float w, float h) {
+    const Tex* m = resource(w >= 1024 ? "msk10_1" : w >= 800 ? "msk_8_1" : "msk_6_1");
+    if (m && m->w > 64 && m->h > 64) {
+        const float mw = static_cast<float>(m->w), mh = static_cast<float>(m->h);
+        constexpr float c = 32;  // corners taken as they are; edges repeated between them
+        auto part = [&](SDL_FRect src, SDL_FRect dst) {
+            // Repeats src over dst (cut at its far end).
+            for (float y = dst.y; y < dst.y + dst.h; y += src.h)
+                for (float x = dst.x; x < dst.x + dst.w; x += src.w) {
+                    const float pw = std::min(src.w, dst.x + dst.w - x), ph = std::min(src.h, dst.y + dst.h - y);
+                    const SDL_FRect s{src.x, src.y, pw, ph}, d{x * scale_, y * scale_, pw * scale_, ph * scale_};
+                    SDL_RenderTexture(renderer_, m->texture, &s, &d);
+                }
+        };
+        constexpr float b = 12;  // the frame's width
+        part({0, 0, c, c}, {0, 0, c, c});
+        part({mw - c, 0, c, c}, {w - c, 0, c, c});
+        part({0, mh - c, c, c}, {0, h - c, c, c});
+        part({mw - c, mh - c, c, c}, {w - c, h - c, c, c});
+        part({c, 0, mw - 2 * c, b}, {c, 0, w - 2 * c, b});
+        part({c, mh - b, mw - 2 * c, b}, {c, h - b, w - 2 * c, b});
+        part({0, c, b, mh - 2 * c}, {0, c, b, h - 2 * c});
+        part({mw - b, c, b, mh - 2 * c}, {w - b, c, b, h - 2 * c});
+    }
+    // The statues: top left and right, bottom left and right.
+    if (const Tex* t = resource("dskbobol")) blit(t, 0, 0);
+    if (const Tex* t = resource("dskbobor")) blit(t, w - static_cast<float>(t->w), 0);
+    if (const Tex* t = resource("dskbobul")) blit(t, 0, h - static_cast<float>(t->h));
+    if (const Tex* t = resource("dskbobur")) blit(t, w - static_cast<float>(t->w), h - static_cast<float>(t->h));
+}
+
 // Repeats `t` over `r`, cutting the last row and column.
 void Ui::tile(const Tex* t, SDL_FRect r) {
     if (!t || t->w <= 0 || t->h <= 0) return;
