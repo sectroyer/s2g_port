@@ -54,7 +54,7 @@ public:
 private:
     // The game menu (title 155) is 244 x 434; below it the port's own:
     // autosave, full screen and quit.
-    static constexpr float kW = 244, kH = 434 + 54;
+    static constexpr float kW = 244, kH = 434 + 30;
     SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
     bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
     int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100, autosave_ = 0;
@@ -168,22 +168,31 @@ public:
         std::string label;  // game text
         std::string name;   // shown instead of the slot's number (the autosave)
     };
-    void open(bool saving, std::vector<Slot> slots) { open_ = true, saving_ = saving, slots_ = std::move(slots); }
+    // `autosave`: the automatic save's choice (0 off, 1..4: 15, 30, 60, 120 minutes), shown when saving.
+    void open(bool saving, std::vector<Slot> slots, int autosave = 0) {
+        open_ = true, saving_ = saving, slots_ = std::move(slots), autosave_ = autosave;
+    }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     bool saving() const { return saving_; }
     void draw(Ui& ui, const TextArchive* texts, float sw, float sh);
-    // The slot clicked (loading: only a used one); `inside` as usual.
+    // The slot clicked (loading: only a used one), or kAutosave + the
+    // automatic save's new choice; `inside` as usual.
+    static constexpr int kAutosave = 100;
     std::optional<int> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
-    static constexpr float kW = 300, kRow = 24;
+    // The game's window: 250 x 320 (saving 340), the slots 218 x 20 from (16, 22), 22 apart.
+    static constexpr float kW = 250;
     SDL_FRect frame(float sw, float sh) const {
-        const float h = Ui::kTitleHeight + 8 + kRow * static_cast<float>(slots_.size()) + Ui::kBottomHeight;
+        const float h = saving_ ? 340 : 320;
         return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
     }
-    SDL_FRect row(SDL_FRect f, int i) const { return {f.x + Ui::kSideWidth + 6, f.y + Ui::kTitleHeight + 4 + static_cast<float>(i) * kRow, kW - 2 * Ui::kSideWidth - 12, kRow - 3}; }
+    static SDL_FRect row(SDL_FRect f, int i) { return {f.x + 16, f.y + 22 + 22 * static_cast<float>(i), 218, 20}; }
+    SDL_FRect cancel(SDL_FRect f) const { return {f.x + 20, f.y + (saving_ ? 255.0f : 275.0f), 210, 20}; }
+    static SDL_FRect autosaveButton(SDL_FRect f, int k) { return {f.x + 25 + 40 * static_cast<float>(k), f.y + 300, 40, 20}; }
     bool open_ = false, saving_ = false;
+    int autosave_ = 0;
     std::vector<Slot> slots_;
 };
 

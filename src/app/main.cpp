@@ -428,6 +428,7 @@ bool loadCdPlayer(App& app);
 bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
 std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
+int autosaveChoice(const App& app);
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
@@ -812,7 +813,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->openWindow == "midi") app->musicWindow.open(false, {});
     if (opts->openWindow == "labels") app->showNames = app->showStatus = true;
-    if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app, true));
+    if (opts->openWindow == "save") app->saveLoad.open(true, saveSlots(*app, true), autosaveChoice(*app));
     if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
     if (opts->openWindow == "gameover") app->gameOver.open(0);
     if (opts->openWindow == "attack")
@@ -1162,6 +1163,13 @@ void openStartMenu(App& app) {
     app.start->show(s2::StartScreens::Screen::Main);
 }
 
+// The automatic save's choice in the save window (0 off, 1..4).
+int autosaveChoice(const App& app) {
+    const auto& c = s2::OptionsWindow::kAutosave;
+    const auto at = std::find(c.begin(), c.end(), app.autosaveMinutes);
+    return at == c.end() ? 0 : static_cast<int>(at - c.begin());
+}
+
 // The ten save slots in the user's data folder; slot 10 is the autosave.
 std::string slotPath(int slot) {
     if (slot == 10) return userFile("autosave.s2s");
@@ -1207,8 +1215,9 @@ bool saveGameTo(App& app, const std::string& path) {
     if (SDL_IOStream* m = SDL_IOFromFile((path + ".info").c_str(), "wb")) {
         const std::uint64_t seconds = app.game->currentTick() / 8;  // about 8 steps a second
         char time[32];
-        std::snprintf(time, sizeof time, " - %llu:%02llu", static_cast<unsigned long long>(seconds / 3600), static_cast<unsigned long long>(seconds / 60 % 60));
-        const std::string info = app.map.title + time;
+        std::snprintf(time, sizeof time, "-%llu:%02llu", static_cast<unsigned long long>(seconds / 3600), static_cast<unsigned long long>(seconds / 60 % 60));
+        // As the game labels its slots: 'title'-H:MM.
+        const std::string info = "'" + app.map.title + "'" + time;
         SDL_WriteIO(m, info.data(), info.size());
         SDL_CloseIO(m);
     }
@@ -1495,7 +1504,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     else app->stats.open();
                     break;
                 case SDLK_F1: app->saveLoad.open(false, saveSlots(*app, false)); break;
-                case SDLK_F2: app->saveLoad.open(true, saveSlots(*app, true)); break;
+                case SDLK_F2: app->saveLoad.open(true, saveSlots(*app, true), autosaveChoice(*app)); break;
                 case SDLK_F8:
                     if (auto d = app->vfs->tryRead("DATA/TXT2/KEYS.ENG")) app->textFile.open(ongameText(*app, 182), *d);
                     break;
@@ -1690,7 +1699,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 const C c = app->confirm.click(sx / us, sy / us, static_cast<float>(cw) / us, static_cast<float>(ch) / us, &inside);
                 if (app->confirm.endGame()) {
                     if (c == C::DoIt) return SDL_APP_SUCCESS;
-                    if (c == C::Save) app->saveLoad.open(true, saveSlots(*app, true));
+                    if (c == C::Save) app->saveLoad.open(true, saveSlots(*app, true), autosaveChoice(*app));
                 } else if (app->confirm.building() < app->game->buildings().size()) {
                     const s2::Building& b = app->game->buildings()[app->confirm.building()];
                     if (c == C::DoIt && b.used) app->game->submit(s2::cmd::DestroyBuilding{0, {b.pos[0], b.pos[1]}});
@@ -1791,9 +1800,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 if (app->saveLoad.isOpen()) {
                     if (auto slot = app->saveLoad.click(ux, uy, uw, uh, &inside)) {
-                        const std::string path = slotPath(*slot);
-                        if (app->saveLoad.saving()) saveGameTo(*app, path);
-                        else loadGameFrom(*app, path);
+                        if (*slot >= s2::SaveLoadWindow::kAutosave) {
+                            // The automatic save's choice: off, 15, 30, 60 or 120 minutes.
+                            app->autosaveMinutes = s2::OptionsWindow::kAutosave[static_cast<std::size_t>(*slot - s2::SaveLoadWindow::kAutosave)];
+                            app->lastAutosave = app->game ? app->game->currentTick() : 0;
+                            saveOptions(*app);
+                        } else if (app->saveLoad.saving()) saveGameTo(*app, slotPath(*slot));
+                        else loadGameFrom(*app, slotPath(*slot));
                     }
                     if (inside) break;
                 }
@@ -1865,7 +1878,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         using PK = s2::PostWindow::Action::Kind;
                         if (a->kind == PK::GoTo) jumpTo(*app, static_cast<float>(a->pos.x), static_cast<float>(a->pos.y), sw, sh);
                         else if (a->kind == PK::Mission) app->messages.reshow();
-                        else app->saveLoad.open(true, saveSlots(*app, true));
+                        else app->saveLoad.open(true, saveSlots(*app, true), autosaveChoice(*app));
                     }
                     if (inside) break;
                 }

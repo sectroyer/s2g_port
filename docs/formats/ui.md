@@ -172,9 +172,19 @@ from the window's top-left; ioNNN = IO.DAT NNN + 18):
 | (39, 385) 168 × 24, red | 211 back to the main menu |
 
 *In the port* the arrows move a volume by 10, and under the game's menu
-the port adds the autosave (555; 556 off, 557..560 the minutes), picture
-options (252, full screen) and quit (125, with the game's "End game?"). The
-switches and volumes are kept in `options.dat` in the user's data folder.
+the port adds picture options (252, full screen) and quit (125, with the
+game's "End game?"). The switches and volumes are kept in `options.dat` in
+the user's data folder.
+
+The save and load windows are 250 × 340 (save, 194 "Save game?") and
+250 × 320 (load, 195 "Load game?"): the slots 218 × 20 from (16, 22), 22
+apart, ten when saving and eleven when loading (the last the automatic
+save), each "#n: 'map'-H:MM" or 316 for an empty one (a button when saving,
+plain text when loading); cancel 217 at (20, 255) 210 × 20 (loading 275);
+when saving, "Automatic save" 555 centred in (25, 280, 200) and its five
+choices 556..560 (off, 15, 30, 60, 120 minutes) 40 × 20 from (25, 300), the
+current one pressed. *In the port* the slot label leaves out the game's
+running save number.
 
 ## Pigs at pig farms
 

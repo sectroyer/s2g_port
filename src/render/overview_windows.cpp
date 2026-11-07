@@ -238,7 +238,7 @@ constexpr SDL_FRect kMenuMainMenu{39, 385, 168, 24};
 constexpr float kVolumeY[2] = {330, 352};  // music (223), effects (221)
 SDL_FRect menuAt(SDL_FRect f, SDL_FRect r) { return {f.x + r.x, f.y + r.y, r.w, r.h}; }
 // The port's own, under the game's: autosave, full screen, quit.
-constexpr SDL_FRect kMenuAutosave{17, 430, 210, 20}, kMenuFullscreen{17, 454, 104, 20}, kMenuQuit{123, 454, 104, 20};
+constexpr SDL_FRect kMenuFullscreen{17, 430, 104, 20}, kMenuQuit{123, 430, 104, 20};
 constexpr int kMenuRed = 2;
 void centredText(Ui& ui, SDL_FRect r, const std::string& t, Ui::FontSize size = Ui::FontSize::Small, int color = Ui::kTextYellow) {
     ui.text(r.x + (r.w - ui.textWidth(t, size)) / 2, r.y + (r.h - (size == Ui::FontSize::Small ? 9.0f : 11.0f)) / 2, t, size, color);
@@ -286,13 +286,7 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     }
     ui.button(menuAt(f, kMenuMainMenu), kMenuRed);
     centredText(ui, menuAt(f, kMenuMainMenu), gameText(texts, 211), Ui::FontSize::Normal);
-    // The port's own: the autosave (555; 556 off, 557..560 the minutes; a
-    // click takes the next), full screen (252) and quit (125).
-    int k = 0;
-    for (std::size_t i = 0; i < kAutosave.size(); ++i)
-        if (kAutosave[i] == autosave_) k = static_cast<int>(i);
-    ui.button(menuAt(f, kMenuAutosave), kBackOptions, autosave_ != 0);
-    centredText(ui, menuAt(f, kMenuAutosave), gameText(texts, 555) + ": " + gameText(texts, static_cast<std::size_t>(556 + k)));
+    // The port's own: full screen (252) and quit (125).
     ui.button(menuAt(f, kMenuFullscreen), kBackOptions, fullscreen_);
     centredText(ui, menuAt(f, kMenuFullscreen), gameText(texts, 252));
     ui.button(menuAt(f, kMenuQuit), kMenuRed);
@@ -323,7 +317,6 @@ std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float 
                 return k == 0 ? Item::MusicVolume : Item::EffectsVolume;
             }
     if (hit(menuAt(f, kMenuMainMenu), x, y)) return Item::MainMenu;
-    if (hit(menuAt(f, kMenuAutosave), x, y)) return Item::Autosave;
     if (hit(menuAt(f, kMenuFullscreen), x, y)) return Item::Fullscreen;
     if (hit(menuAt(f, kMenuQuit), x, y)) return Item::Quit;
     return std::nullopt;
@@ -442,18 +435,29 @@ std::optional<GameOverWindow::Item> GameOverWindow::click(float x, float y, floa
     return std::nullopt;
 }
 
-// Titles (ONGAME.ENG): 128 save the game, 129 load a game.
+// Titles (ONGAME.ENG): 194 "Save game?", 195 "Load game?"; an empty slot is
+// 316 (a button when saving, plain text when loading); 217 cancel; when
+// saving, 555 "Automatic save" and its choices 556..560 (the current one
+// pressed).
 void SaveLoadWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     if (!open_) return;
     SDL_FRect f = frame(sw, sh);
-    ui.window(f, gameText(texts, saving_ ? 128 : 129), this);
+    ui.window(f, gameText(texts, saving_ ? 194 : 195), this);
+    auto centred = [&](SDL_FRect r, const std::string& t) { ui.text(r.x + (r.w - ui.textWidth(t)) / 2, r.y + (r.h - 11) / 2 + 1, t); };
     for (int i = 0; i < static_cast<int>(slots_.size()); ++i) {
         const Slot& s = slots_[static_cast<std::size_t>(i)];
-        SDL_FRect r = row(f, i);
-        const bool active = saving_ || s.used;
-        ui.button(r, active ? kBackGreen : kBackStone);
-        const std::string label = (s.name.empty() ? std::to_string(i + 1) + "." : s.name) + " " + (s.used ? s.label : "-");
-        ui.text(r.x + 6, r.y + 5, label, Ui::FontSize::Small, active ? Ui::kTextYellow : 0x4C);
+        const SDL_FRect r = row(f, i);
+        const std::string label = (s.name.empty() ? "" : s.name + " ") + (s.used ? s.label : gameText(texts, 316));
+        if (saving_ || s.used) ui.button(r, kBackStone);
+        centred(r, label);
+    }
+    ui.button(cancel(f), kBackStone);
+    centred(cancel(f), gameText(texts, 217));
+    if (!saving_) return;
+    centred({f.x + 25, f.y + 280, 200, 20}, gameText(texts, 555));
+    for (int k = 0; k < 5; ++k) {
+        ui.button(autosaveButton(f, k), kBackStone, k == autosave_);
+        centred(autosaveButton(f, k), gameText(texts, static_cast<std::size_t>(556 + k)));
     }
 }
 
@@ -463,7 +467,7 @@ std::optional<int> SaveLoadWindow::click(float x, float y, float sw, float sh, b
     SDL_FRect f = frame(sw, sh);
     *inside = hit(f, x, y);
     if (!*inside) return std::nullopt;
-    if (closeHit(f, x, y)) {
+    if (closeHit(f, x, y) || hit(cancel(f), x, y)) {
         close();
         return std::nullopt;
     }
@@ -472,6 +476,12 @@ std::optional<int> SaveLoadWindow::click(float x, float y, float sw, float sh, b
             close();
             return i;
         }
+    if (saving_)
+        for (int k = 0; k < 5; ++k)
+            if (hit(autosaveButton(f, k), x, y)) {
+                autosave_ = k;
+                return kAutosave + k;
+            }
     return std::nullopt;
 }
 
