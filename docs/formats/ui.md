@@ -258,7 +258,9 @@ players' land, io068 buildings, io069 roads; and, not in low memory, the
 zoom io090 at (w − 55, h − 52). They have no tooltips. *In the port* the land is tinted with
 each player's middle palette shade (128 + 4 × player + 1), buildings and
 flags are drawn in it, roads light brown, unseen nodes black; zoom shows half
-the map around the view. A click centres the view there.
+the map around the view. A click centres the view there. The view's centre
+is marked with map picture 23 (four orange arrows pointing at it), as the
+game draws it.
 
 ## Tooltips
 

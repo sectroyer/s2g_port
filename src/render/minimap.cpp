@@ -108,25 +108,15 @@ void Minimap::draw(const SDL_FRect& area, const SDL_FRect& view) {
     SDL_RenderFillRect(renderer_, &area);
     SDL_RenderTexture(renderer_, tex_, &src_, &lastDst_);
 
-    // View outline, drawn in up to 4 pieces so it wraps around the edges.
-    float sx = lastDst_.w / src_.w, sy = lastDst_.h / src_.h;
-    SDL_SetRenderDrawColor(renderer_, 255, 255, 255, 255);
+    // The view's centre, for its marker (see viewMark).
     auto wrap = [](float v, int m) {
-        float fm = static_cast<float>(m);
+        const float fm = static_cast<float>(m);
         while (v < 0) v += fm;
         while (v >= fm) v -= fm;
         return v;
     };
-    float vx = wrap(view.x, mapW_), vy = wrap(view.y, mapH_);
-    SDL_Rect clip{static_cast<int>(lastDst_.x), static_cast<int>(lastDst_.y), static_cast<int>(lastDst_.w), static_cast<int>(lastDst_.h)};
-    SDL_SetRenderClipRect(renderer_, &clip);
-    for (int ox = 0; ox <= 1; ++ox)
-        for (int oy = 0; oy <= 1; ++oy) {
-            SDL_FRect r{lastDst_.x + (vx - static_cast<float>(ox * mapW_) - src_.x) * sx,
-                        lastDst_.y + (vy - static_cast<float>(oy * mapH_) - src_.y) * sy, view.w * sx, view.h * sy};
-            SDL_RenderRect(renderer_, &r);
-        }
-    SDL_SetRenderClipRect(renderer_, nullptr);
+    const float sx = lastDst_.w / src_.w, sy = lastDst_.h / src_.h;
+    mark_ = {lastDst_.x + (wrap(view.x + view.w / 2, mapW_) - src_.x) * sx, lastDst_.y + (wrap(view.y + view.h / 2, mapH_) - src_.y) * sy};
 }
 
 std::optional<SDL_FPoint> Minimap::nodeAt(float sx, float sy) const {

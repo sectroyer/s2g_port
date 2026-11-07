@@ -235,7 +235,7 @@ struct Options {
     bool midiMusic = false;       // the songs even when the CD's music is there
     std::optional<SDL_FPoint> pointer;  // --pointer X,Y
     int world = -1;               // start the world campaign's continent N (0 Europe .. 8 Japan)
-    std::string openWindow;    // open a window by name (for screenshots): menu, inventory, people, ships, expedition, buildings, productivity, wares
+    std::string openWindow;    // open a window by name (for screenshots): map, menu, inventory, people, ships, expedition, buildings, productivity, wares
     int openInfoType = s2::kBuildingHeadquarters;
     int openInfoPage = 0;
     bool music = true;
@@ -827,6 +827,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openWindow == "people") app->inventory.open(1);
     if (opts->openWindow == "ships") app->shipList.open();
     if (opts->openWindow == "post") app->post.open();
+    if (opts->openWindow == "map") app->showMinimap = true;
     if (opts->openWindow == "expedition" || opts->openWindow == "expedition-ready") {
         // A ship with an expedition's cargo next to the headquarters (for screenshots);
         // "-ready" has it wait for orders with two ways and a colony to found.
@@ -2395,6 +2396,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->ui->window(f, title, &app->mapMove);
         const SDL_FRect in = mapWindowInner(f);
         app->minimap->draw({in.x * us, in.y * us, in.w * us, in.h * us}, app->view->viewInNodes(w, h));
+        {
+            // The view's marker, clipped to the map.
+            const SDL_Rect clip{static_cast<int>(in.x * us), static_cast<int>(in.y * us), static_cast<int>(in.w * us), static_cast<int>(in.h * us)};
+            SDL_SetRenderClipRect(app->renderer, &clip);
+            const SDL_FPoint m = app->minimap->viewMark();
+            app->ui->mapSprite(23, m.x / us, m.y / us);
+            SDL_SetRenderClipRect(app->renderer, nullptr);
+        }
         const s2::Minimap::Layers& l = app->minimap->layers();
         const bool on[4] = {l.territory, l.buildings, l.roads, l.zoom};
         for (int i = 0; i < 4; ++i) {

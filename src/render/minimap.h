@@ -40,8 +40,12 @@ public:
 
     // Node under a screen point inside the last drawn area.
     std::optional<SDL_FPoint> nodeAt(float sx, float sy) const;
+    // Where the view's centre is in the last drawn area (screen pixels): the
+    // game marks it with map picture 23 (four arrows pointing at it).
+    SDL_FPoint viewMark() const { return mark_; }
 
 private:
+    SDL_FPoint mark_{};
     SDL_Renderer* renderer_;
     int mapW_, mapH_;
     SDL_Texture* tex_ = nullptr;
