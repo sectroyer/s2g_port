@@ -61,6 +61,31 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         ps.military = t.militarySettings[p];
     }
 
+    // The statistics as the game kept them (player block +342: per time span
+    // 40 samples of 60 bytes, newest first: the 14 transport groups' wares
+    // made, then land, buildings, inhabitants, merchandise, military, gold,
+    // productivity and kills; +9981 the wares made since the last sample,
+    // +10043 the gold, +10047 the kills).
+    for (std::size_t p = 0; p < stats_.size() && p < t.playerBlocks.size(); ++p) {
+        const Bytes& b = t.playerBlocks[p];
+        if (b.size() < 10053) continue;
+        auto u16at = [&](std::size_t o) { return static_cast<u16>(b[o] | b[o + 1] << 8); };
+        auto u32at = [&](std::size_t o) { return static_cast<u32>(b[o] | b[o + 1] << 8 | b[o + 2] << 16 | static_cast<u32>(b[o + 3]) << 24); };
+        PlayerStatistics& st = stats_[p];
+        for (std::size_t s = 0; s < kStatScales; ++s) {
+            for (std::size_t i = 0; i < kStatSamples; ++i) {
+                const std::size_t at = 342 + 2400 * s + 60 * i;
+                StatSample& sample = st.history[s][i];
+                for (std::size_t g = 0; g < sample.produced.size(); ++g) sample.produced[g] = u16at(at + 2 * g);
+                for (std::size_t k = 0; k < sample.value.size(); ++k) sample.value[k] = u32at(at + 28 + 4 * k);
+            }
+            st.samples[s] = static_cast<u16>(std::min<std::uint64_t>(kStatSamples, tick_ / static_cast<std::uint64_t>(kStatPeriod[s])));
+        }
+        for (std::size_t w = 0; w < st.producedSince.size(); ++w) st.producedSince[w] = u16at(9981 + 2 * w);
+        st.gold = u32at(10043);
+        st.kills = u32at(10047);
+    }
+
     // Flags, buildings and roads are placed again below.
     for (int y = 0; y < world_.height(); ++y)
         for (int x = 0; x < world_.width(); ++x) {

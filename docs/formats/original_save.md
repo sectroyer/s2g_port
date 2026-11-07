@@ -212,9 +212,17 @@ for every ware, the construction sites' weights, tool weights, the
 distribution sliders and the transport order; see
 [economy.md](../rules/economy.md#settings).
 
-Player block (10053 bytes): statistics, stock totals and more; +9974 the 7
-military settings (recruits, defence strength, defenders, attackers,
-occupation inland, centre, border; 0–100 each).
+Player block (10053 bytes): statistics, stock totals and more:
+
+| offset | meaning |
+|---|---|
+| +0x40 | u16 per building type: how many |
+| +342 | the statistics: 4 time spans × 40 samples × 60 bytes, newest first. A sample: 14 × u16 the wares made per transport group, then u32 land, buildings, inhabitants, merchandise, military, gold, productivity, kills |
+| +9942 | u8 per building type: its productivity (worked out every 400 steps) |
+| +9974 | the 7 military settings (recruits, defence strength, defenders, attackers, occupation inland, centre, border; 0–100 each) |
+| +9981 | u16 per ware: made since the last sample |
+| +10043 | u32 gold coins |
+| +10047 | u32 enemy soldiers defeated |
 
 ## DESKT
 
@@ -262,8 +270,9 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - land is worked out again by the port's rules;
 - the game time goes on from the save's clock;
 - the player's letters are in the post again, with their times;
+- the statistics go on from the game's history;
 - other figures under way (workers out, soldiers in the field, geologists,
-  scouts), requests, statistics, windows and the computer players' state
+  scouts), requests, windows and the computer players' state
   are not carried over yet.
 
 The port's own saved games are a different format: see

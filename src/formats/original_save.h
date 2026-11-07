@@ -119,6 +119,8 @@ struct OriginalTransport {
     // settings (7 bytes of the player block, the game's order).
     std::vector<Bytes> economy;
     std::array<std::array<u8, 7>, 8> militarySettings{};
+    // The 10053-byte player blocks as they are (statistics, counters...).
+    std::array<Bytes, 8> playerBlocks{};
 };
 
 OriginalTransport parseOriginalTransport(ByteSpan data);

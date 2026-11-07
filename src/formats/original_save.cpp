@@ -213,8 +213,9 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
     for (std::size_t p = 0; p < 8; ++p) {
         ByteSpan b = r.bytes(kPlayerBlock);
         std::copy_n(b.begin() + kMilitaryAt, 7, t.militarySettings[p].begin());
+        t.playerBlocks[p].assign(b.begin(), b.end());
     }
-    // The rest (statistics, catapult stones, the step counter) is not used yet.
+    // The rest (catapult stones, the step counter) is not used yet.
     return t;
 }
 
