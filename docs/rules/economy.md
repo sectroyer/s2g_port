@@ -109,8 +109,8 @@ when a dispatch round finds a donkey road without one.
 *In the port:* workshop inputs follow the request rules. Steps where the
 counter is 0 mod 240 run the input round; requests are served with the
 16-step dispatch. "Occupied" is taken as the worker being at home or on its
-way. Construction materials and builders still use the port's 8-step
-dispatch; their original rule is not matched yet.
+way. A site's materials are requested all at once when its builder is
+assigned (see "Construction") and are served the same way.
 
 ## Settings
 
