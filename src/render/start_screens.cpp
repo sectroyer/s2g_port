@@ -17,7 +17,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 
 // Button ids.
 enum : int {
-    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro,
+    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro, kOptions, kResolution,
     kWorld = 30, kWorldStart = 31,
     kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
     kModeItem = 360, kScenario = 370, kAlliances, kStock, kExploration, kStartPos, kMapOk, kMapBack, kMapUp, kMapDown,
@@ -489,18 +489,24 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
         case Screen::Main: {
             // The game's main menu, in its order: the two campaigns, resume, load,
             // unlimited play, the introduction, the credits, quit.
-            // On the picture, where the game has them: 200×19 from (57, 141), 30 apart.
-            const std::array<std::pair<int, int>, 8> items = {
-                {{341, kCampaign}, {573, kWorld}, {342, kContinue}, {343, kLoad}, {344, kFreeGame}, {345, kIntro}, {346, kCredits}, {347, kQuit}}};
-            float y = 141;
+            // On the picture, where the game has them: 200×20 from (60, 140), 30 apart.
+            const std::array<std::pair<int, int>, 9> items = {{{341, kCampaign}, {573, kWorld}, {342, kContinue}, {343, kLoad}, {344, kFreeGame},
+                                                               {389, kOptions}, {345, kIntro}, {346, kCredits}, {347, kQuit}}};
+            float y = 140;
             for (auto [text, id] : items) {
-                Button bt{onPicture({57, y, 200, 19}, sw, sh), text, {}, id};
+                Button bt{onPicture({60, y, 200, 20}, sw, sh), text, {}, id};
                 if (id == kContinue) bt.enabled = canContinue_;
                 b.push_back(bt);
                 y += 30;
             }
             break;
         }
+        case Screen::Options:
+            // The game's options (390): the resolution in the game (391) at (170, 150)
+            // and back (393) at (220, 440).
+            b.push_back({onPicture({170, 150, 300, 20}, sw, sh), 391, {}, kResolution});
+            b.push_back({onPicture({220, 440, 200, 20}, sw, sh), 393, {}, kBack});
+            break;
         case Screen::Campaign: {
             float y = sh / 2 - 150;
             for (int i = 0; i < 10; ++i) {
@@ -534,6 +540,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::Campaign: pic = 896; break;
         case Screen::FreeGame: pic = 15; break;
         case Screen::Credits: pic = 990; break;
+        case Screen::Options: pic = 10; break;
         case Screen::World: pic = 896; break;
         case Screen::ChapterEnd: pic = chapterDone_ >= 9 ? 895 : 896; break;
         default: break;
@@ -592,7 +599,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         drawFreeGame(ui, texts, names, sw, sh);
         return;
     }
-    const int titles[] = {0, 340, 394, 348, 0, 394};
+    const int titles[] = {0, 340, 394, 348, 0, 394, 0, 390};
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
     if (screen_ == Screen::Main) {
@@ -602,6 +609,14 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         ui.text(c.x, c.y, gameText(texts, 355), Ui::FontSize::Large);
     } else {
         ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
+    }
+    if (screen_ == Screen::Options) {
+        // The resolution (212..215, the nearest of the game's four to the window's width) at (170, 120).
+        const float w = sw * ui.scale();
+        const int res = w < 800 ? 0 : w < 1024 ? 1 : w < 1280 ? 2 : 3;
+        const std::string t = gameText(texts, 212 + res);
+        const SDL_FRect r = onPicture({170, 120, 300, 20}, sw, sh);
+        ui.text(r.x + (r.w - ui.textWidth(t)) / 2, r.y + 4, t);
     }
     for (const Button& bt : layout(sw, sh)) {
         const bool small = bt.r.h < kButtonH;
@@ -655,6 +670,8 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kLoad: return actionOf(Action::Kind::Load);
             case kFreeGame: show(Screen::FreeGame); return std::nullopt;
             case kCredits: show(Screen::Credits); return std::nullopt;
+            case kOptions: screen_ = Screen::Options; return std::nullopt;
+            case kResolution: return actionOf(Action::Kind::Fullscreen);
             case kIntro: return actionOf(Action::Kind::Intro);
             case kQuit: return actionOf(Action::Kind::Quit);
             case kBack: screen_ = Screen::Main; return std::nullopt;

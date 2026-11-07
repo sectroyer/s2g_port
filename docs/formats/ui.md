@@ -129,8 +129,16 @@ The map choice (359) is a 213 × 278 window over it: the tab's maps listed at
 author 578, size and players 380). *In the port* the second player's mode
 stays the computer (the game's second human plays on a split screen).
 
-*In the port:* the title (click to go on), the main menu (campaign,
-continue, load the quick save, unlimited play, quit), the campaign's
+The main menu's nine buttons are 200 × 20 from (60, 140) of the picture, 30
+apart: 341 Roman campaign, 573 world campaign, 342 resume, 343 load (the
+game's load window over the menu), 344 unlimited play, 389 options, 345
+introduction, 346 credits, 347 quit (red). The options (390, screen 4) show
+the resolution (212..215) at (170, 120), the button "resolution in the
+game" (391) at (170, 150) 300 × 20 and back (393) at (220, 440) 200 × 20.
+*In the port* the resolution button switches full screen, and the line shows
+the game's resolution nearest to the window's width.
+
+*In the port:* the title (click to go on), the main menu as above, the campaign's
 chapters (the open ones can be played) and unlimited play as above (each
 player's leader, NAMES.ENG 250..261: three per nation, Romans, Vikings,
 Japanese, Africans, sets the nation and the computer player's difficulty;

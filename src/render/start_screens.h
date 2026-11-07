@@ -22,9 +22,9 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options };
     struct Action {
-        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World };
+        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World, Fullscreen };
         Kind kind = Kind::Quit;
         int mission = 0;                 // Campaign: the chapter; World: the continent
         std::string map;                 // FreeGame: the map file
@@ -62,6 +62,8 @@ public:
     static std::string continentMap(int k);
     // Whether a game is running that "continue" goes back to.
     void setCanContinue(bool c) { canContinue_ = c; }
+    // The options screen's resolution line: whether the game runs in full screen.
+    void setFullscreen(bool f) { fullscreen_ = f; }
 
     // Screen size in UI pixels.
     // `texts`: ONGAME.ENG; `names`: NAMES.ENG (the leaders, 250..261).
@@ -94,7 +96,7 @@ private:
     const Vfs& vfs_;
     Screen screen_ = Screen::None;
     std::array<bool, 10> chapters_{};
-    bool canContinue_ = false;
+    bool canContinue_ = false, fullscreen_ = false;
     int chapterDone_ = 0;
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;

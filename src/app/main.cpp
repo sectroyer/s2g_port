@@ -244,7 +244,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -754,9 +754,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->startScreen > 0) {
         openStartMenu(*app);
+        if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
         if (opts->startScreen == 7) app->start->showChapterEnd(3);  // the end of chapter 4
         else if (opts->startScreen == 8) app->start->showMapChoice();
-        else app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 6)));
+        else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
     if (opts->campaign) {
@@ -1557,6 +1558,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 int sw = 0, sh = 0;
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
                 const float us = app->ui->scale();
+                if (app->saveLoad.isOpen()) {
+                    // The load window over the menu.
+                    bool inside = false;
+                    if (auto slot = app->saveLoad.click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
+                        if (loadGameFrom(*app, slotPath(*slot))) app->start->show(s2::StartScreens::Screen::None);
+                    if (!inside) app->saveLoad.close();
+                    break;
+                }
                 auto a = app->start->click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us);
                 if (!a) break;
                 using Kind = s2::StartScreens::Action::Kind;
@@ -1565,7 +1574,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case Kind::Quit: return SDL_APP_SUCCESS;
                     case Kind::Intro: startIntro(*app); break;
                     case Kind::Continue: started = true; break;
-                    case Kind::Load: started = loadGameFrom(*app, quickSavePath()); break;
+                    case Kind::Load: app->saveLoad.open(false, saveSlots(*app, false)); break;  // the game's load window
+                    case Kind::Fullscreen:
+                        SDL_SetWindowFullscreen(app->window, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) == 0);
+                        break;
                     case Kind::Campaign: started = loadMission(*app, a->mission); break;
                     case Kind::World: started = startContinent(*app, a->mission); break;
                     case Kind::FreeGame:
@@ -2132,6 +2144,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     if (app->start->screen() != s2::StartScreens::Screen::None) {
         // The start screens; the game (if any) waits.
         app->start->draw(*app->ui, &app->texts, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+        app->saveLoad.draw(*app->ui, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+        app->ui->drawTip();
         app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);  // no catching up afterwards
         if (app->screenshotPath) {
             bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
