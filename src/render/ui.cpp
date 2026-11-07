@@ -326,10 +326,10 @@ void Ui::fill(SDL_FRect r, int paletteIndex) {
 }
 
 void Ui::shade(SDL_FRect r) {
-    // The game shades the strip three times as it draws shadows (half the
-    // light each, as the port draws shadows): an eighth of the light is left.
+    // The game runs the strip through its shadow tables three times; on
+    // screen about half the light is left (measured on the game's windows).
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 224);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 128);
     SDL_FRect f{r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_};
     SDL_RenderFillRect(renderer_, &f);
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);

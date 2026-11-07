@@ -683,12 +683,6 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->view->setHarbourSites([g = app->game.get()](s2::NodePos p) { return g->harbourSite(p); });
     if (opts->music && !app->screenshotPath) app->sound = std::make_unique<s2::SoundPlayer>(app->soundArchive);
     if (SDL_Cursor* c = app->ui->createCursor(static_cast<int>(app->ui->scale() + 0.5f))) SDL_SetCursor(c);
-    if (opts->openInfo)
-        for (std::size_t i = 0; i < app->game->buildings().size(); ++i)
-            if (app->game->buildings()[i].used && app->game->buildings()[i].player == 0 &&
-                app->game->buildings()[i].type == opts->openInfoType && !app->info.isOpen())
-                app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
-    app->info.setPage(opts->openInfoPage);
     if (opts->openAction) {
         // A free node near the first headquarters.
         s2::NodePos hq{cx, cy};
@@ -780,6 +774,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                     break;
                 }
             }
+    // (After --show-building, so its building can be opened.)
+    if (opts->openInfo)
+        for (std::size_t i = 0; i < app->game->buildings().size(); ++i)
+            if (app->game->buildings()[i].used && app->game->buildings()[i].player == 0 &&
+                app->game->buildings()[i].type == opts->openInfoType && !app->info.isOpen())
+                app->info.openBuilding(static_cast<s2::u16>(i), 40, 40);
+    app->info.setPage(opts->openInfoPage);
     if (opts->planRoad)
         for (const auto& hq : app->game->headquarters())
             if (hq.player == 0) {
