@@ -22,7 +22,7 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options, Loading };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options, Loading, Chapters };
     struct Action {
         enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World, Fullscreen };
         Kind kind = Kind::Quit;
@@ -64,7 +64,14 @@ public:
     }
     void showChapterEnd(int chapter) { chapterDone_ = chapter, show(Screen::ChapterEnd); }
     // Which of the ten campaign chapters are open.
-    void setChapters(const std::array<bool, 10>& open) { chapters_ = open; }
+    void setChapters(const std::array<bool, 10>& open) {
+        chapters_ = open;
+        if (chapter_ < 0 || !open[static_cast<std::size_t>(chapter_)])
+            for (int i = 0; i < 10; ++i)
+                if (open[static_cast<std::size_t>(i)]) chapter_ = i;  // the last one open
+    }
+    // The chapter the campaign screen offers (the last one played).
+    void setChapter(int c) { if (c >= 0 && c < 10) chapter_ = c; }
     // The world campaign: which of the nine continents are conquered.
     static constexpr int kContinents = 9;
     void setWorld(const std::array<bool, kContinents>& conquered) { conquered_ = conquered, worldDirty_ = true; }
@@ -108,6 +115,7 @@ private:
     std::array<bool, 10> chapters_{};
     bool canContinue_ = false, fullscreen_ = false;
     int chapterDone_ = 0;
+    int chapter_ = -1;
     int loadingPicture_ = 801;  // 2000 + n: the world campaign's continent n
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;

@@ -17,7 +17,7 @@ constexpr float kButtonW = 300, kButtonH = 22;
 
 // Button ids.
 enum : int {
-    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro, kOptions, kResolution,
+    kCampaign = 1, kContinue, kLoad, kFreeGame, kQuit, kBack, kStart, kObjective, kCredits, kIntro, kOptions, kResolution, kPlayChapter, kChooseChapter, kChaptersBack,
     kWorld = 30, kWorldStart = 31,
     kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
     kModeItem = 360, kScenario = 370, kAlliances, kStock, kExploration, kStartPos, kMapOk, kMapBack, kMapUp, kMapDown,
@@ -512,17 +512,23 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
             b.push_back({onPicture({170, 150, 300, 20}, sw, sh), 391, {}, kResolution});
             b.push_back({onPicture({220, 440, 200, 20}, sw, sh), 393, {}, kBack});
             break;
-        case Screen::Campaign: {
-            float y = sh / 2 - 150;
+        case Screen::Campaign:
+            // The game's campaign screen: the chapter's name at (170, 130), choose
+            // another (395) at (220, 150), play it (396) at (220, 260), back (397).
+            b.push_back({onPicture({220, 150, 200, 20}, sw, sh), 395, {}, kChooseChapter});
+            b.push_back({onPicture({220, 260, 200, 20}, sw, sh), 396, {}, kPlayChapter});
+            b.push_back({onPicture({220, 440, 200, 20}, sw, sh), 397, {}, kBack});
+            break;
+        case Screen::Chapters:
+            // The chapter selection: the ten 300 x 20 from (170, 125), 25 apart (the
+            // closed ones disabled), back (399).
             for (int i = 0; i < 10; ++i) {
-                Button bt{{cx, y, kButtonW, kButtonH}, 400 + i, {}, kChapter + i};
+                Button bt{onPicture({170, 125 + 25.0f * static_cast<float>(i), 300, 20}, sw, sh), 400 + i, {}, kChapter + i};
                 bt.enabled = chapters_[static_cast<std::size_t>(i)];
                 b.push_back(bt);
-                y += kButtonH + 4;
             }
-            b.push_back({{cx, y + 12, kButtonW, kButtonH}, 397, {}, kBack});
+            b.push_back({onPicture({220, 440, 200, 20}, sw, sh), 399, {}, kChaptersBack});
             break;
-        }
         case Screen::World: {
             const float y = 44 + static_cast<float>(worldH_) + 12;
             Button start{{cx, y, kButtonW, kButtonH}, 574, {}, kWorldStart};
@@ -542,7 +548,8 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
     int pic = 10;
     switch (screen_) {
         case Screen::Title: pic = 998; break;
-        case Screen::Campaign: pic = 896; break;
+        case Screen::Campaign:
+        case Screen::Chapters: pic = 896; break;
         case Screen::FreeGame: pic = 15; break;
         case Screen::Credits: pic = 990; break;
         case Screen::Options: pic = 10; break;
@@ -605,7 +612,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         drawFreeGame(ui, texts, names, sw, sh);
         return;
     }
-    const int titles[] = {0, 340, 394, 348, 0, 394, 0, 390};
+    const int titles[] = {0, 340, 394, 348, 0, 394, 0, 390, 0, 398};
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
     if (screen_ == Screen::Main) {
@@ -613,6 +620,15 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         const SDL_FRect t = onPicture({57, 56, 200, 16}, sw, sh), c = onPicture({21, 462, 300, 14}, sw, sh);
         ui.text(t.x + (t.w - ui.textWidth(title, Ui::FontSize::Large)) / 2, t.y, title, Ui::FontSize::Large);
         ui.text(c.x, c.y, gameText(texts, 355), Ui::FontSize::Large);
+    } else if (screen_ == Screen::Campaign || screen_ == Screen::Chapters) {
+        // On the picture at (170, 40) 300 wide; the campaign screen also names its chapter at (170, 130).
+        const SDL_FRect t = onPicture({170, 40, 300, 20}, sw, sh);
+        ui.text(t.x + (t.w - ui.textWidth(title, Ui::FontSize::Large)) / 2, t.y, title, Ui::FontSize::Large);
+        if (screen_ == Screen::Campaign && chapter_ >= 0) {
+            const std::string c = gameText(texts, 400 + chapter_);
+            const SDL_FRect r = onPicture({170, 130, 300, 20}, sw, sh);
+            ui.text(r.x + (r.w - ui.textWidth(c, Ui::FontSize::Large)) / 2, r.y, c, Ui::FontSize::Large);
+        }
     } else {
         ui.text((sw - ui.textWidth(title, Ui::FontSize::Large)) / 2, 16, title, Ui::FontSize::Large);
     }
@@ -628,8 +644,9 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         const bool small = bt.r.h < kButtonH;
         const bool isMap = bt.id >= kMapItem || (bt.id >= kMapGroup && bt.id < kMapGroup + 3);
         const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
-        // Quitting is red, as in the game.
-        ui.button(bt.r, bt.id == kQuit ? kBackRed : green ? kBackGreen : kBackStone, bt.selected);
+        // Quitting and going back are red, as in the game.
+        const bool red = bt.id == kQuit || bt.id == kBack || bt.id == kChaptersBack;
+        ui.button(bt.r, red ? kBackRed : green ? kBackGreen : kBackStone, bt.selected);
         std::string label = bt.text >= 0 ? gameText(texts, bt.text) : bt.label;
         if (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) {
             const int p = bt.id - kPlayerItem;
@@ -685,6 +702,14 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kIntro: return actionOf(Action::Kind::Intro);
             case kQuit: return actionOf(Action::Kind::Quit);
             case kBack: screen_ = Screen::Main; return std::nullopt;
+            case kChooseChapter: screen_ = Screen::Chapters; return std::nullopt;
+            case kChaptersBack: screen_ = Screen::Campaign; return std::nullopt;
+            case kPlayChapter: {
+                if (chapter_ < 0) return std::nullopt;
+                Action a = actionOf(Action::Kind::Campaign);
+                a.mission = chapter_;
+                return a;
+            }
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
             case kWorld:
                 screen_ = Screen::World;
@@ -711,9 +736,9 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             default: break;
         }
         if (bt.id >= kChapter && bt.id < kChapter + 10) {
-            Action a = actionOf(Action::Kind::Campaign);
-            a.mission = bt.id - kChapter;
-            return a;
+            chapter_ = bt.id - kChapter;  // chosen: back to the campaign screen
+            screen_ = Screen::Campaign;
+            return std::nullopt;
         }
         if (bt.id >= kMapGroup && bt.id < kMapGroup + 3) {
             mapGroup_ = bt.id - kMapGroup, mapPage_ = 0;

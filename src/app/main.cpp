@@ -245,7 +245,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options, 10 the loading picture; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options, 10 the loading picture, 11 the chapter selection; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -755,6 +755,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         if (opts->startScreen == 7) app->start->showChapterEnd(3);  // the end of chapter 4
         else if (opts->startScreen == 8) app->start->showMapChoice();
         else if (opts->startScreen == 10) app->start->showLoading(app->map.landscape, -1, 0);
+        else if (opts->startScreen == 11) app->start->show(s2::StartScreens::Screen::Chapters);
         else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
@@ -1097,6 +1098,7 @@ bool loadMission(App& app, int n) {
     }
     if (mapPath.empty() || !setupGame(app, mapPath, script, nullptr)) return false;
     app.currentMission = n;
+    if (app.start) app.start->setChapter(n);  // the campaign screen offers it next time
     return true;
 }
 

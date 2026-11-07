@@ -147,6 +147,14 @@ game" (391) at (170, 150) 300 × 20 and back (393) at (220, 440) 200 × 20.
 *In the port* the resolution button switches full screen, and the line shows
 the game's resolution nearest to the window's width.
 
+The Roman campaign is two screens on SETUP896: the campaign (394 at (170,
+40)) names the chapter to play at (170, 130) (the last one played) with
+"choose chapter" (395) at (220, 150) 200 × 20, "play chapter" (396) at
+(220, 260) and back (397, red) at (220, 440); the chapter selection (398)
+has the ten chapters (400..409) 300 × 20 from (170, 125), 25 apart, the
+closed ones disabled, and back (399, red) to the campaign screen. Every
+"back" on the start screens is red like quit.
+
 *In the port:* the title (click to go on), the main menu as above, the campaign's
 chapters (the open ones can be played) and unlimited play as above (each
 player's leader, NAMES.ENG 250..261: three per nation, Romans, Vikings,
