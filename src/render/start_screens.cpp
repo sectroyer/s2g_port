@@ -452,7 +452,12 @@ SDL_Texture* StartScreens::picture(int number) {
     if (auto it = pictures_.find(number); it != pictures_.end()) return it->second;
     SDL_Texture* tex = nullptr;
     char path[48];
-    std::snprintf(path, sizeof path, "GFX/PICS/SETUP%03d.LBM", number);
+    if (number >= 2000) {
+        // The world campaign's continents: GFX/PICS/MISSION/<the map's name>.LBM.
+        std::string map = continentMap(number - 2000);
+        map = map.substr(map.rfind('/') + 1);
+        std::snprintf(path, sizeof path, "GFX/PICS/MISSION/%s.LBM", map.substr(0, map.find('.')).c_str());
+    } else std::snprintf(path, sizeof path, "GFX/PICS/SETUP%03d.LBM", number);
     try {
         IffImage img = parseIff(vfs_.read(path));
         if (img.palette) {
@@ -484,6 +489,7 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
         case Screen::None:
         case Screen::Title:
         case Screen::ChapterEnd:
+        case Screen::Loading:
         case Screen::Credits: break;
         case Screen::Main: {
             // The game's main menu, in its order: the two campaigns, resume, load,
@@ -540,6 +546,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::FreeGame: pic = 15; break;
         case Screen::Credits: pic = 990; break;
         case Screen::Options: pic = 10; break;
+        case Screen::Loading: pic = loadingPicture_; break;
         case Screen::World: pic = 896; break;
         case Screen::ChapterEnd: pic = chapterDone_ >= 9 ? 895 : 896; break;
         default: break;
@@ -553,7 +560,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         SDL_FRect dst{(w - 640 * k) / 2, (h - 480 * k) / 2, 640 * k, 480 * k};
         SDL_RenderTexture(renderer_, t, nullptr, &dst);
     }
-    if (screen_ == Screen::Title) return;
+    if (screen_ == Screen::Title || screen_ == Screen::Loading) return;
     if (screen_ == Screen::ChapterEnd) {
         // ONGAME.ENG 422 "completed chapter %d", centred in (40, 420) 560 x 40 of the picture
         // (none after the last chapter).
@@ -643,6 +650,10 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
 std::optional<StartScreens::Action> StartScreens::click(float x, float y, float sw, float sh) {
     if (screen_ == Screen::Title || screen_ == Screen::ChapterEnd) {
         screen_ = Screen::Main;
+        return std::nullopt;
+    }
+    if (screen_ == Screen::Loading) {
+        screen_ = Screen::None;  // on to the game
         return std::nullopt;
     }
     if (screen_ == Screen::Credits) {

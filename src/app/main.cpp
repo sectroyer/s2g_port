@@ -179,6 +179,7 @@ struct App {
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
     int fogPlayer = -1;
+    std::uint64_t loadingUntil = 0;  // the loading picture's end (SDL ticks)
     // Unlimited play's options for the next game set up (see StartScreens::Action).
     struct FreeSetup {
         int alliances = 0, startGoods = 2;
@@ -244,7 +245,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options, 10 the loading picture; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -429,6 +430,7 @@ bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
 std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
 int autosaveChoice(const App& app);
+void showLoading(App& app, bool resume);
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
@@ -752,6 +754,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         if (opts->openWindow == "load") app->saveLoad.open(false, saveSlots(*app, false));
         if (opts->startScreen == 7) app->start->showChapterEnd(3);  // the end of chapter 4
         else if (opts->startScreen == 8) app->start->showMapChoice();
+        else if (opts->startScreen == 10) app->start->showLoading(app->map.landscape, -1, 0);
         else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
@@ -1163,6 +1166,17 @@ void openStartMenu(App& app) {
     app.start->show(s2::StartScreens::Screen::Main);
 }
 
+// A game started from the menu: the game's loading picture for a moment (a
+// click or key goes on at once); going back to a running game shows none.
+void showLoading(App& app, bool resume) {
+    if (resume) {
+        app.start->show(s2::StartScreens::Screen::None);
+        return;
+    }
+    app.start->showLoading(app.map.landscape, app.continent, static_cast<unsigned>(SDL_GetTicks()));
+    app.loadingUntil = SDL_GetTicks() + 1500;
+}
+
 // The automatic save's choice in the save window (0 off, 1..4).
 int autosaveChoice(const App& app) {
     const auto& c = s2::OptionsWindow::kAutosave;
@@ -1372,6 +1386,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 app->start->show(s2::StartScreens::Screen::Main);  // any key, as in the game
                 break;
             }
+            if (app->start->screen() == s2::StartScreens::Screen::Loading) {
+                app->start->show(s2::StartScreens::Screen::None);
+                break;
+            }
             if (app->textFile.isOpen() && (ev->key.key == SDLK_PAGEUP || ev->key.key == SDLK_PAGEDOWN)) {
                 app->textFile.page(ev->key.key == SDLK_PAGEUP ? -1 : 1);
                 break;
@@ -1572,7 +1590,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     // The load window over the menu.
                     bool inside = false;
                     if (auto slot = app->saveLoad.click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
-                        if (loadGameFrom(*app, slotPath(*slot))) app->start->show(s2::StartScreens::Screen::None);
+                        if (loadGameFrom(*app, slotPath(*slot))) showLoading(*app, false);
                     if (!inside) app->saveLoad.close();
                     break;
                 }
@@ -1597,7 +1615,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         if (started) app->game->setObjective(static_cast<s2::Game::Objective>(a->objective));
                         break;
                 }
-                if (started) app->start->show(s2::StartScreens::Screen::None);
+                if (started) showLoading(*app, a->kind == Kind::Continue);
                 break;
             }
             // A window's title bar: the window is picked up and moved.
@@ -2155,6 +2173,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
         endIntro(*app);
     }
+    if (app->start->screen() == s2::StartScreens::Screen::Loading && SDL_GetTicks() >= app->loadingUntil && !app->screenshotPath)
+        app->start->show(s2::StartScreens::Screen::None);
     if (app->start->screen() != s2::StartScreens::Screen::None) {
         // The start screens; the game (if any) waits.
         app->start->draw(*app->ui, &app->texts, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

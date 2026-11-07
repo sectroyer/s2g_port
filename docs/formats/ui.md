@@ -132,6 +132,12 @@ height:h" (579, 580), "Players: n" (written by the game itself, "Spieler" in
 German). The world campaign's maps (DATA/MAPS2) are not offered. *In the port* the second player's mode
 stays the computer (the game's second human plays on a split screen).
 
+While a game is set up or loaded the game shows a loading picture: by the
+map's landscape one of SETUP801, 802, 803, 805, 806 (greenland), SETUP804
+(wasteland) or SETUP810/811 (winter), or in the world campaign the
+continent's own (GFX/PICS/MISSION/<map name>.LBM). *In the port* it stays
+for a second and a half, or until a click or key.
+
 The main menu's nine buttons are 200 × 20 from (60, 140) of the picture, 30
 apart: 341 Roman campaign, 573 world campaign, 342 resume, 343 load (the
 game's load window over the menu), 344 unlimited play, 389 options, 345

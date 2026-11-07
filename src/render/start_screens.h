@@ -22,7 +22,7 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options, Loading };
     struct Action {
         enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World, Fullscreen };
         Kind kind = Kind::Quit;
@@ -51,6 +51,16 @@ public:
     void showMapChoice() {
         show(Screen::FreeGame);
         if (!maps_.empty()) mapWindow_ = true, mapBefore_ = selectedMap_, mapGroup_ = 1, mapTop_ = 0;
+    }
+    // A game being set up: the game's loading picture for the landscape (0
+    // greenland: one of five, 1 wasteland, 2 winter: one of two), or in the
+    // world campaign the continent's own; `pick` chooses among them.
+    void showLoading(int landscape, int continent, unsigned pick) {
+        loadingPicture_ = continent >= 0 ? 2000 + continent
+                          : landscape == 1 ? 804
+                          : landscape == 2 ? (pick & 1 ? 811 : 810)
+                                           : std::array<int, 5>{801, 802, 803, 805, 806}[pick % 5];
+        show(Screen::Loading);
     }
     void showChapterEnd(int chapter) { chapterDone_ = chapter, show(Screen::ChapterEnd); }
     // Which of the ten campaign chapters are open.
@@ -98,6 +108,7 @@ private:
     std::array<bool, 10> chapters_{};
     bool canContinue_ = false, fullscreen_ = false;
     int chapterDone_ = 0;
+    int loadingPicture_ = 801;  // 2000 + n: the world campaign's continent n
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;
     int mapGroup_ = 0, mapPage_ = 0;  // the tab of the map list and its page
