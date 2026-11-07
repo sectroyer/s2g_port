@@ -900,13 +900,21 @@ void Game::workerReady(u16 id, Figure& f) {
                 case Work::Fell:
                     if ((world_.object(f.workPos) & 0xFC00) == 0xC400) world_.setObject(f.workPos, kStump);
                     break;
-                case Work::Harvest: world_.setObject(f.workPos, 0); break;
+                case Work::Harvest: {
+                    // What is left of the field (the game's object 0xD680 | 5 x variant + 36),
+                    // which goes in a few sweeps like a stump.
+                    const u16 o = world_.object(f.workPos);
+                    world_.setObject(f.workPos, static_cast<u16>(0xD680 | (5 * ((o & 0x300) >> 8) + 36)));
+                    break;
+                }
                 case Work::Plant: {
                     int species = kPlantedSpecies[rng_.below(std::size(kPlantedSpecies))];
                     world_.setObject(f.workPos, treeObject(species, 0));
                     break;
                 }
-                case Work::Sow: world_.setObject(f.workPos, kFieldType); break;  // a fresh field
+                case Work::Sow:  // a fresh field, of one of the two looks at random
+                    world_.setObject(f.workPos, static_cast<u16>(kFieldType | rng_.below(2) << 8));
+                    break;
                 case Work::Quarry: {
                     // One stone less; the rock is gone after its last one.
                     u16 o = world_.object(f.workPos);

@@ -169,8 +169,9 @@ storehouse (see above).
 
 The hunter is described in [animals.md](animals.md).
 
-Still to do: donkeys on busy roads, and what is
-left of a harvested field.
+A harvested field leaves its stubble: object 0xD680 | (5 × its look + 36)
+(the field's picture of stage 4), which goes in the world sweep like a
+stump. Sowing picks one of two looks at random (0xD000 | look << 8).
 
 ## Geologists
 
