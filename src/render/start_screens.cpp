@@ -264,6 +264,7 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
     switch (screen_) {
         case Screen::None:
         case Screen::Title:
+        case Screen::ChapterEnd:
         case Screen::Credits: break;
         case Screen::Main: {
             // The game's main menu, in its order: the two campaigns, resume, load,
@@ -364,6 +365,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         case Screen::FreeGame: pic = 15; break;
         case Screen::Credits: pic = 990; break;
         case Screen::World: pic = 896; break;
+        case Screen::ChapterEnd: pic = chapterDone_ >= 9 ? 895 : 896; break;
         default: break;
     }
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
@@ -376,6 +378,20 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         SDL_RenderTexture(renderer_, t, nullptr, &dst);
     }
     if (screen_ == Screen::Title) return;
+    if (screen_ == Screen::ChapterEnd) {
+        // ONGAME.ENG 422 "completed chapter %d", centred in (40, 420) 560 x 40 of the picture
+        // (none after the last chapter).
+        if (chapterDone_ >= 9) return;
+        std::string t = texts && texts->strings.size() > 422 && texts->strings[422] ? *texts->strings[422] : std::string{};
+        if (auto at = t.find("%d"); at != std::string::npos) t.replace(at, 2, std::to_string(chapterDone_ + 1));
+        // In the picture's pixels: the UI scaled as the picture is.
+        const float k = std::min(sw / 640.0f, sh / 480.0f), ox = (sw - 640 * k) / 2 / k, oy = (sh - 480 * k) / 2 / k;
+        const float old = ui.scale();
+        ui.setScale(old * k);
+        ui.text(ox + 40 + (560 - ui.textWidth(t, Ui::FontSize::Large)) / 2, oy + 420 + (40 - 14) / 2, t, Ui::FontSize::Large);
+        ui.setScale(old);
+        return;
+    }
     if (screen_ == Screen::Credits) {
         // One page: the person's photo (the first pages), then the lines.
         float y = 40;
@@ -445,7 +461,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
 }
 
 std::optional<StartScreens::Action> StartScreens::click(float x, float y, float sw, float sh) {
-    if (screen_ == Screen::Title) {
+    if (screen_ == Screen::Title || screen_ == Screen::ChapterEnd) {
         screen_ = Screen::Main;
         return std::nullopt;
     }

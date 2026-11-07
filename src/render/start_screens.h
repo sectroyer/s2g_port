@@ -22,7 +22,7 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd };
     struct Action {
         enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World };
         Kind kind = Kind::Quit;
@@ -40,6 +40,10 @@ public:
 
     void show(Screen s);
     Screen screen() const { return screen_; }
+    // A campaign chapter (0..9) completed: the gate (the last one's own
+    // picture) with "you have completed chapter n"; any key or click goes
+    // on to the main menu.
+    void showChapterEnd(int chapter) { chapterDone_ = chapter, show(Screen::ChapterEnd); }
     // Which of the ten campaign chapters are open.
     void setChapters(const std::array<bool, 10>& open) { chapters_ = open; }
     // The world campaign: which of the nine continents are conquered.
@@ -82,6 +86,7 @@ private:
     Screen screen_ = Screen::None;
     std::array<bool, 10> chapters_{};
     bool canContinue_ = false;
+    int chapterDone_ = 0;
     std::vector<MapEntry> maps_;
     int selectedMap_ = 0;
     int mapGroup_ = 0, mapPage_ = 0;  // the tab of the map list and its page

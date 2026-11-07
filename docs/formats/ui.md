@@ -262,8 +262,15 @@ The diary has one more form in the game, 500 × 300 without the picture,
 which missions do not use. The message of a mission's winning event has
 *Continue* with a second button, red: *Enter gate* (145; "Zakończ" in the
 Polish texts). *Continue* goes on playing the conquered land; *Enter gate*
-ends the chapter (the campaign comes up). The next chapters are open
-either way.
+ends the chapter. The next chapters are open either way.
+
+The chapter's end is a start screen of its own: the gate (SETUP896; after
+the tenth chapter SETUP895) with ONGAME.ENG 422 "You have successfully
+completed chapter %d." in font14 centred in (40, 420) 560×40 of the picture
+(no text after the last chapter). In the world campaign the same screen
+shows SETUP667 with 581, or with every continent conquered SETUP666 with
+582. Any key or click goes on to the main menu. (The game's fonts by number:
+0 font11, 1 font14, 2 font09.)
 
 ## The activity window
 

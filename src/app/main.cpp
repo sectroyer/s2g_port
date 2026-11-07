@@ -194,7 +194,7 @@ struct App {
     bool pressed = false;
     std::unique_ptr<s2::MapView> view;
     std::unique_ptr<s2::Minimap> minimap;
-    bool showMinimap = true;
+    bool showMinimap = false;  // the map window: closed at the start, as in the game
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     bool dragging = false;
@@ -238,7 +238,7 @@ struct Options {
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
-    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign; for screenshots)
+    int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end; for screenshots)
     std::optional<std::string> load;  // a saved game to start from
     std::optional<std::string> save;  // write the game here once started (after --ticks)
     int mission = -1;                 // play mission N (DATA/MISSIONS/MIS_nnnn.RTX)
@@ -748,7 +748,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->startScreen > 0) {
         openStartMenu(*app);
-        app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 6)));
+        if (opts->startScreen == 7) app->start->showChapterEnd(3);  // the end of chapter 4
+        else app->start->show(static_cast<s2::StartScreens::Screen>(std::clamp(opts->startScreen, 1, 6)));
     }
     app->currentMission = opts->mission;
     if (opts->campaign) {
@@ -1327,6 +1328,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_KEY_DOWN:
             if (app->intro) {
                 endIntro(*app);  // any key ends the introduction
+                break;
+            }
+            if (app->start->screen() == s2::StartScreens::Screen::Title || app->start->screen() == s2::StartScreens::Screen::ChapterEnd) {
+                app->start->show(s2::StartScreens::Screen::Main);  // any key, as in the game
                 break;
             }
             if (app->textFile.isOpen() && (ev->key.key == SDLK_PAGEUP || ev->key.key == SDLK_PAGEDOWN)) {
@@ -2292,8 +2297,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
     app->messages.draw(*app->ui, app->missionTexts, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
-    // A mission won opens up the next ones; the campaign window comes up when
-    // the player ends the chapter (the winning message's End), else the game
+    // A mission won opens up the next ones; when the player goes through the
+    // gate (the winning message's Enter gate) the chapter ends, else the game
     // goes on, as in the game.
     if (app->game->mission().won && !app->wonNoted && !app->messages.isOpen()) {
         app->wonNoted = true;
@@ -2302,8 +2307,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->progress.save(userFile("campaign.dat"));
     }
     if (app->messages.takeEnd()) {
-        fillCampaign(*app);
-        app->campaign.open();
+        // Through the gate: the chapter's end picture, then the main menu.
+        openStartMenu(*app);
+        if (app->currentMission >= 0 && app->currentMission < 10) app->start->showChapterEnd(app->currentMission);
     }
     app->campaign.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
