@@ -185,9 +185,14 @@ The building window shows what is in a building:
 It has buttons to demolish the building, or to attack it if it is an
 enemy's. The flag window has "build road" and "remove flag".
 
-The menu bar at the bottom of the screen is `dskbobic` with four buttons:
-map, building quality, stock (the headquarters' window) and back to the
-headquarters. The mouse pointer is `handa`.
+The menu bar at the bottom of the screen is `dskbobic` with four buttons
+37×34, 37 apart, from (centre − 74, bottom − 36): io032 the map (208), io174
+the main selection (175), io065 the building sites (253, construction aid)
+and the post (179): io041 a pigeon on a branch while a new letter waits (until
+the post is opened), else io044 the bare branch; the number of letters is
+written centred 10 px above the button's bottom when there are any. There is
+no button back to the headquarters (the main selection's "centre of country"
+does it). The mouse pointer is `handa`.
 
 The action window opens on a free node of the player's land and offers a
 flag and every building that fits there, with the building's name in the
@@ -210,8 +215,8 @@ Pointing at a button shows its name from ONGAME.ENG next to the pointer:
 building and flag windows (246 build road, 503 demolish, 506 geologist,
 507 scouts, 508 remove flag, 509 attack, 502 next page, 519 ships/boats, 535
 expedition / 552 stop it, 545 production on/off, 547 send out, 548 take no
-more in, 553 select all), the menu bar (208 map, 505 building sites, 175 main
-selection, 258 to the headquarters, 179 post), the post (456..459 first ..
+more in, 553 select all), the menu bar (208 map, 175 main selection, 253
+construction aid, 179 post), the post (456..459 first ..
 last letter, 460 go to, 461 delete), the ship list (528..531, 532 go to the
 ship), the expedition window (536..541 the ways, 542 found a colony) and the
 map window (521 buildings, 206 zoom).

@@ -121,7 +121,7 @@ neighbour the road can step to, a slope marker by the altitude change (map
 sprites 60 flat; 61, 62, 63 up by 1, 2, 3 or more; 64, 65, 66 down), on the
 node it came from the "back" arrow (67), on a flag of the player it can end
 at the slope halfway and a flag marker (20) on the flag, and on the end
-itself sprite 21. The building-site icons (the menu bar's house) may stay
+itself sprite 21. The building-site icons (the menu bar's construction aid) may stay
 on meanwhile; they do not change what a click does. While the player is still building, an open road
 (end 0xFFFE) linked only at the start flag is used for drawing.
 

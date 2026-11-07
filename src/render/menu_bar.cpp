@@ -1,39 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/menu_bar.h"
 
+#include <string>
+
 namespace s2 {
 
 namespace {
-// IO.DAT icons: the map, a house (building quality), a storehouse (the main
-// selection), a magnifier (back to the headquarters).
-constexpr int kIcons[4] = {66, 68, 24, 36};
+// IO.DAT icons: the globe (the map), four windows (the main selection), the
+// coins with a cross (building sites); the post is a pigeon on a branch (59)
+// while a new letter waits, else the bare branch (62).
+constexpr int kIcons[3] = {50, 192, 83};
 constexpr int kBack = 4;
+// ONGAME.ENG 208 open the map, 175 main selection, 253 construction aid, 179 post.
+constexpr int kTips[4] = {208, 175, 253, 179};
 }  // namespace
 
 void MenuBar::draw(Ui& ui, float sw, float sh) {
     SDL_FRect f = frame(sw, sh);
+    ui.resourcePicture("dskbobic", f.x, f.y);
     for (int i = 0; i < 4; ++i) {
         SDL_FRect s = slot(f, i);
         ui.button(s, kBack);
-        ui.ioIcon(kIcons[i], s);
-        // ONGAME.ENG 208 open the map, 505 building sites, 175 main selection, 258 to the headquarters.
-        static constexpr int kTips[4] = {208, 505, 175, 258};
+        ui.ioIcon(i < 3 ? kIcons[i] : fresh_ ? 59 : 62, s);
         if (texts_) ui.tip(s, gameTextOf(kTips[i]));
     }
-    ui.resourcePicture("dskbobic", f.x, f.y);
-    // The post: a pigeon on a branch (IO.DAT 59), lit while a letter is new
-    // (60, blinking), the bare branch without letters (62).
-    SDL_FRect p = postSlot(f);
-    ui.button(p, kBack);
-    const bool blink = (SDL_GetTicks() / 500) % 2 == 0;
-    ui.ioIcon(post_ == 0 ? 62 : post_ == 2 && blink ? 60 : 59, p);
-    if (texts_) ui.tip(p, gameTextOf(179));
+    // The number of letters, centred near the bottom of the post's button.
+    if (letters_ > 0) {
+        SDL_FRect p = slot(f, 3);
+        const std::string n = std::to_string(letters_);
+        ui.text(p.x + (p.w - ui.textWidth(n, Ui::FontSize::Small)) / 2, p.y + p.h - 10, n, Ui::FontSize::Small);
+    }
 }
 
 bool MenuBar::contains(float x, float y, float sw, float sh) const {
-    SDL_FRect f = frame(sw, sh);
-    SDL_FRect p = postSlot(f);
-    return (x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) || (x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
+    SDL_FRect a = slot(frame(sw, sh), 0), b = slot(frame(sw, sh), 3);
+    return x >= a.x && x < b.x + b.w && y >= a.y && y < a.y + a.h;
 }
 
 std::optional<MenuBar::Action> MenuBar::click(float x, float y, float sw, float sh) const {
@@ -42,8 +43,6 @@ std::optional<MenuBar::Action> MenuBar::click(float x, float y, float sw, float 
         SDL_FRect s = slot(f, i);
         if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) return static_cast<Action>(i);
     }
-    SDL_FRect p = postSlot(f);
-    if (x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) return Action::Post;
     return std::nullopt;
 }
 

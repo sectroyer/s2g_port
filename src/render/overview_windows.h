@@ -142,6 +142,7 @@ public:
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
     bool empty() const { return letters_.empty(); }
+    std::size_t size() const { return letters_.size(); }
     bool unread() const { return unread_; }
     void clear() { letters_.clear(), unread_ = false, at_ = 0; }
     // `mission`: a campaign mission (the "Mission" button is there).

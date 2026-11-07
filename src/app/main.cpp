@@ -1605,13 +1605,6 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 if (app->post.isOpen()) app->post.close();
                                 else app->post.open();
                                 break;
-                            case s2::MenuBar::Action::Home:
-                                for (std::size_t i = 0; i < app->game->buildings().size(); ++i) {
-                                    const s2::Building& b = app->game->buildings()[i];
-                                    if (!b.used || b.player != 0 || b.type != s2::kBuildingHeadquarters) continue;
-                                    jumpTo(*app, b.pos[0], b.pos[1], sw, sh);
-                                }
-                                break;
                         }
                     }
                     break;
@@ -2242,7 +2235,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->notice = t;
             app->noticeUntil = SDL_GetTicks() + 6000;
         }
-        app->menu.setPost(app->post.empty() ? 0 : app->post.unread() ? 2 : 1);
+        app->menu.setPost(static_cast<int>(app->post.size()), app->post.unread());
         app->post.draw(*app->ui, &app->texts, &app->names, nation, app->game->mission().active, uw, uh);
         if (!app->notice.empty() && SDL_GetTicks() < app->noticeUntil)
             app->ui->text((uw - app->ui->textWidth(app->notice)) / 2, 40, app->notice);
