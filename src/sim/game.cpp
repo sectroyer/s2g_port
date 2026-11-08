@@ -164,12 +164,24 @@ void Game::tick() {
     for (int s = 0; s < kStatScales; ++s)
         if (tick_ % static_cast<std::uint64_t>(kStatPeriod[static_cast<std::size_t>(s)]) == 0) recordStatistics(s);
     // Soldiers in the field keep off each other's nodes (the game's rule).
-    std::unordered_set<int> soldierAt;
+    // Settlers walking off-road keep off nodes where soldiers fight.
+    std::unordered_set<int> soldierAt, fightAt;
     for (const Figure& f : figures_.all())
         if (f.used && f.job >= static_cast<FigureJob>(kFirstSoldierJob) && f.job <= static_cast<FigureJob>(kFirstSoldierJob + 4) &&
-            (f.state == FigureState::Attacking || f.state == FigureState::Fighting || f.state == FigureState::Defending || f.state == FigureState::Dying))
+            (f.state == FigureState::Attacking || f.state == FigureState::Fighting || f.state == FigureState::Defending || f.state == FigureState::Dying)) {
             soldierAt.insert(f.pos.y * world_.width() + f.pos.x);
-    figures_.setMayEnter([&](Figure& f, NodePos q) { return soldierMayEnter(f, q, soldierAt); });
+            if (f.state == FigureState::Fighting) fightAt.insert(f.pos.y * world_.width() + f.pos.x);
+        }
+    figures_.setMayEnter([&](Figure& f, NodePos q) {
+        const bool offRoad = f.state == FigureState::GoingOut || f.state == FigureState::Returning || f.state == FigureState::Lost;
+        if (offRoad && !fightAt.empty()) {
+            const NodePos w = world_.wrap(q.x, q.y);
+            if (fightAt.count(w.y * world_.width() + w.x) && ++f.blocked < 60) return false;
+            f.blocked = 0;
+            return true;
+        }
+        return soldierMayEnter(f, q, soldierAt);
+    });
     const std::vector<u16> readyNow = figures_.step();
     figures_.setMayEnter({});
     for (u16 id : readyNow) figureReady(id);

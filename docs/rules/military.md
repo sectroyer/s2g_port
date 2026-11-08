@@ -208,6 +208,8 @@ min(42, 55 − distance) / 42, kept to a byte.
 - A carrier does not step onto a node where two soldiers fight; one
   standing on it steps back the way it came, and goes on when the fight is
   over (the game's road figures make room the same way).
+- Settlers walking off-road (to their work, back, or lost) do not step onto
+  a node where soldiers fight; they wait (*in the port* at most 60 steps).
 - The loser falls with the game's death animation (record 805 as side 0,
   5566 as side 1: twelve pictures, ROM_BOBS 903..914, 10 pixels to its side,
   and its cry, sound 54), then leaves its remains on the node when nothing
