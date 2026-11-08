@@ -65,13 +65,15 @@ OriginalControl parseOriginalControl(ByteSpan data) {
     r.seek(0x20);
     c.landscape = r.u8_();
     if (c.landscape > 2) r.fail("saved game: unknown landscape");
-    // Eight players of 8 bytes: u16 active, nation, kind, ...
+    // Eight players of 8 bytes: u16 active, nation, kind, leader, ...
     for (std::size_t i = 0; i < c.players.size(); ++i) {
         r.seek(0x6D + 8 * i);
         OriginalControl::Player& p = c.players[i];
         p.active = r.u16le() != 0;
         p.nation = r.u8_();
         p.kind = r.u8_();
+        p.leader = r.u8_();
+        if (p.leader > 11) p.leader = -1;
     }
     return c;
 }

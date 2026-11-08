@@ -257,7 +257,8 @@ void Game::buildersStep() {
 // The game's input request (every 240 steps): each workshop asks for at most
 // one ware, of the input with the least in store and on the way that is below
 // its capacity; right away if that input has nothing at all, otherwise only
-// when nothing is on the way to the building.
+// when nothing is on the way to the building. A military building with
+// only generals inside asks for no coins (unless it has just promoted).
 void Game::requestInputs() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
@@ -266,6 +267,12 @@ void Game::requestInputs() {
         if (info.category() == 2) continue;
         if (info.military() ? !b.occupied : (!b.workerHome && !b.workerRequested)) continue;
         if (b.stopped) continue;  // production (or a military building's coins) stopped
+        if (info.military() && b.promotionCounter != 0) {
+            // Nothing but generals inside: no coins asked for.
+            std::size_t lowest = 0;
+            while (lowest < b.soldiers.size() && b.soldiers[lowest] == 0) ++lowest;
+            if (lowest + 1 == b.soldiers.size()) continue;
+        }
         int best = -1, bestCount = 0xFF, onTheWay = 0;
         for (std::size_t k = 0; k < 4; ++k) {
             if (info.input(static_cast<int>(k)) == 0xFF) break;

@@ -55,6 +55,7 @@ struct OriginalControl {
         bool active = false;
         int nation = 0;  // as in map files
         int kind = 0;    // 0 the human player, otherwise a computer player
+        int leader = -1; // the computer player's leader (0..11)
     };
     u32 time = 0;       // the game clock
     int landscape = 0;  // 0 greenland, 1 wasteland, 2 winter

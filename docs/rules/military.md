@@ -113,7 +113,8 @@ Every 240 steps (step + 1 ≡ 0 mod 240) each storehouse of a player:
 - So a guardhouse can promote about every 1000 steps, a fortress about
   every 290.
 - Coins come through the normal input requests (byte 8 = coins, byte 12 =
-  how many the building keeps).
+  how many the building keeps). A building with nothing but generals inside
+  asks for none, unless its promotion counter has just been reset.
 
 Soldiers inside a building are kept only as a count per rank, without hit
 points, so a soldier who goes back in is healed.

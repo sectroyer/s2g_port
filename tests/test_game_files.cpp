@@ -13,6 +13,7 @@
 #include "formats/original_save.h"
 #include "formats/text.h"
 #include "sim/game.h"
+#include "sim/classic_ai.h"
 #include "sim/roads.h"
 
 #include <cstdlib>
@@ -830,6 +831,9 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     };
     const s2::OriginalSave sa = load(a), sb = load(b);
     s2::Game ga(sa, 1), gb(sb, 1);
+    // The computer players play on, as in the game.
+    for (const auto& hq : ga.headquarters())
+        if (hq.player != 0) ga.startClassicAi(hq.player, s2::leaderDifficulty(ga.missionLeader(hq.player)));
     const std::uint64_t until = sb.control.time;
     MESSAGE("carrying on from step " << sa.control.time << " to " << until);
     auto sites = [&](const char* when) {
@@ -874,6 +878,7 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
             if (bl.used && bl.player == p && bl.finished && s2::buildingType(bl.type).military()) ++z[static_cast<std::size_t>(std::clamp(int(bl.zone), 0, 2))];
         return std::to_string(z[0]) + " inland " + std::to_string(z[1]) + " centre " + std::to_string(z[2]) + " border";
     };
+    s2::Game g0(sa, 1);
     sites("start");
     while (ga.currentTick() < until) ga.tick();
     sites("end");
@@ -899,11 +904,31 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         o << ", room " << room;
         return o.str();
     };
-    MESSAGE("player 0 port:" << where(ga, 0) << "\n         original:" << where(gb, 0));
+    for (int pl = 0; pl < 3; ++pl) {
+        auto mil = [&](const s2::Game& g) { std::ostringstream m; for (int v : g.settings(pl).military) m << " " << v; return m.str(); };
+        MESSAGE("player " << pl << " port:" << where(ga, pl) << "\n         original:" << where(gb, pl) << "\n         start:" << where(g0, pl)
+                          << "\n         military settings start" << mil(g0) << ", port" << mil(ga) << ", original" << mil(gb));
+    }
+    if (std::getenv("S2_COMPARE_MIL")) {
+        std::ostringstream m;
+        for (std::size_t i = 0; i < gb.buildings().size(); ++i) {
+            const s2::Building& ob = gb.buildings()[i];
+            if (!ob.used || ob.player != 0 || !ob.finished || !s2::buildingType(ob.type).military()) continue;
+            for (const s2::Building& pb : ga.buildings())
+                if (pb.used && pb.flag == ob.flag && pb.type == ob.type) {
+                    m << "t" << ob.type << " z" << int(pb.zone) << "/" << int(ob.zone) << " coins " << pb.inputs[0] + pb.inputs[1] << "/" << ob.inputs[0] + ob.inputs[1] << " soldiers";
+                    for (int v : pb.soldiers) m << " " << v;
+                    m << " /";
+                    for (int v : ob.soldiers) m << " " << v;
+                    m << (pb.stopped ? " stopped" : "") << (ob.stopped ? " ostopped" : "") << "\n";
+                }
+        }
+        MESSAGE(m.str());
+    }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {
         std::array<int, 32> done{}, sites{};
-        std::array<int, s2::kWareTypes> wares{};
+        std::array<int, s2::kWareTypes> wares{}, inputs{};
         std::array<int, s2::kJobTypes> people{};
         int land = 0, flags = 0, roads = 0;
     };
@@ -915,6 +940,9 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
             for (int r = 0; r < 5; ++r) s.people[static_cast<std::size_t>(22 + r)] += bl.soldiers[static_cast<std::size_t>(r)];
             for (int k = 0; k < s2::kWareTypes; ++k) s.wares[static_cast<std::size_t>(k)] += bl.stock.wares[static_cast<std::size_t>(k)];
             for (int k = 0; k < s2::kJobTypes; ++k) s.people[static_cast<std::size_t>(k)] += bl.stock.people[static_cast<std::size_t>(k)];
+            if (bl.finished)
+                for (int k = 0; k < 4; ++k)
+                    if (int w = s2::buildingType(bl.type).input(k); w >= 0 && w < s2::kWareTypes) s.inputs[static_cast<std::size_t>(w)] += bl.inputs[static_cast<std::size_t>(k)];
         }
         for (const s2::Ware& w : g.wares())
             if (w.used && w.player == p) ++s.wares[static_cast<std::size_t>(w.type)];
@@ -927,18 +955,20 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     };
     std::ostringstream o;
     for (int pl = 0; pl < 3; ++pl) {
-    const Sum pa = sum(ga, pl), pb = sum(gb, pl);
+    const Sum p0 = sum(g0, pl), pa = sum(ga, pl), pb = sum(gb, pl);
     if (pa.land == 0 && pb.land == 0) continue;
-    o << "player " << pl << ", port | original:\n";
+    o << "player " << pl << ", port | original (start):\n";
     o << "land " << pa.land << " | " << pb.land << ", flags " << pa.flags << " | " << pb.flags << ", roads " << pa.roads << " | " << pb.roads << "\n";
     for (int t = 0; t < 32; ++t)
         if (pa.done[static_cast<std::size_t>(t)] || pb.done[static_cast<std::size_t>(t)] || pa.sites[static_cast<std::size_t>(t)] || pb.sites[static_cast<std::size_t>(t)])
             o << "building " << t << ": " << pa.done[static_cast<std::size_t>(t)] << "+" << pa.sites[static_cast<std::size_t>(t)] << " sites | " << pb.done[static_cast<std::size_t>(t)] << "+"
               << pb.sites[static_cast<std::size_t>(t)] << " sites\n";
     for (int k = 0; k < s2::kWareTypes; ++k)
-        if (pa.wares[static_cast<std::size_t>(k)] != pb.wares[static_cast<std::size_t>(k)]) o << "ware " << k << ": " << pa.wares[static_cast<std::size_t>(k)] << " | " << pb.wares[static_cast<std::size_t>(k)] << "\n";
+        if (pa.wares[static_cast<std::size_t>(k)] != pb.wares[static_cast<std::size_t>(k)]) o << "ware " << k << ": " << pa.wares[static_cast<std::size_t>(k)] << " | " << pb.wares[static_cast<std::size_t>(k)] << " (" << p0.wares[static_cast<std::size_t>(k)] << ")\n";
+    for (int k = 0; k < s2::kWareTypes; ++k)
+        if (pa.inputs[static_cast<std::size_t>(k)] != pb.inputs[static_cast<std::size_t>(k)]) o << "input " << k << ": " << pa.inputs[static_cast<std::size_t>(k)] << " | " << pb.inputs[static_cast<std::size_t>(k)] << " (" << p0.inputs[static_cast<std::size_t>(k)] << ")\n";
     for (int k = 0; k < s2::kJobTypes; ++k)
-        if (pa.people[static_cast<std::size_t>(k)] != pb.people[static_cast<std::size_t>(k)]) o << "job " << k << ": " << pa.people[static_cast<std::size_t>(k)] << " | " << pb.people[static_cast<std::size_t>(k)] << "\n";
+        if (pa.people[static_cast<std::size_t>(k)] != pb.people[static_cast<std::size_t>(k)]) o << "job " << k << ": " << pa.people[static_cast<std::size_t>(k)] << " | " << pb.people[static_cast<std::size_t>(k)] << " (" << p0.people[static_cast<std::size_t>(k)] << ")\n";
     }
     MESSAGE(o.str());
 }

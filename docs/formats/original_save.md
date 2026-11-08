@@ -108,7 +108,8 @@ A raw copy of the game's control block.
 | 0x6D | 8 × 8 | the players |
 
 Player entry: +0 u16 in use, +2 nation (as in map files), +3 kind (0 the
-human player, others the computer).
+human player, others the computer), +4 the computer player's leader (0..11,
+which sets its difficulty), +5 that difficulty.
 
 ## CONTI
 

@@ -45,6 +45,9 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     const OriginalTransport& t = save.transport;
     tick_ = save.control.time;  // the game's clock counts steps too (about 8 a second)
     for (std::size_t i = 0; i < 7; ++i) nations_[i] = static_cast<u8>(save.control.players[i].nation & 3);
+    // The computer players' leaders (their difficulty).
+    for (std::size_t i = 0; i < 8; ++i)
+        if (save.control.players[i].kind != 0) missionLeaders_[i] = save.control.players[i].leader;
 
     // The players' economy and military settings.
     for (std::size_t p = 0; p < settings_.size(); ++p) {
