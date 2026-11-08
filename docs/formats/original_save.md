@@ -166,9 +166,11 @@ Flag record (36 bytes):
 | +32 | (count) |
 | +33 | owner |
 
-Road record, read field by field: u8 in use, u8 (+1), u16 start flag, u16
-end flag, u8 type (1 normal, 2 donkey road, 0 water way), u8, u16 (+4), u16
-(+16), u16 n, then n × (u16 x, u16 y): the nodes between the two flags.
+Road record, read field by field: u8 in use, u8 state (+1: 1 waiting for
+its carrier, 5 served, 6 a donkey road), u16 start flag, u16 end flag, u8
+type (1 normal, 2 donkey road, 0 a water way or a road whose carrier has not
+arrived yet), u8, u16 (+8: the carrier on its way, 0xFFFF none), u16 (+10:
+the traffic, wares picked up; at 100 the road gets a donkey), u16 n, then n × (u16 x, u16 y): the nodes between the two flags.
 
 Ware (9 bytes): +0 type, +1 state (4 or 7 lying at a flag, 5 carried), +2 its
 place at the flag (0–7), +3 / +5 (where it goes), +7 the next ware at the
@@ -264,7 +266,11 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
   in and lying there (materials on their way are ordered again);
 - wares lying at flags stay there and find their destinations again; a
   ware being carried is put down at the nearer end of its carrier's road;
-- soldiers and builders walking the roads go back into a storehouse;
+- soldiers and builders walking the roads go back into a storehouse; a
+  site's builder at work (site status bit 4) stays at his site and its
+  missing materials are ordered; planers (job 20) go back into a storehouse;
+- every road keeps its traffic count (+10), so donkey roads come when they
+  would in the game;
 - the players' economy and military settings are taken;
 - every road gets a carrier at once (none is taken from a storehouse);
 - land is worked out again by the port's rules;

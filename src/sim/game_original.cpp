@@ -5,6 +5,7 @@
 // the wares lying at flags or being carried. Figures under way are not
 // carried over: the port puts carriers on the roads at once.
 // See docs/formats/original_save.md.
+#include "core/exe_tables.h"
 #include "sim/build_quality.h"
 #include "sim/game.h"
 #include "sim/territory.h"
@@ -137,6 +138,23 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
                 b.ordered[k] = b.delivered[k];
             }
             b.counter = ob.raw[5] == 0xFF || ob.raw[5] <= 9 ? ob.raw[5] : 0;
+            // Status bit 4: its builder is at work there (as a figure he is not
+            // in the save's list of walkers); he goes on where he is.
+            if (ob.status & 4) {
+                b.builder = figures_.spawn(ob.owner, FigureJob::Builder, FigureState::Building, pos, {});
+                Figure& f = figures_.at(b.builder);
+                f.building = *id;
+                f.offX = f.offY = 0, f.spot = 0xFF;
+                b.builderPresent = true;
+                const std::size_t rec = static_cast<std::size_t>(((nations_[static_cast<std::size_t>(ob.owner % 8)] & 3) * 32 + ob.type % 32) * 36);
+                b.builderSpot = static_cast<u8>(std::min<int>(5, exeTableU8(ExeTable::BuildingSpots, rec + 17)));
+                // With its builder there the rest of its materials is ordered (as when he is sent).
+                for (int k = 0; k < 2; ++k)
+                    for (int n = b.ordered[static_cast<std::size_t>(k)]; n < info.material(k); ++n) {
+                        addRequest(*id, k == 0 ? kWareBoards : kWareStones);
+                        ++b.ordered[static_cast<std::size_t>(k)];
+                    }
+            }
         }
         if (auto m = militaryOf.find(ob.index); m != militaryOf.end()) {
             for (std::size_t r = 0; r < 5; ++r) b.soldiers[r] = m->second->ranks[r];
@@ -160,10 +178,17 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         const Flag* from = network_.flag(a->second);
         auto steps = stepsAlong(world_, from->pos, nodes, network_.flag(z->second)->pos);
         if (!steps) continue;
-        const RoadType type = r.type == 2 ? RoadType::Donkey : r.type == 0 ? RoadType::Sea : RoadType::Normal;
+        // Kind 0 is a road whose carrier has not come yet, or a water way:
+        // laid as a road where it can be, else as a water way.
+        RoadType type = r.type == 2 ? RoadType::Donkey : RoadType::Normal;
         u16 road = kNone;
-        if (network_.buildAlong(a->second, *steps, type, &road) != RoadError::None) continue;
+        if (network_.buildAlong(a->second, *steps, type, &road) != RoadError::None) {
+            if (r.type != 0) continue;
+            type = RoadType::Sea;
+            if (network_.buildAlong(a->second, *steps, type, &road) != RoadError::None) continue;
+        }
         roadOf[r.index] = road;
+        if (Road* rd = network_.mutableRoad(road)) rd->traffic = std::min(r.traffic, 100);
         if (type != RoadType::Sea) figures_.sendCarrier(from->player, from->pos, road);
     }
 
@@ -204,6 +229,11 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     };
     for (const auto& [i, rec] : t.figures.records) {
         const int owner = rec[0] & 7, cls = (rec[0] >> 3) & 7, job = rec[1];
+        // A planer (job 20), walking or levelling a site, goes home: the port's sites need none.
+        if (job == 20 && owner < 7) {
+            if (Building* store = storehouseOf(owner)) ++store->stock.people[20];
+            continue;
+        }
         if (cls != 1 || owner >= 7) continue;
         const u16 ware = word2(rec, 14);
         if (ware != 0xFFFF) {

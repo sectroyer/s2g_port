@@ -81,6 +81,9 @@ struct OriginalTransport {
         u16 index = 0;
         u16 startFlag = 0, endFlag = 0;
         int type = 1;  // 1 normal, 2 donkey road, 0 water way
+        int state = 5;    // +1: 1 waiting for its carrier, 5 served, 6 a donkey road
+        int traffic = 0;  // +10: wares picked up (at 100 it becomes a donkey road)
+        int b7 = 0, w8 = 0;  // fields not yet named
         std::vector<std::array<int, 2>> nodes;  // the nodes between the two flags
     };
     struct Building {

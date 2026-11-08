@@ -2,6 +2,8 @@
 // Integration tests against a real installation. Skipped unless S2_GAME_DIR is set.
 
 #include "core/config.h"
+#include <sstream>
+#include <map>
 #include "core/vfs.h"
 #include "doctest/doctest.h"
 #include "formats/archive.h"
@@ -774,4 +776,92 @@ TEST_CASE("game: after flags and buildings are placed, every spot offered for a 
         }
     MESSAGE(flags << " flags placed, " << stale << " stale spots");
     CHECK(stale == 0);
+}
+
+// Compares the port with the original game: a save from the original
+// (S2_COMPARE_A, the WORLD file) is carried on to the time of a later save of
+// the same game (S2_COMPARE_B) and both are summed up side by side.
+TEST_CASE("game: carrying on an original save matches the original's later save" * doctest::test_suite("compare")) {
+    const char* a = std::getenv("S2_COMPARE_A");
+    const char* b = std::getenv("S2_COMPARE_B");
+    if (!a || !b) return;
+    auto load = [](std::string world) {
+        auto read = [](const std::string& p) {
+            std::ifstream f(p, std::ios::binary);
+            REQUIRE(f);
+            return s2::Bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        };
+        auto sibling = [&](const char* kind) {
+            std::string s = world;
+            const auto at = s.rfind("WORLD");
+            return s.replace(at, 5, kind);
+        };
+        return s2::parseOriginalSave(read(world), read(sibling("CNTRL")), read(sibling("TRANS")));
+    };
+    const s2::OriginalSave sa = load(a), sb = load(b);
+    s2::Game ga(sa, 1), gb(sb, 1);
+    const std::uint64_t until = sb.control.time;
+    MESSAGE("carrying on from step " << sa.control.time << " to " << until);
+    auto sites = [&](const char* when) {
+        std::ostringstream o;
+        o << when << ":";
+        for (const s2::Building& bl : ga.buildings())
+            if (bl.used && !bl.finished)
+                o << " [t" << bl.type << " del " << bl.delivered[0] << "/" << bl.delivered[1] << " in " << bl.builtIn[0] << "/" << bl.builtIn[1] << " ord " << bl.ordered[0] << "/" << bl.ordered[1] << " c" << bl.counter << " b" << bl.builder << (bl.builderPresent ? "+" : "") << "]";
+        MESSAGE(o.str());
+    };
+    sites("start");
+    for (int k = 0; ga.currentTick() < until; ++k) {
+        ga.tick();
+        if (k == 2000) sites("after 2000");
+    }
+    sites("end");
+    {
+        int da = 0, db = 0;
+        for (std::size_t i = 0; i < ga.network().roadCount(); ++i)
+            if (const s2::Road* rd = ga.network().road(static_cast<s2::u16>(i))) da += rd->type == s2::RoadType::Donkey;
+        for (std::size_t i = 0; i < gb.network().roadCount(); ++i)
+            if (const s2::Road* rd = gb.network().road(static_cast<s2::u16>(i))) db += rd->type == s2::RoadType::Donkey;
+        MESSAGE("donkey roads port " << da << " | original " << db);
+        std::ostringstream t;
+        for (std::size_t i = 0; i < ga.network().roadCount(); ++i)
+            if (const s2::Road* rd = ga.network().road(static_cast<s2::u16>(i))) t << " " << rd->startFlag << "-" << rd->endFlag << ":" << rd->traffic;
+        MESSAGE("port traffic:" << t.str());
+    }
+    struct Sum {
+        std::array<int, 32> done{}, sites{};
+        std::array<int, s2::kWareTypes> wares{};
+        std::array<int, s2::kJobTypes> people{};
+        int land = 0, flags = 0, roads = 0;
+    };
+    auto sum = [](const s2::Game& g, int p) {
+        Sum s;
+        for (const s2::Building& bl : g.buildings()) {
+            if (!bl.used || bl.player != p) continue;
+            (bl.finished ? s.done : s.sites)[static_cast<std::size_t>(bl.type)]++;
+            for (int k = 0; k < s2::kWareTypes; ++k) s.wares[static_cast<std::size_t>(k)] += bl.stock.wares[static_cast<std::size_t>(k)];
+            for (int k = 0; k < s2::kJobTypes; ++k) s.people[static_cast<std::size_t>(k)] += bl.stock.people[static_cast<std::size_t>(k)];
+        }
+        for (const s2::Ware& w : g.wares())
+            if (w.used && w.player == p) ++s.wares[static_cast<std::size_t>(w.type)];
+        for (int y = 0; y < g.world().height(); ++y)
+            for (int x = 0; x < g.world().width(); ++x) s.land += g.world().owner({x, y}) == p;
+        for (std::size_t i = 0; i < g.network().flagCount(); ++i)
+            if (const s2::Flag* f = g.network().flag(static_cast<s2::u16>(i)); f && f->player == p) ++s.flags;
+        for (std::size_t i = 0; i < g.network().roadCount(); ++i) s.roads += g.network().road(static_cast<s2::u16>(i)) != nullptr;
+        return s;
+    };
+    const Sum pa = sum(ga, 0), pb = sum(gb, 0);
+    std::ostringstream o;
+    o << "player 0, port | original:\n";
+    o << "land " << pa.land << " | " << pb.land << ", flags " << pa.flags << " | " << pb.flags << ", roads " << pa.roads << " | " << pb.roads << "\n";
+    for (int t = 0; t < 32; ++t)
+        if (pa.done[static_cast<std::size_t>(t)] || pb.done[static_cast<std::size_t>(t)] || pa.sites[static_cast<std::size_t>(t)] || pb.sites[static_cast<std::size_t>(t)])
+            o << "building " << t << ": " << pa.done[static_cast<std::size_t>(t)] << "+" << pa.sites[static_cast<std::size_t>(t)] << " sites | " << pb.done[static_cast<std::size_t>(t)] << "+"
+              << pb.sites[static_cast<std::size_t>(t)] << " sites\n";
+    for (int k = 0; k < s2::kWareTypes; ++k)
+        if (pa.wares[static_cast<std::size_t>(k)] != pb.wares[static_cast<std::size_t>(k)]) o << "ware " << k << ": " << pa.wares[static_cast<std::size_t>(k)] << " | " << pb.wares[static_cast<std::size_t>(k)] << "\n";
+    for (int k = 0; k < s2::kJobTypes; ++k)
+        if (pa.people[static_cast<std::size_t>(k)] != pb.people[static_cast<std::size_t>(k)]) o << "job " << k << ": " << pa.people[static_cast<std::size_t>(k)] << " | " << pb.people[static_cast<std::size_t>(k)] << "\n";
+    MESSAGE(o.str());
 }

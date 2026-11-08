@@ -143,12 +143,14 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
         if (!r.u16le()) continue;
         OriginalTransport::Road road;
         road.index = i;
-        r.u8_(), r.u8_();
+        r.u8_();
+        road.state = r.u8_();
         road.startFlag = r.u16le();
         road.endFlag = r.u16le();
         road.type = r.u8_();
-        r.u8_();
-        r.u16le(), r.u16le();
+        road.b7 = r.u8_();
+        road.w8 = r.u16le();
+        road.traffic = r.u16le();
         const u16 n = r.u16le();
         for (u16 k = 0; k < n; ++k) {
             const int x = r.u16le(), y = r.u16le();
