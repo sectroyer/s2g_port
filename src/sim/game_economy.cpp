@@ -533,6 +533,18 @@ bool Game::carrierTakeWaiting(u16 id, Figure& f, const Road& r, int end) {
     return true;
 }
 
+int Game::returnWareSlot(const Flag& fl, u16 road) const {
+    const PlayerSettings& st = settings(fl.player);
+    int best = -1, bestRank = kTransportGroups;
+    for (std::size_t k = 0; k < fl.wares.size(); ++k) {
+        const u16 wid = fl.wares[k];
+        if (wid == kNone || wares_[wid].nextRoad != road) continue;
+        const int rank = st.transport[static_cast<std::size_t>(wareGroup(wares_[wid].type))];
+        if (rank < bestRank) best = static_cast<int>(k), bestRank = rank;
+    }
+    return best;
+}
+
 void Game::carrierAfterDrop(u16 id, Figure& f, const Road& r) {
     // Take a ware going back along the road right away, else back to the middle.
     f.task = kIdle;
@@ -606,13 +618,38 @@ void Game::carrierReady(u16 id, Figure& f) {
             // and the destination round finds it a new one.
             const bool hasDestination = w.destination < buildings_.size() && buildings_[w.destination].used;
             bool intoBuilding = hasDestination && buildings_[w.destination].flag == flagId;
-            // A full flag: wait one node short of it.
-            if (!intoBuilding && freeSlot(*fl) < 0 && std::abs(f.target - f.roadIndex) <= 1 && f.roadIndex != f.target) return;
+            // A full flag: a ware there going back along this road is swapped
+            // for this one; with none, wait one node short of it.
+            const bool full = !intoBuilding && freeSlot(*fl) < 0;
+            const int back = full ? returnWareSlot(*fl, f.road) : -1;
+            if (full && back < 0 && std::abs(f.target - f.roadIndex) <= 1 && f.roadIndex != f.target) return;
             if (f.roadIndex != f.target) return carrierStepToward(f, *r);
             if (intoBuilding) {
                 f.task = kDeliver;
                 figures_.walk(f, Dir::NorthWest);
                 return;
+            }
+            if (full) {
+                if (back < 0) return;  // wait on the flag
+                const u16 other = fl->wares[static_cast<std::size_t>(back)];
+                Ware& o = wares_[other];
+                // A carrier on its way to fetch it is called off.
+                if (o.carrier != kNone && o.carrier != id && o.carrier < figures_.all().size()) {
+                    Figure& c = figures_.at(o.carrier);
+                    if (c.used && c.task == kFetch) c.task = kIdle, c.target = (static_cast<int>(r->nodes.size()) + 1) / 2;
+                }
+                fl->wares[static_cast<std::size_t>(back)] = f.ware;
+                w.flag = flagId;
+                w.carrier = kNone;
+                if (!hasDestination) w.destination = kNone;
+                auto route = hasDestination ? network_.nextRoadToward(flagId, buildings_[w.destination].flag) : std::nullopt;
+                w.nextRoad = route ? *route : kNone;
+                o.flag = kNone;
+                o.carrier = id;
+                f.ware = other;
+                network_.countUse(f.road);
+                f.target = f.roadIndex == 0 ? last : 0;
+                return carrierStepToward(f, *r);
             }
             int slot = freeSlot(*fl);
             if (slot < 0) return;  // wait on the flag

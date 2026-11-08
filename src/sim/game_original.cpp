@@ -209,6 +209,10 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         roadOf[r.index] = road;
         if (Road* rd = network_.mutableRoad(road)) rd->traffic = std::min(r.traffic, 100);
         if (type != RoadType::Sea) figures_.sendCarrier(from->player, from->pos, road);
+        // A donkey road's donkey (walking it in the save, or on its way) goes on with it.
+        if (type == RoadType::Donkey)
+            if (auto donkey = figures_.sendCarrier(from->player, from->pos, road, FigureJob::Donkey))
+                if (Road* rd = network_.mutableRoad(road)) rd->donkey = *donkey;
     }
 
     // Wares lying at flags (the chain from flag +30); they find their

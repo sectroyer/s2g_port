@@ -100,7 +100,10 @@ returning out of it.
 - **Carrying:** if the ware's destination is the building at that flag, the
   carrier walks into the building (north-west), hands it over and walks back
   out. Otherwise it puts the ware down on the flag (a flag holds 8 wares);
-  if the flag is full it waits one node short of it.
+  if the flag is full and a ware there waits to go back along its road
+  (the first in transport order), it swaps them: puts its ware in that
+  slot and carries the other back (a carrier on its way to fetch that one
+  is called off); with none, it waits one node short of the flag.
 - After putting a ware down it takes a ware waiting at that flag for its own
   road right away if there is one, else it goes back to the middle.
 

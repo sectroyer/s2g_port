@@ -88,8 +88,9 @@ random.
   of a species that can be felled. The tree-species table (4 bytes per
   species) has byte 0 = can be felled: every species except 5.
 - **Forester test:** building-quality bit 0x08 clear (plain land with no
-  obstacles around). The port also requires an empty node of the player's
-  land.
+  obstacles around); a small decoration may stand there, and the node need
+  not be the player's. Next to a field the bit is set, so fields are never
+  sown side by side.
 
 - **Quarry test:** granite (type 0xCC–0xCF). Each stone lowers its size
   (index & 7, 1..6) by one; the rock is gone after the last.

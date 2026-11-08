@@ -644,10 +644,9 @@ bool isGranite(u16 o) { return (o & 0xFC00) == 0xCC00; }
 bool isRipeField(u16 o) { return (o & kFieldTypeMask) == kFieldType && (o & 7) == 3; }
 
 // The forester's and the sower's test: quality bit 0x08 clear (plain land,
-// nothing in the way). The port also wants an empty node of the player.
-bool plantable(const World& w, NodePos p, int player) {
-    return (w.quality(p) & 0x08) == 0 && w.object(p) == 0 && w.roads(p) == 0 && w.owner(p) == player;
-}
+// nothing in the way; a small decoration may be there, and the node need
+// not be the player's).
+bool plantable(const World& w, NodePos p, int) { return (w.quality(p) & 0x08) == 0; }
 
 // The fisher's test: water all around and fish in the resource layer.
 bool fishable(const World& w, NodePos p) {

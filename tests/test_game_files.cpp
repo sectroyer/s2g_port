@@ -834,6 +834,10 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     const s2::OriginalSave sa = load(a), sb = load(b);
     const char* seedEnv = std::getenv("S2_COMPARE_SEED");
     s2::Game ga(sa, seedEnv ? static_cast<std::uint32_t>(std::atoi(seedEnv)) : 1), gb(sb, 1);
+    // The work takes as long as the game's animations, as in the app.
+    REQUIRE_GAME_DIR(vfs);
+    const s2::Animations anims = s2::parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
+    ga.setAnimations(&anims);
     // The computer players play on, as in the game.
     for (const auto& hq : ga.headquarters())
         if (hq.player != 0) ga.startClassicAi(hq.player, s2::leaderDifficulty(ga.missionLeader(hq.player)));
@@ -882,6 +886,38 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         return std::to_string(z[0]) + " inland " + std::to_string(z[1]) + " centre " + std::to_string(z[2]) + " border";
     };
     s2::Game g0(sa, 1);
+    if (std::getenv("S2_COMPARE_BQ")) {
+        // The building-quality layer as the original saved it against the port's.
+        std::map<std::string, int> diff;
+        int shown = 0;
+        std::ostringstream ex;
+        for (int y = 0; y < g0.world().height(); ++y)
+            for (int x = 0; x < g0.world().width(); ++x) {
+                const int a = sa.world.at(s2::OriginalWorld::BuildQuality, x, y), b = g0.world().quality({x, y});
+                if (a == b) continue;
+                const s2::u16 o = g0.world().object({x, y});
+                std::ostringstream k;
+                k << "save " << std::hex << a << " port " << b << " obj " << (o >> 8);
+                ++diff[k.str()];
+                if (shown < 15) ex << " [" << std::dec << x << "," << y << " " << k.str() << "]", ++shown;
+            }
+        std::ostringstream m;
+        for (const auto& [k, v] : diff) m << " [" << k << ": " << v << "]";
+        MESSAGE("quality differences:" << m.str() << "\n examples:" << ex.str());
+        // Nodes next to a field: is bit 0x08 clear (could be sown)?
+        int saveClear = 0, portClear = 0, total = 0;
+        for (int y = 0; y < g0.world().height(); ++y)
+            for (int x = 0; x < g0.world().width(); ++x) {
+                bool nearField = false;
+                for (int d = 0; d < 6; ++d)
+                    nearField |= (g0.world().object(g0.world().neighbour({x, y}, static_cast<s2::Dir>(d))) & 0xFC00) == 0xD000;
+                if (!nearField || g0.world().object({x, y}) != 0) continue;
+                ++total;
+                saveClear += (sa.world.at(s2::OriginalWorld::BuildQuality, x, y) & 8) == 0;
+                portClear += (g0.world().quality({x, y}) & 8) == 0;
+            }
+        MESSAGE("empty nodes next to a field: " << total << ", sowable in the save " << saveClear << ", in the port " << portClear);
+    }
     if (std::getenv("S2_COMPARE_ZONES")) {
         s2::Game gz(sa, 1);
         for (int k = 0; k < 40; ++k) gz.tick();
@@ -895,12 +931,61 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     }
     sites("start");
     std::map<std::string, int> noticeCount;
+    long farmStarts = 0, farmIdle = 0, farmOut = 0, farmWait = 0, farmFlagFull = 0;
+    std::vector<bool> wasWaiting(ga.buildings().size() + 1000, false);
     while (ga.currentTick() < until) {
         ga.tick();
+        if (std::getenv("S2_COMPARE_CARRIERS") && ga.currentTick() % 500 == 0) {
+            int lost = 0, total = 0;
+            for (std::size_t r = 0; r < ga.network().roadCount(); ++r)
+                if (const s2::Road* rd = ga.network().road(static_cast<s2::u16>(r)); rd && rd->type != s2::RoadType::Sea) {
+                    ++total;
+                    lost += rd->carrierArrived && rd->carrier == s2::kNone;
+                }
+            MESSAGE("tick " << ga.currentTick() << ": roads served but without a carrier " << lost << " of " << total);
+        }
+        if (std::getenv("S2_COMPARE_FARMS"))
+            for (std::size_t i = 0; i < ga.buildings().size() && i < wasWaiting.size(); ++i) {
+                const s2::Building& bl = ga.buildings()[i];
+                if (!bl.used || bl.player != 0 || bl.type != 6 || !bl.finished) continue;
+                if (bl.waiting && !wasWaiting[i]) ++farmStarts;
+                wasWaiting[i] = bl.waiting;
+                if (bl.workerHome && !bl.waiting) {
+                    ++farmIdle;
+                    if (ga.currentTick() % 480 == 0) {
+                        // What is around it (radius 2).
+                        std::map<std::string, int> around;
+                        const s2::World& w = ga.world();
+                        s2::NodePos c{bl.pos[0], bl.pos[1]};
+                        for (int r = 1; r <= 2; ++r) {
+                            c = w.neighbour(c, s2::Dir::NorthWest);
+                            for (int d = 0; d < 6; ++d)
+                                for (int k = 0; k < r; ++k) {
+                                    c = w.neighbour(c, static_cast<s2::Dir>(d));
+                                    const s2::u16 o = w.object(c);
+                                    std::ostringstream key;
+                                    if ((o & 0xFC00) == 0xD000) key << "field" << (o & 7);
+                                    else if (o == 0) key << "empty q" << std::hex << int(w.quality(c));
+                                    else key << "obj" << std::hex << (o >> 8) << " q" << int(w.quality(c));
+                                    ++around[key.str()];
+                                }
+                        }
+                        std::ostringstream m;
+                        for (const auto& [k, v] : around) m << " " << k << ":" << v;
+                        MESSAGE("idle farm " << bl.pos[0] << "," << bl.pos[1] << m.str());
+                    }
+                    const s2::Flag* fl = ga.network().flag(bl.flag);
+                    int n = 0;
+                    if (fl) for (const s2::Ware& w : ga.wares()) n += w.used && w.flag == bl.flag && w.carrier == s2::kNone;
+                    if (n >= 8) ++farmFlagFull;
+                } else if (!bl.workerHome) ++farmOut;
+                else ++farmWait;
+            }
         for (const auto& n : ga.takeNotices())
             if (n.kind == s2::Game::Notice::LandLost || n.kind == s2::Game::Notice::UnderAttack || n.kind == s2::Game::Notice::BuildingLost || n.kind == s2::Game::Notice::BuildingTaken)
                 ++noticeCount["p" + std::to_string(n.player) + " kind " + std::to_string(int(n.kind)) + " at " + std::to_string(n.pos.x) + "," + std::to_string(n.pos.y)];
     }
+    if (std::getenv("S2_COMPARE_FARMS")) MESSAGE("player 0 farms: starts " << farmStarts << ", farm-steps idle " << farmIdle << " (flag full " << farmFlagFull << "), out " << farmOut << ", waiting home " << farmWait);
     {
         std::ostringstream m;
         for (const auto& [k, v] : noticeCount) m << " [" << k << ": " << v << "]";
@@ -950,9 +1035,94 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         }
         MESSAGE(m.str());
     }
+    {
+        // The world's objects: fields by stage, stubble, trees by stage.
+        auto census = [](const s2::Game& g) {
+            std::map<std::string, int> c;
+            for (int y = 0; y < g.world().height(); ++y)
+                for (int x = 0; x < g.world().width(); ++x) {
+                    const s2::u16 o = g.world().object({x, y});
+                    if ((o & 0xFC00) == 0xD000) ++c["field " + std::to_string(o & 7)];
+                    else if ((o & 0xFF00) == 0xD600) ++c["stubble"];
+                    else if ((o & 0xFC00) == 0xC400) ++c["tree " + std::to_string((o >> 4) & 3)];
+                }
+            return c;
+        };
+        const auto ca = census(ga), cb = census(gb), c0 = census(g0);
+        std::ostringstream m;
+        std::set<std::string> keys;
+        for (const auto& [k, v] : ca) keys.insert(k);
+        for (const auto& [k, v] : cb) keys.insert(k);
+        for (const auto& k : keys) m << " [" << k << ": " << (ca.count(k) ? ca.at(k) : 0) << " | " << (cb.count(k) ? cb.at(k) : 0) << " (" << (c0.count(k) ? c0.at(k) : 0) << ")]";
+        MESSAGE("objects port | original (start):" << m.str());
+        if (std::getenv("S2_COMPARE_FIELDS")) {
+            std::ostringstream f;
+            for (int y = 0; y < ga.world().height(); ++y)
+                for (int x = 0; x < ga.world().width(); ++x) {
+                    const s2::u16 o = ga.world().object({x, y});
+                    if ((o & 0xFC00) != 0xD000 || (o & 7) != 3) continue;
+                    f << " [" << x << "," << y << " owner " << int(ga.world().owner({x, y}));
+                    for (const s2::Building& bl : ga.buildings())
+                        if (bl.used && bl.type == 6 && std::abs(bl.pos[0] - x) <= 3 && std::abs(bl.pos[1] - y) <= 3)
+                            f << " farm " << bl.pos[0] << "," << bl.pos[1] << " p" << bl.player << (bl.finished ? "" : " site") << (bl.workerHome ? " home" : "") << (bl.waiting ? " waiting" : "")
+                              << " prod " << bl.productivity;
+                    f << "]";
+                }
+            MESSAGE("ripe fields:" << f.str());
+        }
+    }
+    for (int pl = 1; pl < 3; ++pl) {
+        auto dist = [&](const s2::Game& g) {
+            std::ostringstream m;
+            for (const auto& grp : g.settings(pl).distribution) {
+                m << " |";
+                for (int v : grp) m << " " << v;
+            }
+            m << " | grain weights mill " << int(g.settings(pl).weight[10][4]) << " pigs " << int(g.settings(pl).weight[7][4]) << " donkeys " << int(g.settings(pl).weight[8][4]) << " brewery " << int(g.settings(pl).weight[17][4]);
+            return m.str();
+        };
+        MESSAGE("player " << pl << " distribution port" << dist(ga) << "\n  original" << dist(gb) << "\n  start" << dist(g0));
+    }
+    if (std::getenv("S2_COMPARE_MILLS")) {
+        std::ostringstream m;
+        for (std::size_t i = 0; i < ga.buildings().size(); ++i) {
+            const s2::Building& bl = ga.buildings()[i];
+            if (!bl.used || bl.player != 1 || (bl.type != 10 && bl.type != 11 && bl.type != 6)) continue;
+            m << "\n t" << bl.type << " at " << bl.pos[0] << "," << bl.pos[1] << " in " << bl.inputs[0] << "/" << bl.inputs[1] << " ordered " << bl.inputsOrdered[0] << "/" << bl.inputsOrdered[1]
+              << " prod " << bl.productivity << (bl.workerHome ? " home" : "") << (bl.waiting ? " waiting" : "") << (bl.workerRequested ? " requested" : "") << (bl.finished ? "" : " site");
+        }
+        for (const s2::Ware& w : ga.wares())
+            if (w.used && w.player == 1 && w.type == 4) {
+                m << "\n grain at flag " << w.flag << " dest " << w.destination << " carrier " << w.carrier;
+                if (w.destination < ga.buildings().size()) m << " (t" << ga.buildings()[w.destination].type << ")";
+            }
+        for (s2::u16 fid : {s2::u16(74), s2::u16(65), s2::u16(1), s2::u16(45), s2::u16(22), s2::u16(10), s2::u16(251)}) {
+            const s2::Flag* fl = ga.network().flag(fid);
+            if (!fl) continue;
+            int n = 0;
+            for (s2::u16 w : fl->wares) n += w != s2::kNone;
+            m << "\n flag " << fid << " at " << fl->pos.x << "," << fl->pos.y << " wares " << n << ":";
+            for (s2::u16 wi : fl->wares)
+                if (wi != s2::kNone) {
+                    const s2::Ware& w = ga.wares()[wi];
+                    m << " (w" << w.type << " dest " << w.destination << " next " << w.nextRoad << ")";
+                }
+            for (int d = 0; d < 6; ++d)
+                if (fl->road[d] != s2::kNone) {
+                    const s2::Road* rd = ga.network().road(fl->road[d]);
+                    int carriers = 0;
+                    std::string states;
+                    for (const s2::Figure& fg : ga.figures().all())
+                        if (fg.used && fg.road == fl->road[d]) ++carriers, states += " " + std::to_string(int(fg.state)) + "@" + std::to_string(fg.pos.x) + "," + std::to_string(fg.pos.y);
+                    m << " [dir " << d << " road " << fl->road[d] << " type " << int(rd->type) << " figures " << carriers << states << " carrier " << rd->carrier << (rd->carrierArrived ? " arrived" : "") << " donkey " << rd->donkey << " to flag "
+                      << fl->neighbourFlag[d] << "]";
+                }
+        }
+        MESSAGE("player 1 grain:" << m.str());
+    }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {
-        std::array<int, 32> done{}, sites{};
+        std::array<int, 32> done{}, sites{}, prodSum{}, prodN{};
         std::array<int, s2::kWareTypes> wares{}, inputs{};
         std::array<int, s2::kJobTypes> people{};
         int land = 0, flags = 0, roads = 0;
@@ -962,6 +1132,7 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         for (const s2::Building& bl : g.buildings()) {
             if (!bl.used || bl.player != p) continue;
             (bl.finished ? s.done : s.sites)[static_cast<std::size_t>(bl.type)]++;
+            if (bl.finished && !s2::buildingType(bl.type).military() && bl.type < 22) s.prodSum[static_cast<std::size_t>(bl.type)] += bl.productivity, s.prodN[static_cast<std::size_t>(bl.type)]++;
             for (int r = 0; r < 5; ++r) s.people[static_cast<std::size_t>(22 + r)] += bl.soldiers[static_cast<std::size_t>(r)];
             for (int k = 0; k < s2::kWareTypes; ++k) s.wares[static_cast<std::size_t>(k)] += bl.stock.wares[static_cast<std::size_t>(k)];
             for (int k = 0; k < s2::kJobTypes; ++k) s.people[static_cast<std::size_t>(k)] += bl.stock.people[static_cast<std::size_t>(k)];
@@ -987,7 +1158,13 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     for (int t = 0; t < 32; ++t)
         if (pa.done[static_cast<std::size_t>(t)] || pb.done[static_cast<std::size_t>(t)] || pa.sites[static_cast<std::size_t>(t)] || pb.sites[static_cast<std::size_t>(t)])
             o << "building " << t << ": " << pa.done[static_cast<std::size_t>(t)] << "+" << pa.sites[static_cast<std::size_t>(t)] << " sites | " << pb.done[static_cast<std::size_t>(t)] << "+"
-              << pb.sites[static_cast<std::size_t>(t)] << " sites\n";
+              << pb.sites[static_cast<std::size_t>(t)] << " sites"
+              << (pa.prodN[static_cast<std::size_t>(t)] && pb.prodN[static_cast<std::size_t>(t)]
+                      ? ", productivity " + std::to_string(pa.prodSum[static_cast<std::size_t>(t)] / pa.prodN[static_cast<std::size_t>(t)]) + " | " +
+                            std::to_string(pb.prodSum[static_cast<std::size_t>(t)] / pb.prodN[static_cast<std::size_t>(t)]) +
+                            (p0.prodN[static_cast<std::size_t>(t)] ? " (" + std::to_string(p0.prodSum[static_cast<std::size_t>(t)] / p0.prodN[static_cast<std::size_t>(t)]) + ")" : std::string())
+                      : std::string())
+              << "\n";
     for (int k = 0; k < s2::kWareTypes; ++k)
         if (pa.wares[static_cast<std::size_t>(k)] != pb.wares[static_cast<std::size_t>(k)]) o << "ware " << k << ": " << pa.wares[static_cast<std::size_t>(k)] << " | " << pb.wares[static_cast<std::size_t>(k)] << " (" << p0.wares[static_cast<std::size_t>(k)] << ")\n";
     for (int k = 0; k < s2::kWareTypes; ++k)

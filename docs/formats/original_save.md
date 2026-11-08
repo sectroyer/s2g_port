@@ -284,6 +284,8 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 
 - the map layers are taken as they are, without the flags, buildings and
   roads, which are placed again through the port's own network;
+- every road gets its carrier, and a donkey road its donkey too (the
+  figures walking the roads are not carried over);
 - the computer players go on with their plans: their job lists, planners
   and jobs (flags, buildings and military records by the port's numbers);
 - buildings keep their owner, finished state, worker, claim order, the

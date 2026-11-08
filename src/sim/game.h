@@ -511,6 +511,9 @@ private:
     void buildersStep();
     void carrierStepToward(Figure& f, const Road& r);
     bool carrierTakeWaiting(u16 id, Figure& f, const Road& r, int end);
+    // The slot of a ware at `fl` waiting to go along `road` (the first in
+    // transport order), or -1.
+    int returnWareSlot(const Flag& fl, u16 road) const;
     void carrierAfterDrop(u16 id, Figure& f, const Road& r);
     void deliver(u16 ware);
     std::optional<u16> newWare(int player, int type, u16 flag, u16 destination);
