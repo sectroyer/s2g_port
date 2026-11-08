@@ -19,6 +19,7 @@
 #include <functional>
 #include <utility>
 #include <stdexcept>
+#include <unordered_set>
 #include <variant>
 
 namespace s2 {
@@ -444,7 +445,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 25;
+    static constexpr u32 kSaveVersion = 26;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -612,7 +613,10 @@ private:
     std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
-    std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps) const;
+    std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps, const std::function<bool(NodePos)>& avoid = {}) const;
+    // Soldiers in the field may not step onto a node another soldier stands
+    // on (but their opponent's); see tick().
+    bool soldierMayEnter(Figure& f, NodePos q, std::unordered_set<int>& soldierAt);
     // Military (game_military.cpp).
     void requestSoldiers();
     void soldierArrived(Building& b, int job);

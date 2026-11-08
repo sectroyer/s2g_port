@@ -218,6 +218,7 @@ std::vector<u16> Figures::step() {
             if (f.distance > 0) continue;
         }
         if (!f.path.empty()) {
+            if (mayEnter_ && !mayEnter_(f, world_.neighbour(f.pos, f.path.front()))) continue;  // waits
             startStep(f);
             walkedOnto_.push_back(static_cast<u16>(i));
             continue;

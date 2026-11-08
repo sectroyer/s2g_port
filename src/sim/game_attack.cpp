@@ -161,6 +161,37 @@ bool Game::freeInField(const Figure& f) const {
     return f.state == FigureState::Defending && f.species == 2 && f.target >= 0;
 }
 
+bool Game::soldierMayEnter(Figure& f, NodePos q, std::unordered_set<int>& soldierAt) {
+    const bool fieldSoldier = f.state == FigureState::Attacking || (f.state == FigureState::Defending && f.species == 2);
+    if (!fieldSoldier || f.job < static_cast<FigureJob>(kFirstSoldierJob) || f.job > static_cast<FigureJob>(kFirstSoldierJob + 4)) return true;
+    q = world_.wrap(q.x, q.y);
+    const int key = q.y * world_.width() + q.x;
+    // To its opponent it may.
+    const bool toOpponent = f.hunter < figures_.all().size() && figures_.all()[f.hunter].used && figures_.all()[f.hunter].pos == q;
+    if (toOpponent || !soldierAt.count(key)) {
+        f.blocked = 0;
+        soldierAt.insert(key);
+        return true;
+    }
+    // Taken: it waits; after 20 steps it takes another way round the soldiers.
+    if (++f.blocked == 20) {
+        NodePos to = f.pos;
+        for (Dir d : f.path) to = world_.neighbour(to, d);
+        auto p = offRoadPath(f.pos, to, 120, [&](NodePos n) { return soldierAt.count(n.y * world_.width() + n.x) > 0; });
+        if (p && !p->empty()) {
+            f.path.assign(p->begin(), p->end());
+            return false;
+        }
+    }
+    // (The port's own guard: never stuck for good.)
+    if (f.blocked >= 60) {
+        f.blocked = 0;
+        soldierAt.insert(key);
+        return true;
+    }
+    return false;
+}
+
 void Game::fieldMeetings() {
     // Every step, for each soldier free in the field that walked onto a node
     // (as the game looks on every node a soldier walks onto).

@@ -4,6 +4,7 @@
 #include "sim/network.h"
 
 #include <deque>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -80,6 +81,7 @@ struct Figure {
     s8 offX = 0, offY = 0;
     u8 spot = 0xFF, face = 1;
     u16 home = 0xFFFF;           // soldiers: the military building they came from
+    u8 blocked = 0;              // soldiers: steps waited for a taken node
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, player), io(a, job), io(a, state), io(a, pos), io(a, walkDir), io(a, distance), io(a, speed), io(a, path);
@@ -87,6 +89,7 @@ struct Figure {
         io(a, species), io(a, hunter), io(a, hp), io(a, animating), io(a, animIndex), io(a, animBack), io(a, target);
         if (a.version >= 18) io(a, offX), io(a, offY), io(a, spot), io(a, face);
         if (a.version >= 23) io(a, home);
+        if (a.version >= 26) io(a, blocked);
     }
 };
 
@@ -117,6 +120,9 @@ public:
     // The figures that walked onto a node (started a step there, or arrived
     // at the end of their way) in the last step().
     const std::vector<u16>& walkedOnto() const { return walkedOnto_; }
+    // Whether a figure may step onto a node now (else it waits, its step not
+    // begun); none set: always.
+    void setMayEnter(std::function<bool(Figure&, NodePos)> f) { mayEnter_ = std::move(f); }
 
     const std::vector<Figure>& all() const { return figures_; }
     template <typename A>
@@ -142,6 +148,7 @@ private:
     RoadNetwork& network_;
     WalkSpeed speed_;
     std::vector<u16> walkedOnto_;
+    std::function<bool(Figure&, NodePos)> mayEnter_;
     std::vector<Figure> figures_;
 };
 

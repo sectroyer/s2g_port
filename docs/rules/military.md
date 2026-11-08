@@ -163,6 +163,11 @@ The game's rules:
   there, no defender is out, no other soldier stands on it; a defender that
   won and waits there is fought). After 20 blocked steps it moves to
   another free node next to the flag.
+- **One soldier a node:** soldiers out in the field (attackers,
+  interceptors) do not step onto a node where another soldier stands,
+  except their opponent's; they wait, and after 20 blocked steps take
+  another way round the soldiers. *In the port* one blocked for 60 steps
+  walks on anyway (never stuck for good).
 - **A defender that wins** at its flag stays there while an attacker of its
   building is on the flag or next to it, and fights the next one with the
   hit points it has left; with none near it goes back in.

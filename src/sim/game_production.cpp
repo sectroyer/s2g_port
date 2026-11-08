@@ -56,7 +56,7 @@ std::vector<NodePos> spiralSearch(const World& w, NodePos centre, int radius, in
 
 }  // namespace
 
-std::optional<std::vector<Dir>> Game::offRoadPath(NodePos from, NodePos to, int maxSteps) const {
+std::optional<std::vector<Dir>> Game::offRoadPath(NodePos from, NodePos to, int maxSteps, const std::function<bool(NodePos)>& avoid) const {
     from = world_.wrap(from.x, from.y);
     to = world_.wrap(to.x, to.y);
     if (from == to) return std::vector<Dir>{};
@@ -75,7 +75,7 @@ std::optional<std::vector<Dir>> Game::offRoadPath(NodePos from, NodePos to, int 
             auto qi2 = static_cast<std::size_t>(idx(q));
             if (depth[qi2] >= 0) continue;
             // Walkable: quality bit 0x10 clear; the target may be anything.
-            if (!(q == to) && !nodePassable(world_, q)) continue;
+            if (!(q == to) && (!nodePassable(world_, q) || (avoid && avoid(q)))) continue;
             depth[qi2] = dp + 1;
             prev[qi2] = d;
             if (q == to) {
