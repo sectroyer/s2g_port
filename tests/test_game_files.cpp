@@ -688,6 +688,18 @@ TEST_CASE("game: a game saved by the original game carries on" * doctest::test_s
     CHECK(built > 0);
     CHECK(g.settings(0).military[s2::kOccupyCentre] == 70);  // the save's, not the default 30
     CHECK(g.settings(1).tools[3] == 100);
+    // The human player's land offers places to build (the building-site icons).
+    int free = 0, owned = 0;
+    for (int y = 0; y < g.world().height(); ++y)
+        for (int x = 0; x < g.world().width(); ++x) {
+            const s2::NodePos n{x, y};
+            if (g.world().owner(n) != 0) continue;
+            ++owned;
+            const int q = g.world().quality(n) & 7;
+            free += q >= 1 && q <= 5;
+        }
+    MESSAGE(owned << " nodes of player 0's land, " << free << " with a building quality");
+    CHECK(owned > 3000);  // the save's own land: 3697 nodes
     for (int i = 0; i < 3000; ++i) g.tick();
     int after = 0;
     for (const s2::Building& b : g.buildings()) after += b.used;

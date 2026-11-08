@@ -54,6 +54,9 @@ World::World(const OriginalWorld& save, int landscape) : World(save.width, save.
     shading_ = save.layers[L::Shading];
     resources_ = save.layers[L::Resources];
     influence_ = save.layers[L::Influence];
+    // Bit 7 is the game's scratch mark from its last land pass (left on nodes
+    // near the claiming buildings); kept, it would keep the land from spreading.
+    for (u8& v : influence_) v &= 0x7F;
     const Bytes& idx = save.layers[L::ObjectIndex];
     const Bytes& type = save.layers[L::ObjectType];
     const Bytes& owner = save.layers[L::Owner];

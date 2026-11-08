@@ -84,7 +84,7 @@ is the escape byte itself; every other byte stands for itself.
 | 6, 7 | first figure on the node, low and high byte (0xFFFF none) |
 | 8 | building quality and its status bits |
 | 9 | owner (bits 0–2, 7 = nobody); bits 6–7 seen by player 0, 4–5 by player 1 (one per triangle) |
-| 10 | influence: strength (bits 0–3), border edges (bits 4–6) |
+| 10 | influence: strength (bits 0–3), border edges (bits 4–6); bit 7 the game's scratch mark from its last land pass (left on nodes near the claiming buildings; cleared on import) |
 | 11 | resources |
 | 12 | shading |
 | 13 | (a scratch layer, not saved) |
