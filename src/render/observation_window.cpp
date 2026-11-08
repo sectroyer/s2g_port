@@ -20,6 +20,11 @@ void ObservationWindow::draw(Ui& ui, const TextArchive* texts, SDL_Texture* map)
     const SDL_FRect f = frame();
     ui.window(f, textOf(texts, kTitle), this);
     if (map) ui.texture(map, view());
+    // The centre's marker (map picture 23) while it follows nobody, as the game's second view draws it.
+    if (map && follow_ == 0xFFFF) {
+        const SDL_FRect v = view();
+        ui.mapSprite(23, v.x + v.w / 2, v.y + v.h / 2);
+    }
     static constexpr int kIcons[4] = {kIconZoom, kIconFollow, kIconGoTo, kIconBigger};
     static constexpr int kTips[4] = {kTipZoom, kTipFollow, kTipGoTo, -1};
     for (int i = 0; i < 4; ++i) {
