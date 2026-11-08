@@ -827,10 +827,13 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
             const auto at = s.rfind("WORLD");
             return s.replace(at, 5, kind);
         };
-        return s2::parseOriginalSave(read(world), read(sibling("CNTRL")), read(sibling("TRANS")));
+        s2::OriginalSave sv = s2::parseOriginalSave(read(world), read(sibling("CNTRL")), read(sibling("TRANS")));
+        sv.computers = s2::parseOriginalComputers(read(sibling("COMPY")), sv.control);
+        return sv;
     };
     const s2::OriginalSave sa = load(a), sb = load(b);
-    s2::Game ga(sa, 1), gb(sb, 1);
+    const char* seedEnv = std::getenv("S2_COMPARE_SEED");
+    s2::Game ga(sa, seedEnv ? static_cast<std::uint32_t>(std::atoi(seedEnv)) : 1), gb(sb, 1);
     // The computer players play on, as in the game.
     for (const auto& hq : ga.headquarters())
         if (hq.player != 0) ga.startClassicAi(hq.player, s2::leaderDifficulty(ga.missionLeader(hq.player)));
@@ -879,8 +882,30 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         return std::to_string(z[0]) + " inland " + std::to_string(z[1]) + " centre " + std::to_string(z[2]) + " border";
     };
     s2::Game g0(sa, 1);
+    if (std::getenv("S2_COMPARE_ZONES")) {
+        s2::Game gz(sa, 1);
+        for (int k = 0; k < 40; ++k) gz.tick();
+        std::ostringstream m;
+        for (std::size_t i = 0; i < g0.buildings().size() && i < gz.buildings().size(); ++i) {
+            const s2::Building& x = g0.buildings()[i];
+            if (x.used && x.finished && s2::buildingType(x.type).military() && x.zone != gz.buildings()[i].zone)
+                m << " [p" << x.player << " t" << x.type << " at " << x.pos[0] << "," << x.pos[1] << " save " << int(x.zone) << " port " << int(gz.buildings()[i].zone) << "]";
+        }
+        MESSAGE("zones differing:" << m.str());
+    }
     sites("start");
-    while (ga.currentTick() < until) ga.tick();
+    std::map<std::string, int> noticeCount;
+    while (ga.currentTick() < until) {
+        ga.tick();
+        for (const auto& n : ga.takeNotices())
+            if (n.kind == s2::Game::Notice::LandLost || n.kind == s2::Game::Notice::UnderAttack || n.kind == s2::Game::Notice::BuildingLost || n.kind == s2::Game::Notice::BuildingTaken)
+                ++noticeCount["p" + std::to_string(n.player) + " kind " + std::to_string(int(n.kind)) + " at " + std::to_string(n.pos.x) + "," + std::to_string(n.pos.y)];
+    }
+    {
+        std::ostringstream m;
+        for (const auto& [k, v] : noticeCount) m << " [" << k << ": " << v << "]";
+        MESSAGE("port's war notices:" << m.str());
+    }
     sites("end");
     MESSAGE("player 0 zones, port: " << zones(ga, 0) << " | original: " << zones(gb, 0));
     for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " soldiers by rank, port:" << ranks(ga, pl) << " | original:" << ranks(gb, pl));

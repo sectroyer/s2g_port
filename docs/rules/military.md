@@ -69,17 +69,19 @@ headquarters of another player (alliances do not count) on the same land
 (the land region of the node), by the game's distance (the square root of
 dx² + dy² on the plain coordinates, rounded down): under 18 away it is at the
 border, under 24 in the centre, otherwise inland. The zone is checked
-with the occupation.
+with the occupation. Military buildings count by the owner in their
+military record, which is set when the building is finished and is not
+changed when it is captured: a captured building still counts as its first
+owner's, for its new owner's neighbours and for itself.
 
 ## Occupation
 
 A finished military building wants its capacity × the setting of its zone
 / 100 soldiers, at least one. They come from the nearest storehouse along
-the roads. The game asks for one rank: privates when the defence setting is
-below 50, generals otherwise. An empty building takes whatever rank the
-storehouse has for its first soldier; one already occupied waits until a
-soldier of that rank is there (so with only privates in stock and strong
-soldiers asked for, occupied buildings stay as they are). The first soldier to arrive occupies the building, and
+the roads that has any soldier. The game asks for privates when the
+defence setting is below 50, generals otherwise; a storehouse without that
+rank sends the next one it has (the next stronger for privates, the next
+weaker for generals). The first soldier to arrive occupies the building, and
 from then on it claims land with its radius (see
 [territory.md](territory.md)).
 
@@ -98,8 +100,8 @@ Every 240 steps (step + 1 ≡ 0 mod 240) each storehouse of a player:
   each.
 
 *In the port:*
-- All of the above. Zones use the map distance and ignore whether the
-  enemy is on the same land.
+- All of the above. "The same land" is the port's land region, worked out
+  from the terrain.
 - Land is recomputed from the headquarters, harbours and every occupied
   military building, in building order.
 
@@ -114,7 +116,7 @@ Every 240 steps (step + 1 ≡ 0 mod 240) each storehouse of a player:
   every 290.
 - Coins come through the normal input requests (byte 8 = coins, byte 12 =
   how many the building keeps). A building with nothing but generals inside
-  asks for none, unless its promotion counter has just been reset.
+  asks for none.
 
 Soldiers inside a building are kept only as a count per rank, without hit
 points, so a soldier who goes back in is healed.

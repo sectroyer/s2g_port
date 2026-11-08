@@ -101,6 +101,7 @@ struct OriginalTransport {
         std::array<u16, 30> people{};
     };
     struct Military {
+        u16 index = 0;  // the record's own number
         u16 building = 0;
         int zone = 0, owner = 0, coming = 0, present = 0, capacity = 0;
         std::array<u8, 5> ranks{};
@@ -141,11 +142,28 @@ struct OriginalLetter {
 };
 std::vector<OriginalLetter> parseOriginalMails(ByteSpan mails);
 
+// The computer players (COMPY), see docs/formats/original_save.md: per
+// player in the game its job lists, its planners' state and its jobs.
+struct OriginalComputer {
+    bool present = false;
+    std::vector<u16> roots, pending, active, kill;  // job slots
+    u16 cursor = 0;                                 // the round-robin cursor
+    std::array<Bytes, 22> planners{};               // each planner's saved fields (from its +6)
+    struct Job {
+        u16 slot = 0, type = 0;
+        Bytes raw;  // the job's fields from +0 (+0..+21, then the type's own from +26)
+    };
+    std::vector<Job> jobs;
+};
+// Players in the game (CNTRL) say which blocks the file holds.
+std::array<OriginalComputer, 8> parseOriginalComputers(ByteSpan compy, const OriginalControl& control);
+
 struct OriginalSave {
     OriginalWorld world;
     OriginalControl control;
     OriginalTransport transport;
     std::vector<OriginalLetter> letters;
+    std::array<OriginalComputer, 8> computers{};
 };
 
 OriginalSave parseOriginalSave(ByteSpan world, ByteSpan control, ByteSpan transport);

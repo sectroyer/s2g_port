@@ -252,8 +252,30 @@ that many 28-byte letters:
 
 ## COMPY
 
-The computer players: a common part, then one record per computer player.
-Not decoded yet.
+The computer players. A common part: 24 bytes (+8 u32 the number of cells
+of the planners' map), then 21 bytes per cell. Then one block per player in
+the game (CNTRL), the human player's too (its parts empty):
+
+| size | what |
+|---|---|
+| 634 | job lists, u16 job slots ending at 0xFFFF: +0 top-level jobs (100), +202 new jobs (50), +304 round-robin jobs (100), +506 round-robin cursor, +508 jobs to remove (50), +610 the part running each job type (11), +632 the player |
+| 22 × | a planner: u16 present; if present u16 its number and its fields from its +6 (sizes by number: 5 124, 9 26, 10 6, 11 10, 12 6, 13 8, 14 678, 15 20, 17..21 40, others none) |
+| 300 × | a job: u16 present; if present u16 its type, its first 22 bytes, then the type's own fields from its +26 (sizes by type 0..10: 8, 32, 8, 8, 16, 12, 10, 12, 28, 40, 40) |
+
+A job's first 22 bytes: +0 u16 flags (1 started, 2 waiting for a part, 4
+round-robin, 8 done), +2 type, +4 its slot, +8 u32 the step it was made,
++12 parent, +14 next sibling, +16 first child, +18 the part told about its
+result, +20 the part running it (0xFFFF none). The planners and job types
+are described in [../classic_ai.md](../classic_ai.md): planner 9 expansion
+(+6 counter, +8 and +12 u32 storehouse cursors), 10 roads (+6 counter, +8 u32
+flag cursor), 11 storehouses (+6 counter, +12/+14 cell), 12 economy (+7
+large-site counter, +8/+10 cell), 13 attacks (+6 counter, +8 military-record
+cursor, +10 counter, +12 player for headquarters), 14 stock (+6 counter,
++8/+26/+44 queued, timer and cooldown per kind, +62 100 requests of 6 bytes:
+u8 kind (0xFF free), u8, s16 x, s16 y; +662 settings applied, cleared on
+loading; +664 u32 storehouse cursor), 15 defence (+6 counter, +8/+10 cell),
+17 military settings (u32: +6 counter, +10 mode, +14 countdown, +18 last
+pick, +22 set, +26 counter to the next pick).
 
 ## In the port
 
@@ -262,6 +284,8 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 
 - the map layers are taken as they are, without the flags, buildings and
   roads, which are placed again through the port's own network;
+- the computer players go on with their plans: their job lists, planners
+  and jobs (flags, buildings and military records by the port's numbers);
 - buildings keep their owner, finished state, worker, claim order, the
   headquarters' reserve, stocks and soldiers; sites keep the materials built
   in and lying there (materials on their way are ordered again);

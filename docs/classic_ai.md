@@ -112,6 +112,11 @@ in (or working for) its building.
 
 ## In the port
 
+A game saved by the original carries on with its computer players' plans
+(their job lists, planners and jobs, from COMPY, see
+[formats/original_save.md](formats/original_save.md)); the stock manager
+applies its start settings again, as the game does after loading.
+
 *Approximations:*
 - The "same land" checks use the port's land regions (worked out from the
   terrain, as the game's region layer); a mission's barriers keep it from

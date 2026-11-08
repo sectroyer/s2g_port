@@ -19,10 +19,14 @@ constexpr int kSoldierRanks = 5;
 // coordinates, rounded down.
 void Game::updateZone(Building& b) {
     const u8 land = landAt({b.pos[0], b.pos[1]});
+    // Military buildings count by the owner of their record, which stays the
+    // first owner's after a capture; headquarters by their player.
+    auto recordOwner = [](const Building& x) { return x.recordOwner == 0xFF ? x.player : x.recordOwner; };
+    const int me = recordOwner(b);
     int nearest = 1 << 30;
     for (const Building& o : buildings_) {
-        if (!o.used || !o.finished || o.player == b.player) continue;
-        if (!buildingType(o.type).military() && o.type != kBuildingHeadquarters) continue;
+        if (!o.used || !o.finished) continue;
+        if (buildingType(o.type).military() ? recordOwner(o) == me : o.type != kBuildingHeadquarters || o.player == me) continue;
         if (landAt({o.pos[0], o.pos[1]}) != land) continue;
         const long dx = o.pos[0] - b.pos[0], dy = o.pos[1] - b.pos[1], n = dx * dx + dy * dy;
         long d = 0;
@@ -80,12 +84,10 @@ void Game::requestSoldiers() {
         int inside = 0;
         for (int n : b.soldiers) inside += n;
         if (inside + b.soldiersComing + b.defendersOut >= wantedSoldiers(b)) continue;
-        // The game asks for one rank: privates with the defence setting below
-        // 50, else generals. Only an empty building (its first soldier) takes
-        // whatever rank is there; one already occupied waits for that rank.
-        const bool weakWanted = settings(b.player).military[kDefenseStrength] < 50;
+        // The game asks for privates with the defence setting below 50, else
+        // generals; a storehouse without that rank sends the nearest it has
+        // (the next stronger for privates, the next weaker for generals).
         u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
-            if (inside > 0) return st.stock.people[static_cast<std::size_t>(weakWanted ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1)] > 0;
             for (int r = 0; r < kSoldierRanks; ++r)
                 if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] > 0) return true;
             return false;
@@ -97,7 +99,7 @@ void Game::requestSoldiers() {
         Building& store = buildings_[storeId];
         const bool weak = settings(b.player).military[kDefenseStrength] < 50;
         int job = weak ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1;
-        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;  // (only an empty building gets another rank)
+        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;
         const Flag* from = network_.flag(store.flag);
         const Flag* to = network_.flag(b.flag);
         if (!from || !to) continue;

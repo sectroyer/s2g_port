@@ -502,6 +502,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             };
             originalSave = s2::parseOriginalSave(readFile(w), readFile(sibling("CNTRL")), readFile(sibling("TRANS")));
             if (fs::exists(sibling("MAILS"))) originalSave->letters = s2::parseOriginalMails(readFile(sibling("MAILS")));
+            if (fs::exists(sibling("COMPY"))) originalSave->computers = s2::parseOriginalComputers(readFile(sibling("COMPY")), originalSave->control);
             app->map = s2::mapFileOf(*originalSave);
         } else {
             app->map = s2::parseMap(app->vfs->read(mapPath));

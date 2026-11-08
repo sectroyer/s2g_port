@@ -6,6 +6,7 @@
 // carried over: the port puts carriers on the roads at once.
 // See docs/formats/original_save.md.
 #include "core/exe_tables.h"
+#include "sim/classic_ai.h"
 #include "sim/build_quality.h"
 #include "sim/game.h"
 #include "sim/territory.h"
@@ -108,6 +109,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     // Buildings before roads, so that no road runs over a building's node.
     std::unordered_map<u16, const OriginalTransport::Store*> storeOf;
     for (const auto& st : t.stores) storeOf[st.building] = &st;
+    std::unordered_map<u16, u16> buildingOf;  // the save's building -> the port's
     std::unordered_map<u16, const OriginalTransport::Military*> militaryOf;
     for (const auto& m : t.military) militaryOf[m.building] = &m;
     for (const auto& ob : t.buildings) {
@@ -117,7 +119,9 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         const bool finished = (ob.status & 256) != 0;
         auto id = addBuilding(ob.owner, pos, ob.type, finished);
         if (!id) continue;
+        buildingOf[ob.index] = *id;
         Building& b = buildings_[*id];
+        const BuildingTypeInfo& info0 = buildingType(ob.type);
         b.claimOrder = word(ob.raw, 26);
         // Status bit 1024: production stopped (a military building: no gold coins).
         b.stopped = (ob.status & 1024) != 0;
@@ -126,7 +130,9 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (finished && ob.type != kBuildingHeadquarters && !storeOf.count(ob.index))
             for (std::size_t k = 0; k < 4 && k < b.inputs.size(); ++k)
                 if (buildingType(ob.type).input(static_cast<int>(k)) != 0xFF) b.inputs[k] = ob.raw[16 + k] & 15;
-        if (finished) b.productivity = std::min<int>(ob.raw[6], 100);
+        // Byte +6: a workshop's productivity, a military building's promotion counter.
+        if (finished && info0.military()) b.promotionCounter = std::min<int>(ob.raw[6], 100);
+        else if (finished) b.productivity = std::min<int>(ob.raw[6], 100);
         const BuildingTypeInfo& info = buildingType(ob.type);
         if (ob.type == kBuildingHeadquarters)
             for (std::size_t r = 0; r < 5; ++r) {
@@ -169,6 +175,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (auto m = militaryOf.find(ob.index); m != militaryOf.end()) {
             for (std::size_t r = 0; r < 5; ++r) b.soldiers[r] = m->second->ranks[r];
             b.zone = m->second->zone;
+            b.recordOwner = static_cast<u8>(m->second->owner);
             b.occupied = m->second->present > 0;
         } else if (finished && !info.military() && ob.type != kBuildingHeadquarters && (ob.status & 16)) {
             // Status bit 16: it has its worker (bit 4: inside just now). One out
@@ -265,6 +272,107 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     updateTerritory();
     updateBuildQualityAll(world_);
     computeSeas();
+
+    // The computer players' plans.
+    std::unordered_map<u16, u16> militaryBuilding;  // the save's military record -> the port's building
+    for (const auto& m : t.military)
+        if (auto b = buildingOf.find(m.building); b != buildingOf.end()) militaryBuilding[m.index] = b->second;
+    auto mapped = [](const std::unordered_map<u16, u16>& m, u32 v, int none) {
+        auto it = m.find(static_cast<u16>(v));
+        return it == m.end() ? none : static_cast<int>(it->second);
+    };
+    for (std::size_t p = 0; p < 8; ++p) {
+        const OriginalComputer& oc = save.computers[p];
+        if (!oc.present || save.control.players[p].kind == 0) continue;
+        ClassicAi& ai = classicAi_[p];
+        ai = ClassicAi{};
+        ai.player = static_cast<int>(p);
+        ai.restored = true;
+        // Field +o of a planner (its saved bytes start at +6).
+        auto pw = [&](int id, int o) -> int {
+            const Bytes& r = oc.planners[static_cast<std::size_t>(id)];
+            const auto k = static_cast<std::size_t>(o - 6);
+            return k + 1 < r.size() ? static_cast<s16>(r[k] | r[k + 1] << 8) : 0;
+        };
+        auto pd = [&](int id, int o) -> u32 {
+            const Bytes& r = oc.planners[static_cast<std::size_t>(id)];
+            const auto k = static_cast<std::size_t>(o - 6);
+            return k + 3 < r.size() ? static_cast<u32>(r[k] | r[k + 1] << 8 | r[k + 2] << 16 | static_cast<u32>(r[k + 3]) << 24) : 0;
+        };
+        ai.expansion.counter = static_cast<u16>(pw(9, 6));
+        ai.expansion.warehouseA = mapped(buildingOf, pd(9, 8), 0);
+        ai.expansion.warehouseB = mapped(buildingOf, pd(9, 12), 0);
+        ai.roads.counter = pw(10, 6);
+        ai.roads.flag = mapped(flagOf, pd(10, 8), kNone);
+        ai.storehouses.counter = pw(11, 6), ai.storehouses.cx = pw(11, 12), ai.storehouses.cy = pw(11, 14);
+        if (oc.planners[12].size() > 1) ai.economy.big = oc.planners[12][1];
+        ai.economy.cx = pw(12, 8), ai.economy.cy = pw(12, 10);
+        ai.attacks.counterA = pw(13, 6);
+        ai.attacks.iter = mapped(militaryBuilding, static_cast<u16>(pw(13, 8)), kNone);
+        ai.attacks.counterB = pw(13, 10), ai.attacks.hqPlayer = pw(13, 12);
+        ai.stock.counter = pw(14, 6);
+        for (int c = 0; c < 9; ++c) {
+            const auto k = static_cast<std::size_t>(c);
+            ai.stock.queued[k] = pw(14, 8 + 2 * c), ai.stock.timer[k] = pw(14, 26 + 2 * c), ai.stock.cooldown[k] = pw(14, 44 + 2 * c);
+        }
+        for (int i = 0; i < 100 && oc.planners[14].size() >= 678; ++i) {
+            auto& sl = ai.stock.slots[static_cast<std::size_t>(i)];
+            sl.cat = oc.planners[14][static_cast<std::size_t>(56 + 6 * i)];
+            sl.x = static_cast<s16>(pw(14, 62 + 6 * i + 2)), sl.y = static_cast<s16>(pw(14, 62 + 6 * i + 4));
+        }
+        ai.stock.applied = false;  // the game applies its start settings again after loading
+        ai.stock.warehouse = mapped(buildingOf, pd(14, 664), 0);
+        ai.defence.counter = pw(15, 6), ai.defence.cx = pw(15, 8), ai.defence.cy = pw(15, 10);
+        ai.militaryCycle.mode = static_cast<int>(pd(17, 10)), ai.militaryCycle.countdown = static_cast<int>(pd(17, 14));
+        ai.militaryCycle.set = static_cast<int>(pd(17, 22)), ai.militaryCycle.repick = static_cast<int>(pd(17, 26));
+
+        // The jobs, in their slots. The game's part numbers become the port's.
+        auto runner = [](u16 part) -> s16 {
+            switch (part) {
+                case 0: case 1: case 2: case 3: case 4: return static_cast<s16>(part);
+                case 6: return 5;
+                case 7: return 6;
+                case 8: return 7;
+                case 16: return 8;
+                default: return -1;
+            }
+        };
+        std::vector<bool> kept(300, false);
+        for (const auto& oj : oc.jobs) {
+            if (oj.type > 8 || oj.slot >= ai.jobs.size()) continue;  // (types 9 and 10 are never made)
+            auto w = [&](std::size_t o) { return static_cast<int>(static_cast<s16>(oj.raw[o] | oj.raw[o + 1] << 8)); };
+            auto u = [&](std::size_t o) { return static_cast<u16>(oj.raw[o] | oj.raw[o + 1] << 8); };
+            ClassicJob& j = ai.jobs[oj.slot];
+            j.used = true;
+            j.type = static_cast<u8>(oj.type);
+            j.flags = static_cast<u8>(u(0));
+            j.parent = u(12), j.sibling = u(14), j.child = u(16);
+            j.owner = runner(u(18)), j.handler = runner(u(20));
+            auto words = [&](int first, std::size_t from, int n) {
+                for (int k = 0; k < n; ++k) j.f[static_cast<std::size_t>(first + k)] = w(from + 2 * static_cast<std::size_t>(k));
+            };
+            switch (oj.type) {
+                case 0: case 2: words(0, 26, 4); break;
+                case 1: words(0, 26, 5), words(5, 36, 2), words(7, 48, 3), j.f[10] = w(56); break;
+                case 3:
+                    j.f[0] = mapped(flagOf, u(26), kNone), j.f[1] = mapped(flagOf, u(28), kNone);
+                    j.f[2] = w(30), j.f[3] = w(32);
+                    break;
+                case 4: words(0, 26, 6), j.f[6] = static_cast<s32>(u(38) | u(40) << 16); break;
+                case 5: words(0, 26, 5), j.f[5] = mapped(buildingOf, u(36), kNone); break;
+                case 6: words(0, 26, 5); break;
+                case 7: words(0, 26, 6); break;
+                case 8: words(0, 26, 12); break;
+            }
+            kept[oj.slot] = true;
+        }
+        auto list = [&](const std::vector<u16>& from, std::vector<u16>& to) {
+            for (u16 j : from)
+                if (j < kept.size() && kept[j]) to.push_back(j);
+        };
+        list(oc.roots, ai.roots), list(oc.pending, ai.pending), list(oc.active, ai.active_), list(oc.kill, ai.kill);
+        ai.rrCursor = oc.cursor;
+    }
 }
 
 }  // namespace s2

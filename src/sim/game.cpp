@@ -94,7 +94,15 @@ std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool fin
 
 void Game::startClassicAi(int player, int profile) {
     if (classicMap_.cells.empty()) classicMapInit(classicMap_, world_);
-    classicAiStart(*this, classicAi_[static_cast<std::size_t>(player & 7)], player & 7, profile);
+    ClassicAi& ai = classicAi_[static_cast<std::size_t>(player & 7)];
+    if (ai.restored) {
+        // A game saved by the original: the computer player goes on with its plans.
+        ai.restored = false;
+        ai.active = true;
+        ai.profile = profile & 3;
+        return;
+    }
+    classicAiStart(*this, ai, player & 7, profile);
 }
 
 void Game::submit(Command c, std::uint64_t atTick) {

@@ -201,6 +201,7 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
         ByteSpan b = military.record(i);
         if (word(b, 0) == 0xFFFF) continue;
         OriginalTransport::Military m;
+        m.index = static_cast<u16>(i);
         m.building = word(b, 0);
         m.zone = b[2], m.owner = b[4], m.coming = b[5], m.present = b[6], m.capacity = b[12];
         for (int k = 0; k < 5; ++k) m.ranks[k] = b[7 + k];
@@ -256,6 +257,67 @@ MapFile mapFileOf(const OriginalSave& save) {
 
 // MAILS: a u32 counter, then per player (8) a u8 "has a post"; with it a
 // u32 count and that many 28-byte letters.
+std::array<OriginalComputer, 8> parseOriginalComputers(ByteSpan d, const OriginalControl& control) {
+    // The saved size of each planner (after its first 6 bytes) and of each job type's own fields.
+    constexpr std::array<std::size_t, 22> kPlannerSize = {0, 0, 0, 0, 0, 124, 0, 0, 0, 26, 6, 10, 6, 8, 678, 20, 0, 40, 40, 40, 40, 40};
+    constexpr std::array<std::size_t, 11> kJobSize = {8, 32, 8, 8, 16, 12, 10, 12, 28, 40, 40};
+    std::array<OriginalComputer, 8> out{};
+    auto fail = [] { throw std::runtime_error("saved game: unexpected computer players"); };
+    std::size_t pos = 0;
+    auto need = [&](std::size_t n) {
+        if (pos + n > d.size()) fail();
+    };
+    auto u16at = [&](std::size_t o) { return static_cast<u16>(d[o] | d[o + 1] << 8); };
+    auto next16 = [&] {
+        need(2);
+        pos += 2;
+        return u16at(pos - 2);
+    };
+    // The common part: 24 bytes, then the planners' map, 21 bytes per cell.
+    need(24);
+    const u32 cells = static_cast<u32>(d[8] | d[9] << 8 | d[10] << 16 | static_cast<u32>(d[11]) << 24);
+    pos = 24 + 21 * static_cast<std::size_t>(cells);
+    for (std::size_t p = 0; p < out.size(); ++p) {
+        if (!control.players[p].active) continue;
+        OriginalComputer& c = out[p];
+        c.present = true;
+        need(634);
+        auto list = [&](std::size_t at, std::size_t n, std::vector<u16>& v) {
+            for (std::size_t i = 0; i < n; ++i) {
+                const u16 j = u16at(pos + at + 2 * i);
+                if (j == 0xFFFF) break;
+                v.push_back(j);
+            }
+        };
+        list(0, 100, c.roots), list(202, 50, c.pending), list(304, 100, c.active), list(508, 50, c.kill);
+        c.cursor = u16at(pos + 506);
+        pos += 634;
+        for (std::size_t i = 0; i < c.planners.size(); ++i) {
+            if (!next16()) continue;
+            const u16 id = next16();
+            if (id >= kPlannerSize.size()) fail();
+            need(kPlannerSize[id]);
+            c.planners[id].assign(d.begin() + static_cast<std::ptrdiff_t>(pos), d.begin() + static_cast<std::ptrdiff_t>(pos + kPlannerSize[id]));
+            pos += kPlannerSize[id];
+        }
+        for (u16 slot = 0; slot < 300; ++slot) {
+            if (!next16()) continue;
+            OriginalComputer::Job j;
+            j.slot = slot, j.type = next16();
+            if (j.type >= kJobSize.size()) fail();
+            const std::size_t own = kJobSize[j.type];
+            need(22 + own);
+            j.raw.assign(26 + own, 0);
+            std::copy_n(d.begin() + static_cast<std::ptrdiff_t>(pos), 22, j.raw.begin());
+            std::copy_n(d.begin() + static_cast<std::ptrdiff_t>(pos + 22), own, j.raw.begin() + 26);
+            pos += 22 + own;
+            c.jobs.push_back(std::move(j));
+        }
+    }
+    if (pos != d.size()) fail();
+    return out;
+}
+
 std::vector<OriginalLetter> parseOriginalMails(ByteSpan d) {
     std::vector<OriginalLetter> out;
     std::size_t pos = 4;

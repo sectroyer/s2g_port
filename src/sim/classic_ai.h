@@ -62,6 +62,7 @@ struct ClassicMap {
 // One computer player.
 struct ClassicAi {
     bool active = false;
+    bool restored = false;  // carried over from a game saved by the original, waiting to start
     int player = 0;
     int profile = 0;  // difficulty table 0..3
     std::vector<ClassicJob> jobs = std::vector<ClassicJob>(300);
