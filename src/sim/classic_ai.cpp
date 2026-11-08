@@ -465,9 +465,9 @@ struct ClassicAccess {
         if (kSameTypeSpacing[static_cast<std::size_t>(t)] && anyNear(t, p, kSameTypeSpacing[static_cast<std::size_t>(t)])) return false;
         if (!military(t) && t != 31 && t != 22) {
             bool ok = true;
-            rings(p, 3, [&](NodePos q, int ring) {
-                u16 id = buildingAt(q);
-                if (id != kNo && owner(q) == me() && kKeepClear[static_cast<std::size_t>(b(id).type)] >= ring) ok = false;
+            rings(p, 3, [&](NodePos n, int ring) {
+                u16 id = buildingAt(n);
+                if (id != kNo && owner(n) == me() && kKeepClear[static_cast<std::size_t>(b(id).type)] >= ring) ok = false;
                 return ok;
             });
             if (!ok) return false;

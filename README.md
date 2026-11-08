@@ -34,6 +34,22 @@ cmake --build build-release -j
 build-release/src/s2g          # the introduction, the title and the main menu
 ```
 
+## Building (Linux)
+
+Checked on Debian-based systems (Kali rolling, arm64) with GCC 13 and Clang 16:
+
+```sh
+sudo apt install build-essential cmake ninja-build pkg-config libsdl3-dev
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+build-release/src/s2g --game-dir /path/to/your/game
+```
+
+Music plays through the port's own synthesizer (SDL audio, e.g. PipeWire or
+PulseAudio). The tables imported from S2.EXE are cached in
+`~/.local/share/s2g`. If the system's preload list puts a library in every
+program, a sanitizer build's tests need `ASAN_OPTIONS=verify_asan_link_order=0`.
+
 ## Pointing the port at your game
 
 Any of (first match wins):

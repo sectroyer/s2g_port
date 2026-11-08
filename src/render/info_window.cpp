@@ -136,11 +136,11 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
         framed(2250 + wareGraphic(29), pw - 31, 17);
         for (int i = 0; i < 4 && info.input(i) != 0xFF; ++i) {
             const int n = info.inputCapacity(i);
-            wareRow(info.input(i), n, b.inputs[static_cast<std::size_t>(i)], 113 - 11 * n, 50 + 28 * static_cast<float>(i), 22);
+            wareRow(info.input(i), n, b.inputs[static_cast<std::size_t>(i)], static_cast<float>(113 - 11 * n), 50 + 28 * static_cast<float>(i), 22);
         }
         // The soldiers, weakest first, in a row of the room there is.
         const int room = info.soldierCapacity();
-        const float x0 = 113 - 11 * room;
+        const float x0 = static_cast<float>(113 - 11 * room);
         ui.shade({px + x0 - 12, py + 76, 22 * static_cast<float>(room), 24});
         int k = 0;
         for (int r = 0; r < 5; ++r)
@@ -151,8 +151,8 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
         const bool mine = b.type >= 18 && b.type <= 21;  // their food in one row
         for (int i = 0; i < 4 && info.input(i) != 0xFF; ++i) {
             const int n = info.inputCapacity(i), held = b.inputs[static_cast<std::size_t>(i)];
-            if (mine) wareRow(info.input(i), n, held, 113 - 36 * n + 48 * static_cast<float>(i), 50, 24);
-            else wareRow(info.input(i), n, held, 113 - 12 * n, 50 + 28 * static_cast<float>(i), 24);
+            if (mine) wareRow(info.input(i), n, held, static_cast<float>(113 - 36 * n) + 48 * static_cast<float>(i), 50, 24);
+            else wareRow(info.input(i), n, held, static_cast<float>(113 - 12 * n), 50 + 28 * static_cast<float>(i), 24);
         }
         if (info.workerJob() != 0xFF) {
             framed(jobPicture(info.workerJob()), 17, 17);

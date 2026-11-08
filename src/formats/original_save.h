@@ -9,8 +9,8 @@
 
 namespace s2 {
 
-// Saved games of the original game: a slot NNN is a set of files in SAVE\
-// (WORLDNNN.DAT, TRANSNNN.DAT, CONTINNN.DAT, ...). Each file holds one object
+// Saved games of the original game: a slot NNN is a set of files in the
+// SAVE folder (WORLDNNN.DAT, TRANSNNN.DAT, CONTINNN.DAT, ...). Each file holds one object
 // as the game's object stream writes it: a u16 class id, then the object's
 // fields. See docs/formats/original_save.md.
 

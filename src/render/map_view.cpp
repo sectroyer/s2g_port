@@ -622,8 +622,8 @@ SDL_FPoint MapView::doorOffset(NodePos building) const {
     if ((w & 0xC000) != kObjectBuilding || !buildings_ || (w & 0x3FFF) >= buildings_->size()) return {0, 0};
     const Building& b = (*buildings_)[w & 0x3FFF];
     const std::size_t rec = static_cast<std::size_t>(((playerNation_[static_cast<std::size_t>(b.player % 7)] & 3) * 32 + b.type % 32) * 36);
-    auto s16 = [&](std::size_t at) { return static_cast<float>(static_cast<std::int16_t>(exeTableU8(ExeTable::BuildingSpots, at) | exeTableU8(ExeTable::BuildingSpots, at + 1) << 8)); };
-    return {s16(rec + 2), s16(rec + 4)};
+    auto spot16 = [&](std::size_t at) { return static_cast<float>(static_cast<std::int16_t>(exeTableU8(ExeTable::BuildingSpots, at) | exeTableU8(ExeTable::BuildingSpots, at + 1) << 8)); };
+    return {spot16(rec + 2), spot16(rec + 4)};
 }
 
 std::optional<NodePos> MapView::atDoor(const Figure& f) const {
@@ -974,8 +974,8 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         // (the building records' bytes 30, 31).
         if (sprites_ && b.stopped) {
             const std::size_t rec = static_cast<std::size_t>((nation * 32 + b.type % 32) * 36);
-            const auto s8 = [&](std::size_t k) { return static_cast<float>(static_cast<std::int8_t>(exeTableU8(ExeTable::BuildingSpots, rec + k))); };
-            at(sprites_->get(46), p.x + s8(30), p.y + s8(31));
+            const auto spot8 = [&](std::size_t k) { return static_cast<float>(static_cast<std::int8_t>(exeTableU8(ExeTable::BuildingSpots, rec + k))); };
+            at(sprites_->get(46), p.x + spot8(30), p.y + spot8(31));
         }
         // A pig farm's pigs: one more for every 15 points of productivity (at
         // most 5), each with its shadow, at the nation's places (map 2100+).
@@ -1088,7 +1088,10 @@ void MapView::drawBorders(int x0, int y0, int x1, int y1) {
                 auto [mx, my] = at(x, y, d);
                 if (hidden(mx, my)) continue;
                 const SDL_FPoint b = nodePos(mx, my);
-                for (int k = 0; k <= 2; ++k) stoneAt(stone, {a.x + (b.x - a.x) * k / 2, a.y + (b.y - a.y) * k / 2});
+                for (int k = 0; k <= 2; ++k) {
+                    const float t = static_cast<float>(k) / 2;
+                    stoneAt(stone, {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t});
+                }
             }
         }
 }

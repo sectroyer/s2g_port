@@ -16,6 +16,7 @@
 #include "formats/text.h"
 #include "png.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -193,7 +194,7 @@ int exportArchive(const fs::path& dir, const ItemArchive& a, const Palette& defa
     int n = 0;
     for (std::size_t i = 0; i < a.items.size(); ++i) {
         char num[16];
-        std::snprintf(num, sizeof num, "%04zu", i);
+        std::snprintf(num, sizeof num, "%04u", static_cast<unsigned>(i % 10000));
         std::string base = num;
         if (!a.names.empty()) base += "_" + a.names[i];
         const Item& it = a.items[i];

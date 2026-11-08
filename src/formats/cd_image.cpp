@@ -97,11 +97,11 @@ std::optional<CdImage> findCdImage(const fs::path& gameDir) {
             return {};
         };
         struct Ctx {
-            decltype(resolve)* resolve;
+            decltype(resolve)* find;
         } ctx{&resolve};
         img.tracks = parseCueSheet(text.str(), [](const std::string& name, void* c) -> u64 {
             std::error_code err;
-            const fs::path p = (*static_cast<Ctx*>(c)->resolve)(name);
+            const fs::path p = (*static_cast<Ctx*>(c)->find)(name);
             if (p.empty()) return 0;
             const auto size = fs::file_size(p, err);
             return err ? 0 : static_cast<u64>(size);

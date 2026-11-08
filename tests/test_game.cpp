@@ -3,6 +3,7 @@
 #include "sim/game.h"
 #include "sim/road_plan.h"
 
+#include <memory>
 #include <cstring>
 
 using namespace s2;

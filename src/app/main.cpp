@@ -778,7 +778,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                     app->game->tick();
                     s2::Building& b = app->game->buildingForTesting(static_cast<s2::u16>(app->game->buildings().size() - 1));
                     b.finished = true, b.productivity = 100;
-                    app->view->centerScreenOn(p.x, p.y, 1280, 800);
+                    app->view->centerScreenOn(static_cast<float>(p.x), static_cast<float>(p.y), 1280, 800);
                     break;
                 }
             }
@@ -1075,7 +1075,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app.renderer, &w, &h);
     for (const auto& hq : app.game->headquarters())
-        if (hq.player == 0) app.view->centerScreenOn(hq.pos.x, hq.pos.y, w, h);
+        if (hq.player == 0) app.view->centerScreenOn(static_cast<float>(hq.pos.x), static_cast<float>(hq.pos.y), w, h);
     return true;
 }
 
@@ -1493,7 +1493,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     int w = 0, h = 0;
                     SDL_GetRenderOutputSize(app->renderer, &w, &h);
                     for (const s2::Building& b : app->game->buildings())
-                        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, b.pos[0], b.pos[1], w, h);
+                        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), w, h);
                     break;
                 }
                 case SDLK_B:  // back to where the view was before the last jump
@@ -1997,7 +1997,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             if (b) {
                                 int w = 0, h = 0;
                                 SDL_GetRenderOutputSize(app->renderer, &w, &h);
-                                jumpTo(*app, b->pos[0], b->pos[1], w, h);
+                                jumpTo(*app, static_cast<float>(b->pos[0]), static_cast<float>(b->pos[1]), w, h);
                             }
                             break;
                         case s2::InfoWindow::Action::StoreOut:
@@ -2031,7 +2031,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         int ow = 0, oh = 0;
                         SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
                         for (const s2::Building& b : app->game->buildings())
-                            if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, b.pos[0], b.pos[1], ow, oh);
+                            if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), ow, oh);
                         break;
                     }
                     case s2::ActionWindow::Display::BuildRoad:
