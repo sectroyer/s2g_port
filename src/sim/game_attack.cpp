@@ -161,10 +161,13 @@ bool Game::freeInField(const Figure& f) const {
     return f.state == FigureState::Defending && f.species == 2 && f.target >= 0;
 }
 
-void Game::interceptAttackers() {
-    // Meetings first.
-    for (std::size_t i = 0; i < figures_.all().size(); ++i) {
-        if (!freeInField(figures_.all()[i])) continue;
+void Game::fieldMeetings() {
+    // Every step, for each soldier free in the field that walked onto a node
+    // (as the game looks on every node a soldier walks onto).
+    const std::vector<u16> walked = figures_.walkedOnto();
+    for (u16 wi : walked) {
+        const std::size_t i = wi;
+        if (i >= figures_.all().size() || !freeInField(figures_.all()[i])) continue;
         const NodePos at = figures_.all()[i].pos;
         const int player = figures_.all()[i].player;
         std::optional<std::size_t> other;
@@ -195,6 +198,9 @@ void Game::interceptAttackers() {
         step.resize(std::min<std::size_t>(step.size(), 1));
         setPath(figures_, y, step);
     }
+}
+
+void Game::interceptAttackers() {
     // Interceptors follow the attacker they were sent for one node at a time
     // (interceptorStep, each time they arrive at a node).
     // New interceptors.

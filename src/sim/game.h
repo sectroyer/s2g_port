@@ -650,6 +650,8 @@ private:
     // After a flag split a road: carriers and wares move to the part they are on.
     void applyRoadSplits();
     void interceptAttackers();
+    // Soldiers free in the field meet an enemy soldier at or next to their node.
+    void fieldMeetings();
     // Soldiers out in the field without an opponent: attackers and chasing interceptors.
     bool freeInField(const Figure& f) const;
     void interceptorHome(Figure& f);

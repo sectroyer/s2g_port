@@ -114,6 +114,9 @@ public:
     // One simulation step: advances walking figures; returns ids of figures
     // that are standing still (arrived or waiting) for the caller to decide.
     std::vector<u16> step();
+    // The figures that walked onto a node (started a step there, or arrived
+    // at the end of their way) in the last step().
+    const std::vector<u16>& walkedOnto() const { return walkedOnto_; }
 
     const std::vector<Figure>& all() const { return figures_; }
     template <typename A>
@@ -138,6 +141,7 @@ private:
     World& world_;
     RoadNetwork& network_;
     WalkSpeed speed_;
+    std::vector<u16> walkedOnto_;
     std::vector<Figure> figures_;
 };
 

@@ -208,17 +208,21 @@ void Figures::startStep(Figure& f) {
 
 std::vector<u16> Figures::step() {
     std::vector<u16> ready;
+    walkedOnto_.clear();
     for (std::size_t i = 0; i < figures_.size(); ++i) {
         Figure& f = figures_[i];
         if (!f.used) continue;
+        const bool walking = f.distance > 0;
         if (f.distance > 0) {
             f.distance = std::max(0, f.distance - f.speed);
             if (f.distance > 0) continue;
         }
         if (!f.path.empty()) {
             startStep(f);
+            walkedOnto_.push_back(static_cast<u16>(i));
             continue;
         }
+        if (walking) walkedOnto_.push_back(static_cast<u16>(i));
         f.walkDir.reset();
         ready.push_back(static_cast<u16>(i));
     }

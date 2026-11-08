@@ -154,6 +154,7 @@ void Game::tick() {
                  (f.job == static_cast<FigureJob>(27) && f.building == kNone && f.state == FigureState::GoingOut)))
                 reveal(f.pos, 4, f.player);  // soldiers on their way and scouts look around
     if ((tick_ + 4) % 32 == 0) promoteSoldiers();
+    fieldMeetings();
     if (tick_ % 2 == 0) interceptAttackers();
     if ((tick_ + 7) % 8 == 0) spawnAnimals();
     if ((tick_ + 1) % 500 == 0) network_.decayTraffic();

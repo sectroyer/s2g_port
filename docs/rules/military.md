@@ -212,8 +212,8 @@ min(42, 55 − distance) / 42, kept to a byte.
   each node looked at before the next step); on a map small enough for a
   ring to come round again, a building counts once.
 - Approximations: without animations one round every 16
-  steps; meetings are looked for
-  every 2 steps at the node a soldier walks to; an interceptor chases its
+  steps; meetings are looked for at every node a soldier walks onto (in
+  the step after); an interceptor chases its
   attacker one node at a time, as in the game (the direction straight at it,
   else d+1, d+4, d+3, d+2, d+5), and with its attacker gone takes another
   free attacker within 8 nodes before it goes home; alliances (unlimited play's
