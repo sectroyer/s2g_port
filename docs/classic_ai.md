@@ -83,7 +83,11 @@ catapults within 3 of a farm.
   much grain → mill. It keeps up to 10 requests per kind of programme (wood,
   stone, weapons, tools, gold, food, beer, coal, donkeys), with timers and
   cooldowns, from building counts against the land size.
-- **Attacks**: every P(260) runs the best enemy military building at the
+- **Attacks**: every P(260) runs, looking at up to P(262) military
+  buildings in the order of the game's military records (from where the
+  last run stopped, skipping those whose record names this player; a
+  captured building's record keeps its first owner), the best enemy military
+  building at the
   border (by the value of the enemy buildings around it) that the available
   soldiers can take; every P(306) runs maybe an enemy headquarters.
 - **Defence**: towers, fortresses and catapults near valuable buildings.

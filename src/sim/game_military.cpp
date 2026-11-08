@@ -12,6 +12,23 @@ namespace {
 constexpr int kSoldierRanks = 5;
 }  // namespace
 
+void Game::assignMilitaryRecords() {
+    std::vector<bool> taken;
+    for (const Building& b : buildings_)
+        if (b.used && b.militaryRecord != 0xFFFF) {
+            if (b.militaryRecord >= taken.size()) taken.resize(b.militaryRecord + 1u, false);
+            taken[b.militaryRecord] = true;
+        }
+    std::size_t next = 0;
+    for (Building& b : buildings_) {
+        if (!b.used || !b.finished || !buildingType(b.type).military() || b.militaryRecord != 0xFFFF) continue;
+        while (next < taken.size() && taken[next]) ++next;
+        b.militaryRecord = static_cast<u16>(next);
+        if (next >= taken.size()) taken.resize(next + 1, false);
+        taken[next] = true;
+    }
+}
+
 // A military building's zone (the game's rule): from the nearest military
 // building or headquarters of another player on the same land: under 18
 // nodes away the border (2), under 24 the centre (1), else inland (0). The

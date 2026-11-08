@@ -176,6 +176,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             for (std::size_t r = 0; r < 5; ++r) b.soldiers[r] = m->second->ranks[r];
             b.zone = m->second->zone;
             b.recordOwner = static_cast<u8>(m->second->owner);
+            b.militaryRecord = m->second->index;
             b.occupied = m->second->present > 0;
         } else if (finished && !info.military() && ob.type != kBuildingHeadquarters && (ob.status & 16)) {
             // Status bit 16: it has its worker (bit 4: inside just now). One out
@@ -274,9 +275,6 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     computeSeas();
 
     // The computer players' plans.
-    std::unordered_map<u16, u16> militaryBuilding;  // the save's military record -> the port's building
-    for (const auto& m : t.military)
-        if (auto b = buildingOf.find(m.building); b != buildingOf.end()) militaryBuilding[m.index] = b->second;
     auto mapped = [](const std::unordered_map<u16, u16>& m, u32 v, int none) {
         auto it = m.find(static_cast<u16>(v));
         return it == m.end() ? none : static_cast<int>(it->second);
@@ -308,7 +306,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (oc.planners[12].size() > 1) ai.economy.big = oc.planners[12][1];
         ai.economy.cx = pw(12, 8), ai.economy.cy = pw(12, 10);
         ai.attacks.counterA = pw(13, 6);
-        ai.attacks.iter = mapped(militaryBuilding, static_cast<u16>(pw(13, 8)), kNone);
+        ai.attacks.iter = static_cast<u16>(pw(13, 8));  // a military record
         ai.attacks.counterB = pw(13, 10), ai.attacks.hqPlayer = pw(13, 12);
         ai.stock.counter = pw(14, 6);
         for (int c = 0; c < 9; ++c) {

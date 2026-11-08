@@ -191,7 +191,7 @@ void Game::constructionRound(Building& b) {
         return;
     }
     b.finished = true;
-    if (buildingType(b.type).military()) b.recordOwner = static_cast<u8>(b.player);
+    if (buildingType(b.type).military()) b.recordOwner = static_cast<u8>(b.player), assignMilitaryRecords();
     b.builderPresent = false;
     b.animating = false;  // the builder's work is over
     if (b.type == 22) post(b, Notice::StorehouseReady);

@@ -1347,16 +1347,27 @@ struct ClassicAccess {
         auto& m = ai.attacks;
         if (++m.counterA >= P(260)) {
             m.counterA = 0;
-            // Enemy military buildings in the border zone, round robin.
-            const int n = static_cast<int>(g.buildings_.size());
+            // Enemy military buildings in the border zone, round robin over
+            // the military records (by the owner the record keeps).
+            g.assignMilitaryRecords();
+            std::vector<u16> record;  // military record -> building
+            for (std::size_t i = 0; i < g.buildings_.size(); ++i) {
+                const Building& x = g.buildings_[i];
+                if (!x.used || x.militaryRecord == 0xFFFF) continue;
+                if (x.militaryRecord >= record.size()) record.resize(x.militaryRecord + 1u, kNo);
+                record[x.militaryRecord] = static_cast<u16>(i);
+            }
+            const int n = static_cast<int>(record.size());
+            auto recordOwner = [](const Building& x) { return x.recordOwner == 0xFF ? x.player : x.recordOwner; };
             u16 best = kNo, first = kNo;
             int bestScore = 0, bestNeed = 0;
             for (int k = 0; k < P(262); ++k) {
                 u16 r = kNo;
-                for (int s = 1; s <= n; ++s) {
-                    int i = ((m.iter == kNo ? -1 : m.iter) + s) % std::max(1, n);
-                    const Building& x = g.buildings_[static_cast<std::size_t>(i)];
-                    if (x.used && x.finished && military(x.type) && !g.friends(x.player, me())) {
+                const int start = m.iter == kNo || m.iter + 1 >= n ? 0 : m.iter + 1;
+                for (int s = 0; s < n; ++s) {
+                    const int i = (start + s) % n;
+                    const u16 id = record[static_cast<std::size_t>(i)];
+                    if (id != kNo && recordOwner(b(id)) != me()) {
                         r = static_cast<u16>(i);
                         break;
                     }
@@ -1365,8 +1376,10 @@ struct ClassicAccess {
                 if (r == kNo) break;
                 if (first == kNo) first = r;
                 else if (r == first) break;
-                const Building& x = b(r);
+                const u16 id = record[r];
+                const Building& x = b(id);
                 if (x.zone < P(264) || !x.occupied) continue;
+                if (x.player == me() || g.friends(x.player, me())) continue;
                 if (rnd(100) > P(270)) continue;
                 const int avail = g.attackersAvailable(me(), nodeOf(x));
                 if (avail < P(266)) continue;
@@ -1376,7 +1389,7 @@ struct ClassicAccess {
                 const int need = inside + static_cast<s16>(bonus);
                 if (need > avail) continue;
                 const int score = targetValue(nodeOf(x)) + 10000;
-                if (score > bestScore) best = r, bestScore = score, bestNeed = need;
+                if (score > bestScore) best = id, bestScore = score, bestNeed = need;
             }
             if (best != kNo) {
                 const int avail = g.attackersAvailable(me(), nodeOf(b(best)));
