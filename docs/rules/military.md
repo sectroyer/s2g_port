@@ -158,6 +158,11 @@ The game's rules:
   flag passes to the winner, and the winner's other attackers of it nearer
   than 6 nodes go in too while there is room (the others go home). A
   headquarters is destroyed instead.
+- **Waiting at the flag:** an attacker stops on the node before its
+  target's flag and steps on only when the flag is free (nobody fights
+  there, no defender is out, no other soldier stands on it; a defender that
+  won and waits there is fought). After 20 blocked steps it moves to
+  another free node next to the flag.
 - **A defender that wins** at its flag stays there while an attacker of its
   building is on the flag or next to it, and fights the next one with the
   hit points it has left; with none near it goes back in.
@@ -207,9 +212,7 @@ min(42, 55 − distance) / 42, kept to a byte.
   each node looked at before the next step); on a map small enough for a
   ring to come round again, a building counts once.
 - Approximations: without animations one round every 16
-  steps; an attacker waiting its turn steps back off the flag the way it
-  came (the game's waits on its way before the flag) and comes back when the
-  fight there is over; meetings are looked for
+  steps; meetings are looked for
   every 2 steps at the node a soldier walks to; an interceptor chases its
   attacker one node at a time, as in the game (the direction straight at it,
   else d+1, d+4, d+3, d+2, d+5), and with its attacker gone takes another

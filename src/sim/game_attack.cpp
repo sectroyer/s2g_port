@@ -80,6 +80,8 @@ void Game::attack(const cmd::Attack& a) {
             if (rank < 0) break;
             auto path = offRoadPath(fl->pos, targetFlag->pos, 120);
             if (!path) break;
+            // To the node before the target's flag; it steps on when the flag is free.
+            if (!path->empty()) path->pop_back();
             std::vector<Dir> steps{Dir::SouthEast};
             steps.insert(steps.end(), path->begin(), path->end());
             u16 id = figures_.spawn(a.player, static_cast<FigureJob>(kFirstSoldierJob + rank), FigureState::Attacking,
@@ -252,6 +254,18 @@ void Game::interceptAttackers() {
 // An interceptor with nothing (more) to do walks back into its building.
 // An attacker of this defender's building, not yet fighting, at the flag or
 // next to it.
+bool Game::flagTaken(const Figure& f, const Flag& tf) const {
+    for (const Figure& o : figures_.all()) {
+        if (!o.used || &o == &f) continue;
+        // A defender that won waits there: free to be fought.
+        if (o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone && o.target == kWaitingAtFlag) continue;
+        if (o.pos == tf.pos && (o.job >= static_cast<FigureJob>(kFirstSoldierJob) && o.job <= static_cast<FigureJob>(kFirstSoldierJob + 4))) return true;
+        if (o.state == FigureState::Fighting && o.building == f.building && o.player == f.player) return true;
+        if (o.state == FigureState::Defending && o.building == f.building && o.hunter == kNone && o.target != kWaitingAtFlag) return true;
+    }
+    return false;
+}
+
 bool Game::attackerNear(const Figure& d) const {
     for (const Figure& o : figures_.all()) {
         if (!o.used || o.state != FigureState::Attacking || o.building != d.building || o.player == d.player || o.hunter != kNone) continue;
@@ -408,15 +422,51 @@ void Game::soldierReady(u16 id, Figure& f) {
             return;
         }
     }
+    // Short of the flag: the game's attackers wait on the node before it while
+    // the flag is taken (someone fights there, a defender is out, another
+    // soldier stands on it), and step on when it is free; a defender that won
+    // and waits on it is to be fought. After 20 blocked steps it tries
+    // another free node next to the flag.
+    if (tf && !(f.pos == tf->pos)) {
+        int toFlag = -1;
+        for (int d = 0; d < kDirections; ++d)
+            if (world_.neighbour(f.pos, static_cast<Dir>(d)) == tf->pos) toFlag = d;
+        if (toFlag < 0) {
+            if (auto p = offRoadPath(f.pos, tf->pos, 120)) {
+                if (!p->empty()) p->pop_back();
+                if (p->empty()) return;
+                figures_.go(f, *p);
+            } else {
+                sendSoldierHome(f);
+            }
+            return;
+        }
+        if (flagTaken(f, *tf)) {
+            if (++f.workTimer >= 20) {
+                f.workTimer = 0;
+                for (int d = 0; d < kDirections; ++d) {
+                    const NodePos q = world_.neighbour(tf->pos, static_cast<Dir>(d));
+                    if (q == f.pos || !nodePassable(world_, q) || (world_.object(q) & 0xC000) != 0) continue;
+                    bool taken = false;
+                    for (const Figure& o : figures_.all()) taken |= o.used && &o != &f && o.pos == q;
+                    if (taken) continue;
+                    if (auto p = offRoadPath(f.pos, q, 6)) {
+                        figures_.go(f, *p);
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+        f.workTimer = 0;
+        figures_.walk(f, static_cast<Dir>(toFlag));
+        return;
+    }
     // A defender that won stands on the flag: this attacker takes it on.
     for (std::size_t i = 0; i < figures_.all().size(); ++i) {
         Figure& o = figures_.at(static_cast<u16>(i));
         if (!o.used || o.state != FigureState::Defending || o.building != f.building || o.hunter != kNone || o.target != kWaitingAtFlag) continue;
         if (!tf || !(o.pos == tf->pos) || o.distance > 0) continue;
-        if (!(f.pos == tf->pos)) {
-            if (auto p = offRoadPath(f.pos, tf->pos, 120)) figures_.go(f, *p);
-            return;
-        }
         o.target = -1;
         o.hunter = id;
         f.hunter = static_cast<u16>(i);
@@ -446,12 +496,6 @@ void Game::soldierReady(u16 id, Figure& f) {
                 break;
             }
         }
-        return;
-    }
-    // Back on its way after a fight in the field, or from waiting.
-    if (tf && !(f.pos == tf->pos)) {
-        if (auto p = offRoadPath(f.pos, tf->pos, 120)) figures_.go(f, *p);
-        else sendSoldierHome(f);
         return;
     }
     // A defender comes out: the weakest inside when the defence setting asks

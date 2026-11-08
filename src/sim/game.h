@@ -661,6 +661,9 @@ private:
     // A defender's target while it waits on its flag for the next attacker.
     static constexpr int kWaitingAtFlag = -2;
     bool attackerNear(const Figure& d) const;
+    // The target's flag is taken for an attacker coming to it (someone fights
+    // there or a defender is out, or a soldier stands on it).
+    bool flagTaken(const Figure& f, const Flag& tf) const;
     bool fightAt(NodePos p) const;
     void soldierReady(u16 id, Figure& f);
     void fightRound(u16 id, Figure& f);
