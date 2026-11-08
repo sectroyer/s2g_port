@@ -868,27 +868,16 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         return o.str();
     };
     for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " soldiers by rank at the start:" << ranks(ga, pl));
-    {
-        std::ostringstream o;
-        int under = 0;
-        for (const s2::Building& bl : ga.buildings())
-            if (bl.used && bl.player == 0 && bl.finished && s2::buildingType(bl.type).military()) {
-                int n = 0;
-                for (int v : bl.soldiers) n += v;
-                const int want = std::max(1, s2::buildingType(bl.type).soldierCapacity() * ga.settings(0).military[static_cast<std::size_t>(4 + std::clamp(int(bl.zone), 0, 2))] / 100);
-                if (n < want) ++under, o << " [t" << bl.type << " z" << int(bl.zone) << " has " << n << " wants " << want << "]";
-            }
-        MESSAGE("player 0 buildings short of soldiers at import: " << under << o.str());
-        int coming = 0, recs = 0;
-        for (const auto& m : sa.transport.military)
-            if (m.owner == 0) coming += m.coming, ++recs;
-        MESSAGE("player 0 military records " << recs << ", soldiers on their way (+5) " << coming);
-    }
-    MESSAGE("player 0 zones at import: " << zones(ga, 0) << "; military settings inland/centre/border " << ga.settings(0).military[4] << "/" << ga.settings(0).military[5] << "/" << ga.settings(0).military[6] << " defence " << ga.settings(0).military[1]);
+    auto zones = [](const s2::Game& g, int p) {
+        std::array<int, 3> z{};
+        for (const s2::Building& bl : g.buildings())
+            if (bl.used && bl.player == p && bl.finished && s2::buildingType(bl.type).military()) ++z[static_cast<std::size_t>(std::clamp(int(bl.zone), 0, 2))];
+        return std::to_string(z[0]) + " inland " + std::to_string(z[1]) + " centre " + std::to_string(z[2]) + " border";
+    };
     sites("start");
-    for (int k = 0; ga.currentTick() < until; ++k) {
-        if (k == 200) MESSAGE("player 0 zones after 200 steps: " << zones(ga, 0) << "; the original's at the end: " << zones(gb, 0));
-    }
+    while (ga.currentTick() < until) ga.tick();
+    sites("end");
+    MESSAGE("player 0 zones, port: " << zones(ga, 0) << " | original: " << zones(gb, 0));
     for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " soldiers by rank, port:" << ranks(ga, pl) << " | original:" << ranks(gb, pl));
     auto where = [](const s2::Game& g, int p) {
         std::array<int, 5> in{}, store{};
@@ -911,7 +900,6 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         return o.str();
     };
     MESSAGE("player 0 port:" << where(ga, 0) << "\n         original:" << where(gb, 0));
-    sites("end");
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {
         std::array<int, 32> done{}, sites{};
