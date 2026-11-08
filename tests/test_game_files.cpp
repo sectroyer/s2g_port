@@ -13,6 +13,7 @@
 #include "formats/original_save.h"
 #include "formats/text.h"
 #include "sim/game.h"
+#include "sim/build_quality.h"
 #include "sim/classic_ai.h"
 #include "sim/roads.h"
 
@@ -1119,6 +1120,64 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
                 }
         }
         MESSAGE("player 1 grain:" << m.str());
+        std::ostringstream q;
+        for (std::size_t i = 0; i < ga.buildings().size() && i < g0.buildings().size(); ++i) {
+            const s2::Building& bl = ga.buildings()[i];
+            if (!bl.used || bl.player != 2 || (bl.type != 3 && bl.type != 20)) continue;
+            q << "\n t" << bl.type << " at " << bl.pos[0] << "," << bl.pos[1] << " prod " << bl.productivity << " (start " << g0.buildings()[i].productivity << ")" << (bl.exhausted ? " exhausted" : "") << (bl.workerHome ? " home" : "")
+              << (bl.workerRequested ? " requested" : "") << (bl.waiting ? " waiting" : "") << " in " << bl.inputs[0] << "/" << bl.inputs[1] << "/" << bl.inputs[2] << " ord " << bl.inputsOrdered[0] << "/" << bl.inputsOrdered[1] << "/" << bl.inputsOrdered[2];
+        }
+        MESSAGE("player 2 fishers and coal mines:" << q.str());
+        std::ostringstream fz;
+        for (const s2::Building& ob : gb.buildings())
+            if (ob.used && ob.player == 2 && ob.type == 3) {
+                fz << "\n fishery " << ob.pos[0] << "," << ob.pos[1] << " original prod " << ob.productivity << (ob.workerHome ? " home" : "") << (ob.finished ? "" : " site");
+                for (const s2::Building& pb : ga.buildings())
+                    if (pb.used && pb.pos[0] == ob.pos[0] && pb.pos[1] == ob.pos[1]) fz << " | port prod " << pb.productivity << (pb.workerHome ? " home" : "") << (pb.workerRequested ? " requested" : "") << (pb.exhausted ? " exhausted" : "") << (pb.finished ? "" : " site");
+                for (const s2::Building& sb : g0.buildings())
+                    if (sb.used && sb.pos[0] == ob.pos[0] && sb.pos[1] == ob.pos[1]) fz << " | start prod " << sb.productivity << (sb.workerHome ? " home" : "") << (sb.finished ? "" : " site");
+            }
+        MESSAGE("player 2 fisheries:" << fz.str());
+        auto fish = [](const s2::Game& g, s2::NodePos c) {
+            int units = 0, nodes = 0;
+            for (int dy = -9; dy <= 9; ++dy)
+                for (int dx = -9; dx <= 9; ++dx) {
+                    const s2::u8 r = g.world().resources(g.world().wrap(c.x + dx, c.y + dy));
+                    if ((r & 0xE0) == 0x80 && (r & 0x18) == 0 && (r & 7)) units += r & 7, ++nodes;
+                }
+            return std::to_string(units) + " in " + std::to_string(nodes) + " nodes";
+        };
+        {
+            std::ostringstream r8;
+            const s2::World& w = ga.world();
+            s2::NodePos c{113, 45};
+            for (int r = 1; r <= 9; ++r) {
+                c = w.neighbour(c, s2::Dir::NorthWest);
+                for (int d = 0; d < 6; ++d)
+                    for (int k = 0; k < r; ++k) {
+                        c = w.neighbour(c, static_cast<s2::Dir>(d));
+                        const s2::u8 res = w.resources(c);
+                        if ((res & 0xE0) == 0x80 && (res & 7))
+                            r8 << " [" << c.x << "," << c.y << " ring " << r << " amount " << (res & 7) << " water " << ((s2::terrainMaskAround(w, c) & s2::terrain_mask::kAllWater) ? 1 : 0) << "]";
+                    }
+            }
+            MESSAGE("fish nodes by ring around 113,45:" << r8.str());
+        }
+        for (s2::NodePos c : {s2::NodePos{113, 45}, s2::NodePos{99, 50}, s2::NodePos{110, 53}})
+            MESSAGE("fish around " << c.x << "," << c.y << ": port " << fish(ga, c) << " | original " << fish(gb, c) << " | start " << fish(g0, c));
+    }
+    {
+        auto fullFlags = [](const s2::Game& g, int pl) {
+            int full = 0, wares = 0;
+            for (std::size_t i = 0; i < g.network().flagCount(); ++i)
+                if (const s2::Flag* fl = g.network().flag(static_cast<s2::u16>(i)); fl && fl->player == pl) {
+                    int n = 0;
+                    for (s2::u16 w : fl->wares) n += w != s2::kNone;
+                    full += n == 8, wares += n;
+                }
+            return std::to_string(full) + " full, " + std::to_string(wares) + " wares";
+        };
+        for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " flags: port " << fullFlags(ga, pl) << " | original " << fullFlags(gb, pl) << " (start " << fullFlags(g0, pl) << ")");
     }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {

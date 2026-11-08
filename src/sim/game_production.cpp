@@ -796,6 +796,7 @@ bool Game::startWork(u16 buildingId) {
     if (b.exhausted) return false;
     const Flag* flag = network_.flag(b.flag);
     if (!flag) return false;
+    bool anyFound = false;
     for (const Search& sr : searches) {
         // Hunters look for a living, huntable animal nobody is after yet.
         std::unordered_map<int, u16> animalAt;
@@ -812,6 +813,7 @@ bool Game::startWork(u16 buildingId) {
             return workValid(world_, sr.work, p, b.player);
         });
         if (places.empty()) continue;
+        anyFound = true;
         NodePos target = places[rng_.below(static_cast<std::uint32_t>(places.size()))];
         auto path = offRoadPath(flag->pos, target, 60);
         if (!path) continue;
@@ -830,8 +832,9 @@ bool Game::startWork(u16 buildingId) {
         b.waitCount = 0;
         return true;
     }
-    // Quarry and fisher: nothing left in reach; they stop looking for good.
-    if (exhaustible) {
+    // Quarry and fisher: nothing left in reach; they stop looking for good
+    // (not when the place found cannot be walked to this time).
+    if (exhaustible && !anyFound) {
         b.exhausted = true;
         post(b, b.type == 3 ? Notice::NoFish : Notice::NoStones);
     }

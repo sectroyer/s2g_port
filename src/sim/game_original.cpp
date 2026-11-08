@@ -257,7 +257,14 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             if (Building* store = storehouseOf(owner)) ++store->stock.people[20];
             continue;
         }
-        if (cls != 1 || owner >= 7) continue;
+        if (owner >= 7) continue;
+        if (cls == 2) {
+            // Walking off-road to a building (or home): into a storehouse, as below.
+            if ((rec[0] & 0x40) && job < kJobTypes)
+                if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
+            continue;
+        }
+        if (cls != 1) continue;
         const u16 ware = word2(rec, 14);
         if (ware != 0xFFFF) {
             auto w = wareOf.find(ware);
@@ -269,7 +276,10 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             const NodePos a = network_.flag(road->startFlag)->pos, z = network_.flag(road->endFlag)->pos;
             const u16 to = world_.distance(*at, a) <= world_.distance(*at, z) ? road->startFlag : road->endFlag;
             if (!newWare(owner, (*w->second)[0], to, kNone)) newWare(owner, (*w->second)[0], to == road->startFlag ? road->endFlag : road->startFlag, kNone);
-        } else if ((rec[0] & 0x40) && (job == kJobBuilder || (job >= kJobPrivate && job <= kJobGeneral))) {
+        } else if ((rec[0] & 0x40) && job < kJobTypes) {
+            // Anyone walking the roads (a worker on the way to a new building,
+            // a builder, a soldier, a settler going home) goes into a
+            // storehouse; the buildings ask for them again.
             if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
         }
     }

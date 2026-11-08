@@ -284,6 +284,9 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 
 - the map layers are taken as they are, without the flags, buildings and
   roads, which are placed again through the port's own network;
+- settlers walking to a building or home (on the roads or off them) go into
+  a storehouse, and the buildings ask for them again; a quarry or fishery
+  stops for good only when its search finds nothing at all;
 - every road gets its carrier, and a donkey road its donkey too (the
   figures walking the roads are not carried over);
 - the computer players go on with their plans: their job lists, planners
