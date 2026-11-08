@@ -2148,6 +2148,15 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 const int lines = ev->wheel.y > 0 ? -3 : ev->wheel.y < 0 ? 3 : 0;
                 if (app->textFile.scroll(lines, mx, my, static_cast<float>(w) / s, static_cast<float>(h) / s)) break;
             }
+#if !defined(__APPLE__)
+            // Elsewhere the wheel's steps come in fractions too (smooth and
+            // high-resolution wheels, touchpads): up and down zoom, by whole
+            // steps; sideways scrolls the map.
+            if (ev->wheel.x != 0) app->view->scrollBy(-ev->wheel.x * 16 * density, 0);
+            for (int k = 0; k < std::abs(ev->wheel.integer_y); ++k)
+                app->view->zoomAt(ev->wheel.integer_y > 0 ? kZoomStep : 1 / kZoomStep, ev->wheel.mouse_x * density, ev->wheel.mouse_y * density);
+            break;
+#endif
             const std::uint64_t now = SDL_GetTicks();
             bool trackpad = ev->wheel.x != 0 || ev->wheel.y != std::floor(ev->wheel.y);
             if (!trackpad && now - app->lastSwipe < 400) trackpad = true;

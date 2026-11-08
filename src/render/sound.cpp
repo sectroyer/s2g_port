@@ -58,6 +58,9 @@ void SoundPlayer::play(int effect) {
             SDL_SetAudioStreamFormat(v, &src, nullptr);
             SDL_SetAudioStreamGain(v, volume_ * static_cast<float>(e.volume) / 127.0f);
             SDL_PutAudioStreamData(v, s->data.data(), static_cast<int>(s->data.size()));
+            // All of it is played (else, converted to another rate, the last
+            // few samples stay queued and the voice never comes free).
+            SDL_FlushAudioStream(v);
             return;
         }
 }
