@@ -781,6 +781,36 @@ TEST_CASE("game: after flags and buildings are placed, every spot offered for a 
 // Compares the port with the original game: a save from the original
 // (S2_COMPARE_A, the WORLD file) is carried on to the time of a later save of
 // the same game (S2_COMPARE_B) and both are summed up side by side.
+TEST_CASE("game: carrying on an original save, over many seeds" * doctest::test_suite("compare_seeds")) {
+    const char* a = std::getenv("S2_COMPARE_A");
+    const char* b = std::getenv("S2_COMPARE_B");
+    if (!a || !b) return;
+    auto read = [](const std::string& p) {
+        std::ifstream f(p, std::ios::binary);
+        REQUIRE(f);
+        return s2::Bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    auto load = [&](std::string world) {
+        auto sib = [&](const char* kind) { std::string s = world; return s.replace(s.rfind("WORLD"), 5, kind); };
+        return s2::parseOriginalSave(read(world), read(sib("CNTRL")), read(sib("TRANS")));
+    };
+    const s2::OriginalSave sa = load(a), sb = load(b);
+    std::ostringstream o;
+    for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+        s2::Game g(sa, seed);
+        while (g.currentTick() < sb.control.time) g.tick();
+        int boards = 0, stones = 0, donkeys = 0, done = 0, donkeyRoads = 0;
+        for (const s2::Building& bl : g.buildings())
+            if (bl.used && bl.player == 0) done += bl.finished, boards += bl.stock.wares[1], stones += bl.stock.wares[2], donkeys += bl.stock.people[29];
+        for (const s2::Ware& w : g.wares())
+            if (w.used && w.player == 0) boards += w.type == 1, stones += w.type == 2;
+        for (std::size_t i = 0; i < g.network().roadCount(); ++i)
+            if (const s2::Road* rd = g.network().road(static_cast<s2::u16>(i))) donkeyRoads += rd->type == s2::RoadType::Donkey;
+        o << "\nseed " << seed << ": done " << done << " boards " << boards << " stones " << stones << " donkeys " << donkeys << " donkey roads " << donkeyRoads;
+    }
+    MESSAGE(o.str());
+}
+
 TEST_CASE("game: carrying on an original save matches the original's later save" * doctest::test_suite("compare")) {
     const char* a = std::getenv("S2_COMPARE_A");
     const char* b = std::getenv("S2_COMPARE_B");
@@ -810,24 +840,79 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
                 o << " [t" << bl.type << " del " << bl.delivered[0] << "/" << bl.delivered[1] << " in " << bl.builtIn[0] << "/" << bl.builtIn[1] << " ord " << bl.ordered[0] << "/" << bl.ordered[1] << " c" << bl.counter << " b" << bl.builder << (bl.builderPresent ? "+" : "") << "]";
         MESSAGE(o.str());
     };
+    auto donkeyRoads = [](const s2::Game& g) {
+        int n = 0;
+        for (std::size_t i = 0; i < g.network().roadCount(); ++i)
+            if (const s2::Road* rd = g.network().road(static_cast<s2::u16>(i))) n += rd->type == s2::RoadType::Donkey;
+        return n;
+    };
+    auto saveDonkeyRoads = [](const s2::OriginalSave& sv) {
+        int n = 0;
+        for (const auto& rd : sv.transport.roads) n += (rd.state & 3) == 2;  // the game's donkey roads
+        return n;
+    };
+    {
+        int flags = 0, roads = 0;
+        for (std::size_t i = 0; i < ga.network().flagCount(); ++i) flags += ga.network().flag(static_cast<s2::u16>(i)) != nullptr;
+        for (std::size_t i = 0; i < ga.network().roadCount(); ++i) roads += ga.network().road(static_cast<s2::u16>(i)) != nullptr;
+        MESSAGE("import: flags " << flags << " of " << sa.transport.flags.size() << ", roads " << roads << " of " << sa.transport.roads.size() << ", donkey roads "
+                                 << donkeyRoads(ga) << " of " << saveDonkeyRoads(sa));
+    }
+    auto ranks = [](const s2::Game& g, int p) {
+        std::array<int, 5> r{};
+        for (const s2::Building& bl : g.buildings())
+            if (bl.used && bl.player == p)
+                for (std::size_t k = 0; k < 5; ++k) r[k] += bl.soldiers[k] + bl.stock.people[22 + k];
+        std::ostringstream o;
+        for (int v : r) o << " " << v;
+        return o.str();
+    };
+    for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " soldiers by rank at the start:" << ranks(ga, pl));
+    {
+        std::ostringstream o;
+        int under = 0;
+        for (const s2::Building& bl : ga.buildings())
+            if (bl.used && bl.player == 0 && bl.finished && s2::buildingType(bl.type).military()) {
+                int n = 0;
+                for (int v : bl.soldiers) n += v;
+                const int want = std::max(1, s2::buildingType(bl.type).soldierCapacity() * ga.settings(0).military[static_cast<std::size_t>(4 + std::clamp(int(bl.zone), 0, 2))] / 100);
+                if (n < want) ++under, o << " [t" << bl.type << " z" << int(bl.zone) << " has " << n << " wants " << want << "]";
+            }
+        MESSAGE("player 0 buildings short of soldiers at import: " << under << o.str());
+        int coming = 0, recs = 0;
+        for (const auto& m : sa.transport.military)
+            if (m.owner == 0) coming += m.coming, ++recs;
+        MESSAGE("player 0 military records " << recs << ", soldiers on their way (+5) " << coming);
+    }
+    MESSAGE("player 0 zones at import: " << zones(ga, 0) << "; military settings inland/centre/border " << ga.settings(0).military[4] << "/" << ga.settings(0).military[5] << "/" << ga.settings(0).military[6] << " defence " << ga.settings(0).military[1]);
     sites("start");
     for (int k = 0; ga.currentTick() < until; ++k) {
-        ga.tick();
-        if (k == 2000) sites("after 2000");
+        if (k == 200) MESSAGE("player 0 zones after 200 steps: " << zones(ga, 0) << "; the original's at the end: " << zones(gb, 0));
     }
+    for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " soldiers by rank, port:" << ranks(ga, pl) << " | original:" << ranks(gb, pl));
+    auto where = [](const s2::Game& g, int p) {
+        std::array<int, 5> in{}, store{};
+        int room = 0;
+        for (const s2::Building& bl : g.buildings())
+            if (bl.used && bl.player == p)
+                for (std::size_t k = 0; k < 5; ++k) in[k] += bl.soldiers[k], store[k] += bl.stock.people[22 + k];
+        for (const s2::Building& bl : g.buildings())
+            if (bl.used && bl.player == p && bl.finished && s2::buildingType(bl.type).military()) {
+                int n = 0;
+                for (int v : bl.soldiers) n += v;
+                room += s2::buildingType(bl.type).soldierCapacity() - n;
+            }
+        std::ostringstream o;
+        o << " in buildings";
+        for (int v : in) o << " " << v;
+        o << ", in storehouses";
+        for (int v : store) o << " " << v;
+        o << ", room " << room;
+        return o.str();
+    };
+    MESSAGE("player 0 port:" << where(ga, 0) << "\n         original:" << where(gb, 0));
     sites("end");
-    {
-        int da = 0, db = 0;
-        for (std::size_t i = 0; i < ga.network().roadCount(); ++i)
-            if (const s2::Road* rd = ga.network().road(static_cast<s2::u16>(i))) da += rd->type == s2::RoadType::Donkey;
-        for (std::size_t i = 0; i < gb.network().roadCount(); ++i)
-            if (const s2::Road* rd = gb.network().road(static_cast<s2::u16>(i))) db += rd->type == s2::RoadType::Donkey;
-        MESSAGE("donkey roads port " << da << " | original " << db);
-        std::ostringstream t;
-        for (std::size_t i = 0; i < ga.network().roadCount(); ++i)
-            if (const s2::Road* rd = ga.network().road(static_cast<s2::u16>(i))) t << " " << rd->startFlag << "-" << rd->endFlag << ":" << rd->traffic;
-        MESSAGE("port traffic:" << t.str());
-    }
+    MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {
         std::array<int, 32> done{}, sites{};
         std::array<int, s2::kWareTypes> wares{};
@@ -839,6 +924,7 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         for (const s2::Building& bl : g.buildings()) {
             if (!bl.used || bl.player != p) continue;
             (bl.finished ? s.done : s.sites)[static_cast<std::size_t>(bl.type)]++;
+            for (int r = 0; r < 5; ++r) s.people[static_cast<std::size_t>(22 + r)] += bl.soldiers[static_cast<std::size_t>(r)];
             for (int k = 0; k < s2::kWareTypes; ++k) s.wares[static_cast<std::size_t>(k)] += bl.stock.wares[static_cast<std::size_t>(k)];
             for (int k = 0; k < s2::kJobTypes; ++k) s.people[static_cast<std::size_t>(k)] += bl.stock.people[static_cast<std::size_t>(k)];
         }
@@ -851,9 +937,11 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         for (std::size_t i = 0; i < g.network().roadCount(); ++i) s.roads += g.network().road(static_cast<s2::u16>(i)) != nullptr;
         return s;
     };
-    const Sum pa = sum(ga, 0), pb = sum(gb, 0);
     std::ostringstream o;
-    o << "player 0, port | original:\n";
+    for (int pl = 0; pl < 3; ++pl) {
+    const Sum pa = sum(ga, pl), pb = sum(gb, pl);
+    if (pa.land == 0 && pb.land == 0) continue;
+    o << "player " << pl << ", port | original:\n";
     o << "land " << pa.land << " | " << pb.land << ", flags " << pa.flags << " | " << pb.flags << ", roads " << pa.roads << " | " << pb.roads << "\n";
     for (int t = 0; t < 32; ++t)
         if (pa.done[static_cast<std::size_t>(t)] || pb.done[static_cast<std::size_t>(t)] || pa.sites[static_cast<std::size_t>(t)] || pb.sites[static_cast<std::size_t>(t)])
@@ -863,5 +951,6 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         if (pa.wares[static_cast<std::size_t>(k)] != pb.wares[static_cast<std::size_t>(k)]) o << "ware " << k << ": " << pa.wares[static_cast<std::size_t>(k)] << " | " << pb.wares[static_cast<std::size_t>(k)] << "\n";
     for (int k = 0; k < s2::kJobTypes; ++k)
         if (pa.people[static_cast<std::size_t>(k)] != pb.people[static_cast<std::size_t>(k)]) o << "job " << k << ": " << pa.people[static_cast<std::size_t>(k)] << " | " << pb.people[static_cast<std::size_t>(k)] << "\n";
+    }
     MESSAGE(o.str());
 }

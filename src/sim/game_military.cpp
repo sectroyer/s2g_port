@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Military buildings and soldiers. See docs/rules/military.md.
+#include <cstdlib>
 #include "sim/game.h"
 
 #include "sim/build_quality.h"
@@ -79,7 +80,12 @@ void Game::requestSoldiers() {
         int inside = 0;
         for (int n : b.soldiers) inside += n;
         if (inside + b.soldiersComing + b.defendersOut >= wantedSoldiers(b)) continue;
-        u16 storeId = nearestStorehouse(b.player, b.flag, [](const Building& st) {
+        // The game asks for one rank: privates with the defence setting below
+        // 50, else generals. Only an empty building (its first soldier) takes
+        // whatever rank is there; one already occupied waits for that rank.
+        const bool weakWanted = settings(b.player).military[kDefenseStrength] < 50;
+        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
+            if (inside > 0) return st.stock.people[static_cast<std::size_t>(weakWanted ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1)] > 0;
             for (int r = 0; r < kSoldierRanks; ++r)
                 if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] > 0) return true;
             return false;
@@ -91,7 +97,7 @@ void Game::requestSoldiers() {
         Building& store = buildings_[storeId];
         const bool weak = settings(b.player).military[kDefenseStrength] < 50;
         int job = weak ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1;
-        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;
+        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;  // (only an empty building gets another rank)
         const Flag* from = network_.flag(store.flag);
         const Flag* to = network_.flag(b.flag);
         if (!from || !to) continue;

@@ -75,8 +75,11 @@ with the occupation.
 
 A finished military building wants its capacity × the setting of its zone
 / 100 soldiers, at least one. They come from the nearest storehouse along
-the roads: privates first when the defence setting is below 50, generals
-first otherwise. The first soldier to arrive occupies the building, and
+the roads. The game asks for one rank: privates when the defence setting is
+below 50, generals otherwise. An empty building takes whatever rank the
+storehouse has for its first soldier; one already occupied waits until a
+soldier of that rank is there (so with only privates in stock and strong
+soldiers asked for, occupied buildings stay as they are). The first soldier to arrive occupies the building, and
 from then on it claims land with its radius (see
 [territory.md](territory.md)).
 

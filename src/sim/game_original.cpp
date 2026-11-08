@@ -116,6 +116,13 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (!id) continue;
         Building& b = buildings_[*id];
         b.claimOrder = word(ob.raw, 26);
+        // Status bit 1024: production stopped (a military building: no gold coins).
+        b.stopped = (ob.status & 1024) != 0;
+        // What lies in a finished building (a workshop's wares, a military
+        // building's coins): the low nibble of each input byte.
+        if (finished && ob.type != kBuildingHeadquarters && !storeOf.count(ob.index))
+            for (std::size_t k = 0; k < 4 && k < b.inputs.size(); ++k)
+                if (buildingType(ob.type).input(static_cast<int>(k)) != 0xFF) b.inputs[k] = ob.raw[16 + k] & 15;
         if (finished) b.productivity = std::min<int>(ob.raw[6], 100);
         const BuildingTypeInfo& info = buildingType(ob.type);
         if (ob.type == kBuildingHeadquarters)
@@ -180,7 +187,8 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (!steps) continue;
         // Kind 0 is a road whose carrier has not come yet, or a water way:
         // laid as a road where it can be, else as a water way.
-        RoadType type = r.type == 2 ? RoadType::Donkey : RoadType::Normal;
+        // A donkey road: state 6 (its type turns 2 only once its donkey is there).
+        RoadType type = r.type == 2 || (r.state & 3) == 2 ? RoadType::Donkey : RoadType::Normal;
         u16 road = kNone;
         if (network_.buildAlong(a->second, *steps, type, &road) != RoadError::None) {
             if (r.type != 0) continue;

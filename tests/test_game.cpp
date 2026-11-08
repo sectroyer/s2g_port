@@ -829,6 +829,7 @@ TEST_CASE("military: occupation follows the zone settings") {
     g.submit(cmd::PlaceBuilding{0, guard, 26});
     g.submit(cmd::BuildRoad{0, hqFlag, g.world().neighbour(guard, Dir::SouthEast)}, 1);
     g.tick();
+    g.submit(cmd::SetMilitary{0, kDefenseStrength, 0});  // weak soldiers: the privates come as reinforcements
     for (int t = 0; t < 8000 && !g.buildings()[1].occupied; ++t) g.tick();
     for (int t = 0; t < 2000; ++t) g.tick();
     // No enemy anywhere: inland, 10% of 3 soldiers, at least one.
@@ -1094,6 +1095,7 @@ TEST_CASE("military: a destroyed headquarters burns, then leaves ashes") {
     for (int r = 22; r <= 26; ++r) g.buildingForTesting(1).stock.people[static_cast<std::size_t>(r)] = 0;
     NodePos hq1{40, 20};
     g.submit(cmd::SetMilitary{1, kRecruits, 0});  // no new soldiers for the empty headquarters
+    g.submit(cmd::SetMilitary{0, kDefenseStrength, 0});  // privates as reinforcements (the headquarters has no generals)
     // player 0 needs a soldier within reach: from its headquarters (24 nodes) it is too far,
     // so build a guardhouse halfway first
     NodePos guard{0, 0};

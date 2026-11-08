@@ -196,7 +196,7 @@ Building (28 bytes):
 | +4 | (counter) |
 | +5 | a site's construction counter (0xFF waiting for material) |
 | +6 | productivity |
-| +7 | status: 1 door open, 2 a product waiting, 4 the worker inside, 8 waiting, 16 has its worker, 64 under construction, 256 finished |
+| +7 | status: 1 door open, 2 a product waiting, 4 the worker inside (a site: its builder at work), 8 waiting, 16 has its worker, 32 being levelled, 64 under construction, 256 finished, 1024 production stopped (a military building: no gold coins) |
 | +9 | (figure: a site's builder) |
 | +16 | inputs (4 bytes); the headquarters: its storehouse record. A site: boards, stones (high nibble ordered, low nibble lying there unused) |
 | +20 | outputs (4 bytes, 0xFF empty); a military building: its military record; the headquarters: its reserve per rank (high nibble wanted, low nibble held). A site: boards, stones built in |
