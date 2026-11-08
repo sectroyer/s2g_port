@@ -250,6 +250,45 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         }
         return std::nullopt;
     };
+    // Settlers walking to a building for a request the game served (its
+    // record names them, +6) go on to that building from where they are.
+    std::unordered_map<u16, u16> targetOf;  // the save's figure -> the port's flag
+    for (const auto& [i, r] : t.requests.records)
+        if (r.size() >= 12 && r[3] == 3 && r[4] != 0xFF && r[4] != 3)
+            if (auto fl = flagOf.find(word2(r, 0)); fl != flagOf.end() && word2(r, 6) != 0xFFFF) targetOf[word2(r, 6)] = fl->second;
+    auto goOn = [&](int owner, int job, NodePos at, u16 flagId) {
+        const Flag* fl = network_.flag(flagId);
+        if (!fl) return false;
+        const u16 o = world_.object(world_.neighbour(fl->pos, Dir::NorthWest));
+        if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) return false;
+        const auto bid = static_cast<u16>(o & 0x3FFF);
+        Building& b = buildings_[bid];
+        if (!b.used || b.player != owner) return false;
+        const bool soldier = job >= kJobPrivate && job <= kJobGeneral;
+        if (job == kJobBuilder ? b.finished || b.builder != kNone || b.builderPresent
+                               : !b.finished || (soldier ? !buildingType(b.type).military() : b.workerHome || b.workerRequested))
+            return false;
+        auto path = offRoadPath(at, fl->pos, 120);
+        if (!path) return false;
+        path->push_back(Dir::NorthWest);
+        if (job == kJobBuilder) {
+            b.builder = figures_.spawn(owner, FigureJob::Builder, FigureState::GoingToSite, at, *path);
+            figures_.at(b.builder).building = bid;
+            // With the builder, the rest of the materials is ordered (as when he is sent).
+            const BuildingTypeInfo& info = buildingType(b.type);
+            for (int k = 0; k < 2; ++k)
+                for (int n = b.ordered[static_cast<std::size_t>(k)]; n < info.material(k); ++n) {
+                    addRequest(bid, k == 0 ? kWareBoards : kWareStones);
+                    ++b.ordered[static_cast<std::size_t>(k)];
+                }
+            return true;
+        }
+        const u16 id = figures_.spawn(owner, static_cast<FigureJob>(job), FigureState::GoingToWork, at, *path);
+        figures_.at(id).building = bid;
+        if (soldier) ++b.soldiersComing;
+        else b.workerRequested = true;
+        return true;
+    };
     for (const auto& [i, rec] : t.figures.records) {
         const int owner = rec[0] & 7, cls = (rec[0] >> 3) & 7, job = rec[1];
         // A planer (job 20), walking or levelling a site, goes home: the port's sites need none.
@@ -259,9 +298,12 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         }
         if (owner >= 7) continue;
         if (cls == 2) {
-            // Walking off-road to a building (or home): into a storehouse, as below.
-            if ((rec[0] & 0x40) && job < kJobTypes)
-                if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
+            // Walking off-road to a building (or home): on to the building its
+            // request names, else into a storehouse, as below.
+            if (!(rec[0] & 0x40) || job >= kJobTypes) continue;
+            if (auto tg = targetOf.find(i); tg != targetOf.end())
+                if (auto at = nodeOf(&rec); at && goOn(owner, job, *at, tg->second)) continue;
+            if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
             continue;
         }
         if (cls != 1) continue;
