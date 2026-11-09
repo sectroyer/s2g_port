@@ -1,0 +1,117 @@
+# Installing on an iPad (free Apple ID)
+
+Step by step, as done for an iPad mini 2 with iOS 12.5 and Xcode 16.4 on an
+Apple silicon Mac. No paid developer account is needed. With a free Apple ID
+the app runs for 7 days; then it is installed again the same way (step 9).
+
+## 1. What you need
+
+- A Mac with Xcode (from the App Store) and CMake (`sudo port install cmake`).
+- The port's sources, the SDL3 source (3.4 or newer) and your own copy of
+  The Settlers II Gold (the GOG edition works).
+- An Apple ID and a USB cable for the iPad.
+
+## 2. Build SDL3 for iOS
+
+In a folder of your own (here `ios/`, next to the SDL3 source):
+
+```sh
+cmake -S SDL3-3.4.10 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DSDL_SHARED=OFF -DSDL_STATIC=ON -DCMAKE_INSTALL_PREFIX=$PWD/sdl-install
+cmake --build sdl-build --config Release -- -sdk iphoneos
+cmake --install sdl-build --config Release
+```
+
+## 3. The home screen icon
+
+The icon is drawn from your own game files, so it is not in the repository.
+Build the macOS version first (see the README), then:
+
+```sh
+tools/ios_icon.sh <macOS build>/src/s2g <your game folder> ios/icon
+```
+
+This writes `Icon76.png`, `Icon76@2x.png` and `Icon83.5@2x.png` into `ios/icon`.
+Without it the app gets a plain white icon; everything else works.
+
+## 4. The Xcode project
+
+```sh
+cmake -S <port sources> -B ios/build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DSDL3_DIR=$PWD/ios/sdl-install/lib/cmake/SDL3 \
+  -DS2_IOS_ICON_DIR=$PWD/ios/icon \
+  -DS2_BUILD_TESTS=OFF -DS2_BUILD_TOOLS=OFF -DS2_SANITIZE=OFF
+open ios/build/s2g_port.xcodeproj
+```
+
+Options:
+- `-DS2_IOS_TEAM=<team id>` signs with this team without choosing it in Xcode
+  (step 7). The id is shown in Xcode's Signing & Capabilities after step 7.
+- `-DS2_IOS_BUNDLE_ID=<id>` if Xcode says the identifier `org.s2g.port` is
+  not available (every Apple ID needs its own, e.g. `org.s2g.port.yourname`).
+
+## 5. Older iPads: Xcode's support files (iOS 12 to 14)
+
+Xcode 16 only carries support files for iOS 15 and newer. For an older iPad,
+Devices and Simulators shows it as *Offline* and the build says "Could not
+locate device support files". The files for iOS 12 can be found on GitHub
+(search for "iOS DeviceSupport 12.4"); the folder `12.4 (16G73)` holds
+`DeveloperDiskImage.dmg` and `DeveloperDiskImage.dmg.signature`. They are
+copied onto the iPad, so the Mac's processor does not matter.
+
+With Finder:
+
+1. Applications, right-click Xcode, **Show Package Contents**.
+2. Open `Contents/Developer/Platforms/iPhoneOS.platform/DeviceSupport`
+   (folders 15.0 to 16.x are there).
+3. Drag the `12.4 (16G73)` folder in while holding Option (copies it),
+   confirm with your password, and rename it to `12.4`.
+4. Copy it once more and rename that copy to your iPad's version without the
+   last number, e.g. `12.5` for iOS 12.5.8.
+5. Quit Xcode (Cmd+Q) and open it again.
+
+## 6. Connect the iPad
+
+1. Connect it with the cable, unlock it and tap **Trust** on the iPad.
+2. Xcode, Window, **Devices and Simulators**: the iPad is shown; wait while it
+   is "preparing" until it is ready.
+3. Xcode, Settings, **Accounts**, **+**, Apple ID: sign in. It is shown as
+   "Your Name (Personal Team)".
+
+## 7. Choose the team (first time only)
+
+In the project window: the project navigator on the left, the **s2g**
+target, the **Signing & Capabilities** tab, **Team**: your Personal Team.
+Xcode makes the certificate and the profile by itself.
+
+(Running cmake again resets this choice; pass `-DS2_IOS_TEAM=<team id>` then.)
+
+## 8. Install and run
+
+1. At the top of the window choose the scheme **s2g** and your iPad.
+2. Press **Run** (the triangle, or Cmd+R).
+3. The first time the iPad refuses to open it ("Untrusted Developer"). On the
+   iPad: Settings, General, **Device Management** (Profiles & Device
+   Management), your Apple ID, **Trust**. Then start it from its icon.
+
+## 9. The game's files
+
+The app has no game files of its own; it shows a message until they are there.
+
+1. Finder, the iPad in the sidebar, the **Files** tab.
+2. Drop the contents of your game folder (the one with `DATA` and `GFX`, the
+   folder itself works too) onto **S2G_Port**. The GOG CD image
+   (`SETTLERS2.gog`) is not needed and can be left out.
+3. Start the app again.
+
+## 10. After 7 days
+
+A free Apple ID signs the app for 7 days; then it no longer opens. It stays
+installed with all its files: the game files, saved games and settings.
+Connect the iPad and press **Run** in Xcode again (step 8); the new copy
+replaces the old one and keeps the files.
+
+The files are lost only if the app is deleted on the iPad, or if it is signed
+with another Apple ID or bundle identifier (that is a different app to iOS).

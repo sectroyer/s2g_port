@@ -78,6 +78,11 @@ The game's files are copied into the app: connect the device, open it in
 Finder (or iTunes), choose Files and drop your Settlers II folder (the one
 with DATA and GFX) onto S2G_Port. The app finds it there on its next start.
 
+The whole way to a running iPad, step by step (the home screen icon made from
+your game files with `tools/ios_icon.sh`, Xcode's support files for iOS 12,
+signing with a free Apple ID, copying the game, renewing after 7 days), is in
+[docs/ios.md](docs/ios.md).
+
 ## Pointing the port at your game
 
 Any of (first match wins):

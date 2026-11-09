@@ -221,6 +221,7 @@ struct Options {
     float zoom = 0;  // 0 = pick from display density
     std::optional<std::pair<int, int>> center;
     std::optional<std::string> screenshot;
+    std::optional<std::string> writeIcon;  // save the application's icon picture (BMP) and quit
     bool demo = false;
     int demoTicks = 40;
     bool buildMode = false;
@@ -336,6 +337,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
             if (std::sscanf(v->c_str(), "%f,%f", &x, &y) == 2) o.pointer = SDL_FPoint{x, y};
         }
         else if (a == "--screenshot") o.screenshot = *v;
+        else if (a == "--write-icon") o.writeIcon = *v;
         else if (a == "--ticks") o.demoTicks = std::stoi(*v);
         else if (a == "--load") o.load = *v;
         else if (a == "--original-save") o.originalSave = fs::path(*v);
@@ -465,7 +467,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
+                     "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -474,7 +476,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     else if (!s2::checkGameDir(*dir).ok) problem = "The game folder " + dir->string() + " is not a The Settlers II\u2122 installation.";
     if (!problem.empty()) {
         // Asked for in a dialog (a screenshot run has no one to ask).
-        auto chosen = opts->screenshot ? std::nullopt : askGameDir(problem);
+        auto chosen = opts->screenshot || opts->writeIcon ? std::nullopt : askGameDir(problem);
         if (!chosen) {
             if (!dir)
                 return fail("The Settlers II\u2122 installation is not configured.\n"
@@ -495,7 +497,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto app = std::make_unique<App>();
     app->classicAi = opts->classicAi;
     app->vfs = std::make_unique<s2::Vfs>(*dir);
-    app->screenshotPath = opts->screenshot;
+    app->screenshotPath = opts->screenshot ? opts->screenshot : opts->writeIcon;
     int continuedMission = -1;  // a chapter of the campaign carried on from the original's save
     try {
         std::vector<s2::RtxCommand> script;
@@ -699,6 +701,18 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (SDL_Surface* icon = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 4)) {
         SDL_SetWindowIcon(app->window, icon);
         SDL_DestroySurface(icon);
+    }
+    // Only the icon's picture asked for (made into the iPad's icons by tools/ios_icon.sh).
+    if (opts->writeIcon) {
+        SDL_Surface* big = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 8);
+        // iOS shows an icon's transparent parts black: put it on a meadow green.
+        SDL_Surface* flat = big ? SDL_CreateSurface(big->w, big->h, SDL_PIXELFORMAT_XRGB8888) : nullptr;
+        bool ok = flat && SDL_FillSurfaceRect(flat, nullptr, SDL_MapSurfaceRGB(flat, 0x4a, 0x7a, 0x30)) &&
+                  SDL_BlitSurface(big, nullptr, flat, nullptr) && SDL_SaveBMP(flat, opts->writeIcon->c_str());
+        if (flat) SDL_DestroySurface(flat);
+        if (big) SDL_DestroySurface(big);
+        if (!ok) return fail("could not write the icon: %s", SDL_GetError());
+        return SDL_APP_SUCCESS;
     }
     // The application's Finder icon, from the same picture, the first time.
     if (!app->screenshotPath)

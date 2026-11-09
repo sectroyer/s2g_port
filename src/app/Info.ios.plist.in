@@ -20,6 +20,7 @@
     <string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
     <key>CFBundleVersion</key>
     <string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
+    ${S2_IOS_ICON_PLIST}
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <!-- The game folder is copied into the app's files (Finder / iTunes, Files). -->

@@ -115,16 +115,41 @@ if(S2_BUILD_GAME)
   if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # iOS: the app bundle itself (signed by Xcode with S2_IOS_TEAM).
     set(S2_IOS_TEAM "" CACHE STRING "Apple development team id for signing the iOS app")
-    add_executable(s2g MACOSX_BUNDLE app/main.cpp)
+    set(S2_IOS_BUNDLE_ID "org.s2g.port" CACHE STRING "The iOS app's bundle identifier (must be unique per Apple ID)")
+    # The home screen icon, made from the user's own game files by tools/ios_icon.sh (never in the repository).
+    set(S2_IOS_ICON_DIR "" CACHE PATH "Folder with Icon76.png, Icon76@2x.png and Icon83.5@2x.png")
+    set(S2_IOS_ICON_FILES "")
+    set(S2_IOS_ICON_PLIST "")
+    if(S2_IOS_ICON_DIR AND EXISTS "${S2_IOS_ICON_DIR}/Icon76@2x.png")
+      foreach(f Icon76.png Icon76@2x.png Icon83.5@2x.png)
+        if(EXISTS "${S2_IOS_ICON_DIR}/${f}")
+          list(APPEND S2_IOS_ICON_FILES "${S2_IOS_ICON_DIR}/${f}")
+        endif()
+      endforeach()
+      set_source_files_properties(${S2_IOS_ICON_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+      set(S2_IOS_ICON_PLIST "<key>CFBundleIcons~ipad</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>Icon76</string>
+                <string>Icon83.5</string>
+            </array>
+        </dict>
+    </dict>")
+    endif()
+    add_executable(s2g MACOSX_BUNDLE app/main.cpp ${S2_IOS_ICON_FILES})
     set_target_properties(s2g PROPERTIES
       OUTPUT_NAME S2G_Port
       MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.ios.plist.in
       MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
-      MACOSX_BUNDLE_GUI_IDENTIFIER "org.s2g.port"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "${S2_IOS_BUNDLE_ID}"
       MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
       MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "org.s2g.port"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${S2_IOS_BUNDLE_ID}"
       XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "2"
+      XCODE_ATTRIBUTE_COMBINE_HIDPI_IMAGES "NO"
       XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
       XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${S2_IOS_TEAM}")
   else()
@@ -141,7 +166,7 @@ if(S2_BUILD_GAME)
       OUTPUT_NAME S2G_Port
       MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in
       MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
-      MACOSX_BUNDLE_GUI_IDENTIFIER "org.s2g.port"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "${S2_IOS_BUNDLE_ID}"
       MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
       MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
     add_custom_command(TARGET s2g_app POST_BUILD
