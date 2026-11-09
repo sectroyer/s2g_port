@@ -152,18 +152,27 @@ tools/ios_install.sh ios/build/src/Release-iphoneos/S2G_Port.app ios/game
 
 ### Another device
 
-A free Apple ID's profile lists the devices the app may run on. For a new
-iPad or iPhone, add it once: connect it, open Xcode's **Devices and
-Simulators** so Xcode registers it (for iOS 12 to 14 with the support files of
-step 5), then build again as above: `-allowProvisioningUpdates` renews the
-profile with the new device. Check that it is listed:
+A free Apple ID's profile lists the devices the app may run on, and Apple
+registers a device only when Xcode builds for it. So for a new iPad or iPhone,
+once:
+
+1. Xcode needs its iOS platform for that (Settings, **Components**, the iOS
+   entry, about 8 GB with the simulator; Xcode also offers it in a dialog
+   when Run needs it). Older devices also need the support files of step 5.
+2. Connect the device, unlock it, tap **Trust**; in Xcode's **Devices and
+   Simulators** wait until it is ready.
+3. In the project, choose the device at the top and press **Run**. This
+   registers it and makes a new profile with all your devices.
+4. Build again as above and install with `-u <UDID>`. Check that the device
+   is in the profile first:
 
 ```sh
 security cms -D -i ios/build/src/Release-iphoneos/S2G_Port.app/embedded.mobileprovision | grep -A5 ProvisionedDevices
 ```
 
-If the install says `ApplicationVerificationFailed`, the device is not in the
-profile yet. A free Apple ID allows a few devices and 3 apps at a time.
+If the install says `ApplicationVerificationFailed`, or Xcode "Unable to
+install" with code -402620395, the device is not in the profile yet. A free
+Apple ID allows a few devices and 3 apps at a time.
 
 ## Playing with fingers
 
