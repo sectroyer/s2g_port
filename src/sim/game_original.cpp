@@ -185,6 +185,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             // Status bit 16: it has its worker (bit 4: inside just now). One out
             // at work is not carried over as a figure, so it is taken as inside.
             b.workerHome = true;
+            b.workerRequested = true;  // it has its worker: none is to be sent
         }
         if (ob.type == kBuildingHeadquarters) headquarters_.push_back({owner, pos});
     }

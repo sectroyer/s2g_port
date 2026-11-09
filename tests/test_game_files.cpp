@@ -1309,6 +1309,18 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
                   << around(c, [&](NodePos n) { return sb.world.at(s2::OriginalWorld::ObjectType, n.x, n.y) << 8 | sb.world.at(s2::OriginalWorld::ObjectIndex, n.x, n.y); },
                             [&](NodePos n) { return int(sb.world.at(s2::OriginalWorld::BuildQuality, n.x, n.y)); });
             }
+        for (const s2::Building& bl : ga.buildings())
+            if (bl.used && bl.player == 0 && bl.type == 6)
+            {
+                int orig = -1;
+                for (const s2::Building& ob : gb.buildings())
+                    if (ob.used && ob.pos[0] == bl.pos[0] && ob.pos[1] == bl.pos[1]) orig = ob.productivity;
+                m << "\n port farm " << bl.pos[0] << "," << bl.pos[1] << (bl.workerHome ? " home" : "") << (bl.waiting ? " waiting" : "")
+                  << " prod " << bl.productivity << " | original " << orig;
+            }
+        int farmers = 0;
+        for (const s2::Figure& f : ga.figures().all())
+            if (f.used && f.player == 0 && (int(f.job) == 7 || int(f.job) == 30)) ++farmers, m << "\n farmer job " << int(f.job) << " state " << int(f.state) << " at " << f.pos.x << "," << f.pos.y << " building " << f.building;
         MESSAGE("player 0 farms' surroundings:" << m.str());
     }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
