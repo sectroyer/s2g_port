@@ -278,7 +278,14 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) continue;
         const auto bid = static_cast<u16>(o & 0x3FFF);
         Building& b = buildings_[bid];
-        if (!b.used || !b.finished || b.workerHome || b.workerRequested || buildingType(b.type).workerJob() != r[5]) continue;
+        if (!b.used || !b.finished) continue;
+        if (r[5] >= kJobPrivate && r[5] <= kJobGeneral && buildingType(b.type).military()) {
+            // A soldier asked for: counted as coming, as the game does.
+            addPersonRequest(bid, r[5], r[2]);
+            ++b.soldiersComing;
+            continue;
+        }
+        if (b.workerHome || b.workerRequested || buildingType(b.type).workerJob() != r[5]) continue;
         addPersonRequest(bid, r[5], r[2]);
         b.workerRequested = true;
     }

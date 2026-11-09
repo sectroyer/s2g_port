@@ -624,6 +624,7 @@ private:
     void addPersonRequest(u16 building, int job, int priority = 50);
     // Serves a person request; false if no storehouse can.
     bool servePerson(const WareRequest& r);
+    bool serveSoldier(const WareRequest& r);
     std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);

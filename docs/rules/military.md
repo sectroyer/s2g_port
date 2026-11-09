@@ -75,7 +75,8 @@ with the occupation.
 
 A finished military building wants its capacity × the setting of its zone
 / 100 soldiers, at least one. They come from the nearest storehouse along
-the roads that has any soldier. The game asks for privates when the
+the roads that has any soldier: each missing soldier is a request in the
+same table as the ware requests (priority 50, counted as coming at once). The game asks for privates when the
 defence setting is below 50, generals otherwise; a storehouse without that
 rank sends the next one it has (the next stronger for privates, the next
 weaker for generals). The first soldier to arrive occupies the building, and

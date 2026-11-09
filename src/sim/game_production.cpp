@@ -145,6 +145,7 @@ void Game::requestWorkers() {
 // A worker for a building: from the nearest storehouse that has one, or a
 // helper and the job's tool (who takes the job there).
 bool Game::servePerson(const WareRequest& r) {
+    if (r.job >= kFirstSoldierJob && r.job < kFirstSoldierJob + 5) return serveSoldier(r);
     Building& b = buildings_[r.building];
     const int job = r.job;
     if (!b.used || !b.finished || b.workerHome) return true;  // nothing (more) to do

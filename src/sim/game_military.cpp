@@ -102,32 +102,43 @@ void Game::requestSoldiers() {
         for (int n : b.soldiers) inside += n;
         if (inside + b.soldiersComing + b.defendersOut >= wantedSoldiers(b)) continue;
         // The game asks for privates with the defence setting below 50, else
-        // generals; a storehouse without that rank sends the nearest it has
-        // (the next stronger for privates, the next weaker for generals).
-        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
-            for (int r = 0; r < kSoldierRanks; ++r)
-                if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + r)] > 0) return true;
-            return false;
-        });
-        if (storeId == kNone) {
-            notePersonOverseas(b.player, b.flag, kFirstSoldierJob);
-            continue;
-        }
-        Building& store = buildings_[storeId];
+        // generals: a request (priority 50) in the shared table, counted as
+        // coming at once; see servePerson.
         const bool weak = settings(b.player).military[kDefenseStrength] < 50;
-        int job = weak ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1;
-        while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;
-        const Flag* from = network_.flag(store.flag);
-        const Flag* to = network_.flag(b.flag);
-        if (!from || !to) continue;
-        auto path = figures_.pathBetweenFlags(from->pos, to->pos);
-        if (!path) continue;
-        path->push_back(Dir::NorthWest);
-        u16 id = figures_.spawn(b.player, static_cast<FigureJob>(job), FigureState::GoingToWork, from->pos, *path);
-        figures_.at(id).building = static_cast<u16>(i);
-        --store.stock.people[static_cast<std::size_t>(job)];
+        addPersonRequest(static_cast<u16>(i), weak ? kFirstSoldierJob : kFirstSoldierJob + kSoldierRanks - 1);
         ++b.soldiersComing;
     }
+}
+
+// A soldier for a military building: the nearest storehouse with any soldier
+// sends the rank asked for, or else the nearest it has (the next stronger
+// for privates, the next weaker for generals).
+bool Game::serveSoldier(const WareRequest& r) {
+    Building& b = buildings_[r.building];
+    if (!b.used || !b.finished || !buildingType(b.type).military()) return true;  // gone: nothing to send
+    u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
+        for (int k = 0; k < kSoldierRanks; ++k)
+            if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + k)] > 0) return true;
+        return false;
+    });
+    if (storeId == kNone) {
+        notePersonOverseas(b.player, b.flag, kFirstSoldierJob);
+        return false;
+    }
+    Building& store = buildings_[storeId];
+    const bool weak = r.job == kFirstSoldierJob;
+    int job = r.job;
+    while (store.stock.people[static_cast<std::size_t>(job)] <= 0) job += weak ? 1 : -1;
+    const Flag* from = network_.flag(store.flag);
+    const Flag* to = network_.flag(b.flag);
+    if (!from || !to) return false;
+    auto path = figures_.pathBetweenFlags(from->pos, to->pos);
+    if (!path) return false;
+    path->push_back(Dir::NorthWest);
+    u16 id = figures_.spawn(b.player, static_cast<FigureJob>(job), FigureState::GoingToWork, from->pos, *path);
+    figures_.at(id).building = r.building;
+    --store.stock.people[static_cast<std::size_t>(job)];
+    return true;
 }
 
 void Game::soldierArrived(Building& b, int job) {
