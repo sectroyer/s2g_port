@@ -76,6 +76,7 @@ std::optional<u16> Game::addBuilding(int player, NodePos pos, int type, bool fin
     b.used = true;
     b.type = type;
     b.player = player;
+    b.builtBy = static_cast<u8>(player);
     b.pos[0] = pos.x, b.pos[1] = pos.y;
     b.flag = *flag;
     b.finished = finished;

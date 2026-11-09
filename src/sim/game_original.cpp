@@ -126,6 +126,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         Building& b = buildings_[*id];
         const BuildingTypeInfo& info0 = buildingType(ob.type);
         b.claimOrder = word(ob.raw, 26);
+        b.builtBy = ob.raw[3];
         // Status bit 1024: production stopped (a military building: no gold coins).
         b.stopped = (ob.status & 1024) != 0;
         // What lies in a finished building (a workshop's wares, a military

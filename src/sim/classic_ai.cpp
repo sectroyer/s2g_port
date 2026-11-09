@@ -1348,7 +1348,7 @@ struct ClassicAccess {
         if (++m.counterA >= P(260)) {
             m.counterA = 0;
             // Enemy military buildings in the border zone, round robin over
-            // the military records (by the owner the record keeps).
+            // the military records.
             g.assignMilitaryRecords();
             std::vector<u16> record;  // military record -> building
             for (std::size_t i = 0; i < g.buildings_.size(); ++i) {
@@ -1388,7 +1388,8 @@ struct ClassicAccess {
                 const int bonus = x.type == 25 ? P(298) : x.type == 26 ? P(300) : x.type == 27 ? P(302) : P(304);
                 const int need = inside + static_cast<s16>(bonus);
                 if (need > avail) continue;
-                const int score = targetValue(nodeOf(x)) + 10000;
+                int score = targetValue(nodeOf(x)) + 10000;
+                if (x.builtBy == me()) score += P(274);  // one it built itself
                 if (score > bestScore) best = id, bestScore = score, bestNeed = need;
             }
             if (best != kNo) {

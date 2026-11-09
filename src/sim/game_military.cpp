@@ -36,8 +36,8 @@ void Game::assignMilitaryRecords() {
 // coordinates, rounded down.
 void Game::updateZone(Building& b) {
     const u8 land = landAt({b.pos[0], b.pos[1]});
-    // Military buildings count by the owner of their record, which stays the
-    // first owner's after a capture; headquarters by their player.
+    // Military buildings count by the owner of their record; headquarters by
+    // their player.
     auto recordOwner = [](const Building& x) { return x.recordOwner == 0xFF ? x.player : x.recordOwner; };
     const int me = recordOwner(b);
     int nearest = 1 << 30;

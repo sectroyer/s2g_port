@@ -85,8 +85,7 @@ catapults within 3 of a farm.
   cooldowns, from building counts against the land size.
 - **Attacks**: every P(260) runs, looking at up to P(262) military
   buildings in the order of the game's military records (from where the
-  last run stopped, skipping those whose record names this player; a
-  captured building's record keeps its first owner), the best enemy military
+  last run stopped, skipping this player's own), the best enemy military
   building at the
   border (by the value of the enemy buildings around it) that the available
   soldiers can take; every P(306) runs maybe an enemy headquarters.
@@ -129,8 +128,9 @@ applies its start settings again, as the game does after loading.
   its worker or productive (others), or always (storehouses).
 - Roads, flags and placement go through the port's road network.
 - Enemy strength counts buildings by distance rather than by a walk.
-- Attacks use the port's count of available soldiers; the bonus for a
-  building the attacker once owned is not used; alliances count both ways.
+- Attacks use the port's count of available soldiers; alliances count
+  both ways. A building the attacker built itself (and lost) scores P(274)
+  more, as in the game.
 
 The game's oddities are kept: the shortcut job always reports failure, and
 the "already planned" check matches placement jobs of *other* buildings.

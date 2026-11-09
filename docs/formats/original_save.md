@@ -340,9 +340,8 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
   events' counts and the events being watched are the save's;
 - the computer players go on with their plans: their job lists, planners
   and jobs (flags, buildings and military records by the port's numbers);
-- a building's owner is its flag's owner, as the game has it (a building
-  taken over can keep its first owner's flag, land and military record;
-  only its byte +3 names the new one);
+- a building's owner is its flag's owner, as the game has it (its byte +3
+  is the player who built it, which a capture does not change);
 - buildings keep their owner, finished state, worker, claim order, the
   headquarters' reserve, stocks and soldiers; sites keep the materials built
   in and lying there (materials on their way are ordered again);

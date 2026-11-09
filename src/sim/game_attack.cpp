@@ -755,6 +755,7 @@ void Game::captureBuilding(u16 id, Figure& winner) {
         sendSoldierHome(winner);
     } else {
         b.player = winner.player;
+        b.recordOwner = static_cast<u8>(winner.player);  // its military record (and flag) change owner too
         b.soldiers = {};
         b.soldiers[static_cast<std::size_t>(rankOf(winner))] = 1;
         b.soldiersComing = 0;

@@ -136,14 +136,16 @@ struct Building {
     // placed, a military building at its first soldier); land is claimed in
     // this order, earliest first.
     u16 claimOrder = 0;
-    // A military building's owner as the game's military record keeps it: set
-    // when it is finished and not changed when it is captured (0xFF: its
-    // player). Only the zones go by it.
+    // A military building's owner as the game's military record keeps it (it
+    // follows a capture, like the flag; 0xFF: its player).
     u8 recordOwner = 0xFF;
     // A finished military building's number among the game's military
     // records (the lowest free one when it is finished; 0xFFFF none). The
     // computer players look at enemy buildings in this order.
     u16 militaryRecord = 0xFFFF;
+    // The player who built it (the game's byte +3; a capture does not change
+    // it). The computer players like to take back what they built.
+    u8 builtBy = 0xFF;
     template <typename A>
     void serialize(A& a) {
         io(a, used), io(a, type), io(a, player), io(a, pos), io(a, flag), io(a, finished), io(a, stock), io(a, ordered), io(a, delivered);
@@ -159,6 +161,7 @@ struct Building {
         if (a.version >= 19) io(a, claimOrder);
         if (a.version >= 24) io(a, recordOwner);
         if (a.version >= 25) io(a, militaryRecord);
+        if (a.version >= 27) io(a, builtBy);
     }
 };
 

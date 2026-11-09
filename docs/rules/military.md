@@ -69,10 +69,7 @@ headquarters of another player (alliances do not count) on the same land
 (the land region of the node), by the game's distance (the square root of
 dx² + dy² on the plain coordinates, rounded down): under 18 away it is at the
 border, under 24 in the centre, otherwise inland. The zone is checked
-with the occupation. Military buildings count by the owner in their
-military record, which is set when the building is finished and is not
-changed when it is captured: a captured building still counts as its first
-owner's, for its new owner's neighbours and for itself.
+with the occupation.
 
 ## Occupation
 
