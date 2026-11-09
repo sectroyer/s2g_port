@@ -36,6 +36,10 @@ The game has four speeds each for uphill (more than +1), level and downhill
 
 A level step takes about 17 simulation steps (about 2 seconds).
 
+A step through a building's door (out to its flag, or in from it), and a
+soldier's step to its opponent when a fight starts, go at a fixed speed of
+14 instead, without taking a value of the rotation.
+
 ## Drawing
 
 A walking figure is drawn between the previous node and its node by the

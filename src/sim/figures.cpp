@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sim/figures.h"
+#include "sim/building_types.h"
 
 #include "core/exe_tables.h"
 
@@ -200,7 +201,12 @@ void Figures::startStep(Figure& f) {
         if (auto fl = network_.flagAt(f.pos))
             if (const u16 r = network_.flag(*fl)->road[static_cast<std::size_t>(d)]; r != kNone) network_.countUse(r);
     NodePos next = world_.neighbour(f.pos, d);
-    f.speed = speed_.next(world_.altitude(f.pos), world_.altitude(next));
+    // Through a building's door, and a soldier's step to its opponent when
+    // a fight starts, the game walks at a fixed speed of 14 (not by the
+    // altitude, and without moving the shared speed rotation).
+    auto isBuilding = [&](NodePos p) { return (world_.object(p) & 0xC000) == kObjectBuilding; };
+    const bool door = (d == Dir::SouthEast && isBuilding(f.pos)) || (d == Dir::NorthWest && isBuilding(next));
+    f.speed = door || f.state == FigureState::Fighting ? kFixedStepSpeed : speed_.next(world_.altitude(f.pos), world_.altitude(next));
     f.distance = 256 - f.speed;
     f.walkDir = d;
     f.pos = next;

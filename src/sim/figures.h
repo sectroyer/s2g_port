@@ -13,6 +13,10 @@ namespace s2 {
 // Walking as the original does it: a step to the next node starts with
 // `distance = 256 - speed`; every simulation step subtracts the speed until 0.
 // The speed depends on the altitude change of the step. See docs/rules/figures.md.
+// The speed of the game's short fixed steps (doors, a soldier walking up to
+// its opponent).
+constexpr int kFixedStepSpeed = 14;
+
 class WalkSpeed {
 public:
     // Speed for a step from altitude `from` to altitude `to` (low 7 bits).
