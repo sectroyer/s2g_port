@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 
 namespace s2 {
 

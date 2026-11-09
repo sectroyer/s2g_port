@@ -24,7 +24,7 @@
 #include <optional>
 #include <string>
 
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 using namespace s2;
 using namespace s2dump;
 

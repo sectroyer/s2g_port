@@ -6,6 +6,11 @@ add_library(s2core STATIC
 )
 target_include_directories(s2core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2core PRIVATE s2_warnings)
+# iOS before 13 has no std::filesystem: ghc::filesystem (same interface) instead.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 13.0)
+  target_compile_definitions(s2core PUBLIC S2_GHC_FILESYSTEM)
+  target_include_directories(s2core SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/third_party)
+endif()
 
 add_library(s2formats STATIC
   formats/bitmap.cpp
@@ -95,7 +100,7 @@ if(S2_BUILD_GAME)
 
   # Music: the system synthesizer where there is one, else the port's own
   # (which Apple builds have too, for --soft-synth).
-  if(APPLE)
+  if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
     enable_language(OBJCXX)
     add_library(s2platform STATIC platform/music_apple.cpp platform/music_synth.cpp platform/music_mp3.cpp platform/app_icon_apple.mm)
     set_source_files_properties(platform/app_icon_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
@@ -107,12 +112,29 @@ if(S2_BUILD_GAME)
   target_include_directories(s2platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/third_party/minimp3)
   target_compile_definitions(s2platform PRIVATE MINIMP3_NO_SIMD=1)
 
-  add_executable(s2g app/main.cpp)
+  if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # iOS: the app bundle itself (signed by Xcode with S2_IOS_TEAM).
+    set(S2_IOS_TEAM "" CACHE STRING "Apple development team id for signing the iOS app")
+    add_executable(s2g MACOSX_BUNDLE app/main.cpp)
+    set_target_properties(s2g PROPERTIES
+      OUTPUT_NAME S2G_Port
+      MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.ios.plist.in
+      MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "org.s2g.port"
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+      MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "org.s2g.port"
+      XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "2"
+      XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
+      XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${S2_IOS_TEAM}")
+  else()
+    add_executable(s2g app/main.cpp)
+  endif()
   target_link_libraries(s2g PRIVATE s2render s2platform s2audio s2_warnings)
 
   # On macOS also an application bundle to start from the Finder, with SDL3
   # inside it (the game folder is asked for on the first start).
-  if(APPLE)
+  if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
     add_executable(s2g_app MACOSX_BUNDLE app/main.cpp)
     target_link_libraries(s2g_app PRIVATE s2render s2platform s2audio s2_warnings)
     set_target_properties(s2g_app PROPERTIES

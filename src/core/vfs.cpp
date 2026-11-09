@@ -5,7 +5,7 @@
 #include <fstream>
 #include <stdexcept>
 
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 
 namespace s2 {
 

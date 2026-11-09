@@ -22,7 +22,7 @@ namespace s2dump {
 
 using namespace s2;
 
-bool writePng(const std::filesystem::path& path, int w, int h, const std::vector<u8>& rgba) {
+bool writePng(const s2::fs::path& path, int w, int h, const std::vector<u8>& rgba) {
     if (w <= 0 || h <= 0) return false;
     return stbi_write_png(path.string().c_str(), w, h, 4, rgba.data(), w * 4) != 0;
 }

@@ -5,10 +5,10 @@
 #include "sim/build_quality.h"
 
 #include <cstdlib>
-#include <filesystem>
+#include "core/fs.h"
 
 using namespace s2;
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 
 namespace {
 

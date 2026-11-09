@@ -4,7 +4,7 @@
 #include "core/types.h"
 
 #include <atomic>
-#include <filesystem>
+#include "core/fs.h"
 #include <string>
 #include <vector>
 
@@ -19,11 +19,11 @@ Bytes encodeMp3(const s16* pcm, std::size_t frames, int kbps = 192);
 
 // The imported tracks in `dir` (empty if there are none, or the import did
 // not finish).
-std::vector<std::filesystem::path> importedCdTracks(const std::filesystem::path& dir);
+std::vector<s2::fs::path> importedCdTracks(const s2::fs::path& dir);
 
 // Imports the audio tracks of the CD image in `gameDir` into `dir`, unless
 // they are there already. False if there is no CD image or writing failed.
 // `progress` (0..1000) is updated as it goes; it may run on its own thread.
-bool importCdMusic(const std::filesystem::path& gameDir, const std::filesystem::path& dir, std::atomic<int>* progress = nullptr);
+bool importCdMusic(const s2::fs::path& gameDir, const s2::fs::path& dir, std::atomic<int>* progress = nullptr);
 
 }  // namespace s2

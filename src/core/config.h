@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include <filesystem>
+#include "core/fs.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -17,16 +17,16 @@ struct GameDirCheck {
     std::vector<std::string> missing;
 };
 
-GameDirCheck checkGameDir(const std::filesystem::path& dir);
+GameDirCheck checkGameDir(const s2::fs::path& dir);
 
 // Platform config file location (e.g. ~/Library/Application Support/s2g_port/config.ini).
-std::filesystem::path configFilePath();
+s2::fs::path configFilePath();
 
 // Resolution order: explicit (--game-dir) -> S2_GAME_DIR -> config file.
 // Returns nullopt if none is set; does not validate.
-std::optional<std::filesystem::path> findGameDir(const std::optional<std::filesystem::path>& explicitDir);
+std::optional<s2::fs::path> findGameDir(const std::optional<s2::fs::path>& explicitDir);
 
 // Persists the game dir to the config file.
-bool saveGameDir(const std::filesystem::path& dir);
+bool saveGameDir(const s2::fs::path& dir);
 
 }  // namespace s2

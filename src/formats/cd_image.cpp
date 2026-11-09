@@ -11,7 +11,7 @@
 
 namespace s2 {
 
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 
 namespace {
 

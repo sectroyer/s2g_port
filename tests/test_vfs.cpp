@@ -4,7 +4,7 @@
 
 #include <fstream>
 
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 
 TEST_CASE("vfs: case-insensitive lookup") {
     fs::path root = fs::temp_directory_path() / "s2_vfs_test";

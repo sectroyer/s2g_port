@@ -72,7 +72,7 @@
 #include <optional>
 #include <string>
 
-namespace fs = std::filesystem;
+namespace fs = s2::fs;
 
 namespace {
 
@@ -371,6 +371,32 @@ SDL_AppResult fail(const char* fmt, const std::string& arg) {
 // No (good) game folder configured: the system's folder dialog asks for it,
 // again until a Settlers II installation is chosen or the dialog is cancelled.
 std::optional<fs::path> askGameDir(const std::string& why) {
+#if defined(SDL_PLATFORM_IOS)
+    // iOS has no folder dialog: the game is copied into the app's own files
+    // (Finder, the device, Files: S2G_Port), and looked for there, two
+    // folders deep.
+    (void)why;
+    if (const char* home = std::getenv("HOME")) {
+        const fs::path docs = fs::path(home) / "Documents";
+        std::error_code ec;
+        std::vector<fs::path> look{docs};
+        for (const auto& e : fs::directory_iterator(docs, ec))
+            if (e.is_directory(ec)) {
+                look.push_back(e.path());
+                for (const auto& e2 : fs::directory_iterator(e.path(), ec))
+                    if (e2.is_directory(ec)) look.push_back(e2.path());
+            }
+        for (const fs::path& p : look)
+            if (s2::checkGameDir(p).ok) return p;
+    }
+    SDL_InitSubSystem(SDL_INIT_VIDEO);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "S2G_Port",
+                             "S2G_Port plays The Settlers II\u2122 Gold Edition with your own copy of the game.\n\n"
+                             "Connect the iPad to your computer, open it in Finder (or iTunes), choose Files and copy your "
+                             "Settlers II folder (the one with DATA and GFX) onto S2G_Port. Then start the app again.",
+                             nullptr);
+    return std::nullopt;
+#else
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return std::nullopt;
     std::string text = why + "\n\nS2G_Port plays The Settlers II\u2122 Gold Edition with your own copy of the game. Choose the folder of your installation (the one with DATA and GFX).";
     for (;;) {
@@ -396,6 +422,7 @@ std::optional<fs::path> askGameDir(const std::string& why) {
         if (check.ok) return result.dir;
         text = "That folder is not a The Settlers II\u2122 installation (" + result.dir->string() + ").";
     }
+#endif
 }
 
 bool saveScreenshot(SDL_Renderer* ren, const std::string& path) {
@@ -425,7 +452,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
 std::string quickSavePath();
 std::string userFile(const char* name);
 std::string ongameText(const struct App& app, std::size_t i);
-std::filesystem::path cdMusicDir();
+s2::fs::path cdMusicDir();
 bool loadCdPlayer(App& app);
 bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
@@ -910,7 +937,7 @@ std::string userFile(const char* name) {
 }
 
 // Where the CD's music is kept once imported.
-std::filesystem::path cdMusicDir() { return std::filesystem::path(userFile("music")); }
+s2::fs::path cdMusicDir() { return s2::fs::path(userFile("music")); }
 
 // The CD player with the imported tracks (false if there are none). It
 // plays them one after another (the game's "normal CD player").

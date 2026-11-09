@@ -50,6 +50,34 @@ PulseAudio). The tables imported from S2.EXE are cached in
 `~/.local/share/s2g`. If the system's preload list puts a library in every
 program, a sanitizer build's tests need `ASAN_OPTIONS=verify_asan_link_order=0`.
 
+## Building (iOS / iPadOS)
+
+Checked with Xcode 16 for iOS 12 and newer (an iPad mini 2). SDL3 is built
+for iOS first, from its source:
+
+```sh
+cmake -S SDL3-3.4.10 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DSDL_SHARED=OFF -DSDL_STATIC=ON -DCMAKE_INSTALL_PREFIX=$PWD/sdl-install
+cmake --build sdl-build --config Release -- -sdk iphoneos
+cmake --install sdl-build --config Release
+
+cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DSDL3_DIR=$PWD/sdl-install/lib/cmake/SDL3 -DS2_IOS_TEAM=<your team id> \
+  -DS2_BUILD_TESTS=OFF -DS2_BUILD_TOOLS=OFF -DS2_SANITIZE=OFF
+```
+
+Then open `build-ios/s2g_port.xcodeproj`, choose the `s2g` scheme and your
+device, and run (a free Apple ID works: the app then runs for 7 days and the
+device must trust the developer once, in Settings, General, Device
+Management). Before iOS 13 the system's C++ library has no
+`std::filesystem`; the bundled ghc::filesystem (MIT) stands in.
+
+The game's files are copied into the app: connect the device, open it in
+Finder (or iTunes), choose Files and drop your Settlers II folder (the one
+with DATA and GFX) onto S2G_Port. The app finds it there on its next start.
+
 ## Pointing the port at your game
 
 Any of (first match wins):
@@ -174,6 +202,6 @@ The Settlers II™ data stays the property of its owners and is only read from
 the player's own copy.
 
 Included libraries, under their own licences (each in its folder in
-`third_party/`): doctest (MIT), stb_image_write (public domain / MIT),
+`third_party/`): doctest (MIT), ghc::filesystem (MIT, iOS before 13 only), stb_image_write (public domain / MIT),
 shine, the MP3 encoder (LGPL 2.0 or later), and minimp3, the MP3 decoder
 (CC0).

@@ -3,7 +3,7 @@
 
 #include "core/types.h"
 
-#include <filesystem>
+#include "core/fs.h"
 #include <optional>
 #include <string>
 #include <string_view>
@@ -31,10 +31,10 @@ std::vector<CdTrack> parseCueSheet(std::string_view text, u64 (*fileSize)(const 
 // `.ins` that holds a track list), and its tracks with the files found next
 // to it (names matched case-insensitively).
 struct CdImage {
-    std::filesystem::path cue;
+    s2::fs::path cue;
     std::vector<CdTrack> tracks;
-    std::vector<std::filesystem::path> files;  // per track: the binary file
+    std::vector<s2::fs::path> files;  // per track: the binary file
 };
-std::optional<CdImage> findCdImage(const std::filesystem::path& gameDir);
+std::optional<CdImage> findCdImage(const s2::fs::path& gameDir);
 
 }  // namespace s2

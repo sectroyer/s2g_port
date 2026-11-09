@@ -3,7 +3,7 @@
 
 #include "core/types.h"
 
-#include <filesystem>
+#include "core/fs.h"
 #include <map>
 #include <optional>
 #include <string>
@@ -19,12 +19,12 @@ namespace s2 {
 // back it with imported files.
 class Vfs {
 public:
-    explicit Vfs(std::filesystem::path root);
+    explicit Vfs(s2::fs::path root);
 
-    const std::filesystem::path& root() const { return root_; }
+    const s2::fs::path& root() const { return root_; }
 
     // Resolves a game-relative path to a real path, or nullopt if missing.
-    std::optional<std::filesystem::path> resolve(std::string_view relPath) const;
+    std::optional<s2::fs::path> resolve(std::string_view relPath) const;
     bool exists(std::string_view relPath) const { return resolve(relPath).has_value(); }
 
     // Reads a whole file. Throws std::runtime_error if missing or unreadable.
@@ -35,11 +35,11 @@ public:
     std::vector<std::string> list(std::string_view relDir) const;
 
 private:
-    const std::map<std::string, std::string>& dirIndex(const std::filesystem::path& dir) const;
+    const std::map<std::string, std::string>& dirIndex(const s2::fs::path& dir) const;
 
-    std::filesystem::path root_;
+    s2::fs::path root_;
     // lower-case name -> real name, per directory
-    mutable std::map<std::filesystem::path, std::map<std::string, std::string>> cache_;
+    mutable std::map<s2::fs::path, std::map<std::string, std::string>> cache_;
 };
 
 std::string toLowerAscii(std::string_view s);

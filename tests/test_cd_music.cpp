@@ -9,7 +9,7 @@
 
 #include <cmath>
 #include <cstdlib>
-#include <filesystem>
+#include "core/fs.h"
 
 using namespace s2;
 
@@ -76,15 +76,15 @@ TEST_CASE("game: the CD's music is imported when the game folder has the CD") {
         MESSAGE("no CD image in the game folder, skipping");
         return;
     }
-    const auto out = std::filesystem::temp_directory_path() / "s2g_cd_test";
-    std::filesystem::remove_all(out);
+    const auto out = s2::fs::temp_directory_path() / "s2g_cd_test";
+    s2::fs::remove_all(out);
     REQUIRE(importCdMusic(dir, out));
     auto tracks = importedCdTracks(out);
     MESSAGE(tracks.size() << " tracks imported");
     REQUIRE(!tracks.empty());
     std::uintmax_t total = 0;
-    for (const auto& t : tracks) total += std::filesystem::file_size(t);
+    for (const auto& t : tracks) total += s2::fs::file_size(t);
     MESSAGE("MP3 size: " << total / (1024 * 1024) << " MB");
-    std::filesystem::remove_all(out);
+    s2::fs::remove_all(out);
 }
 #endif
