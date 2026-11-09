@@ -120,6 +120,24 @@ TEST_CASE("game: every map parses") {
     CHECK((own == 0 || own == 130));
 }
 
+TEST_CASE("game: every map is written back as it was read") {
+    REQUIRE_GAME_DIR(vfs);
+    int same = 0, n = 0;
+    for (const auto& rel : filesWithExt(*vfs, {".wld", ".swd"})) {
+        CAPTURE(rel);
+        const Bytes file = vfs->read(rel);
+        const Bytes back = writeMap(parseMap(file));
+        ++n;
+        if (back == file) ++same;
+        else {
+            std::size_t i = 0;
+            while (i < std::min(back.size(), file.size()) && back[i] == file[i]) ++i;
+            MESSAGE(rel << ": first difference at " << i << " (sizes " << file.size() << ", " << back.size() << ")");
+        }
+    }
+    CHECK(same == n);
+}
+
 TEST_CASE("game: text archives") {
     REQUIRE_GAME_DIR(vfs);
     for (const auto& rel : filesWithExt(*vfs, {".eng"})) {

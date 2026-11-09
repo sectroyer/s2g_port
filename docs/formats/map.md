@@ -27,6 +27,16 @@ off   size
 the width/height fields (e.g. `MISS201.WLD`, `MISS203.WLD`). The authoritative
 dimensions are the ones at offset 2342 (and in every layer header).
 
+## Writing
+
+The port writes maps in this format too (`writeMap`). Reading and writing
+again gives all 179 shipped maps back byte for byte, because three header
+fields are kept as stored while the map's text and size are unchanged: the
+title and author fields carry old bytes after their terminating NUL (54
+maps), and the size at offset 30 is zero in 6 of the Polish campaign maps
+(the authoritative size is at 2342). Byte 84 and the 250 area records are
+kept as read.
+
 ## After the layers
 
 A list of the map's animals follows the layers: 5-byte entries

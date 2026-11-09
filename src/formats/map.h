@@ -4,6 +4,7 @@
 #include "core/types.h"
 
 #include <array>
+#include <optional>
 #include <string>
 
 namespace s2 {
@@ -34,6 +35,14 @@ struct MapFile {
         u8 species = 0;
         u16 x = 0, y = 0;
     };
+    // The header's 250 area records (offset 92): what the editor found of
+    // the map's land and water, kept so a map is written back unchanged.
+    struct Area {
+        u8 kind = 0;
+        u16 x = 0, y = 0;
+        u32 size = 0;
+    };
+    static constexpr int kAreas = 250;
 
     std::string title;   // raw game text bytes
     std::string author;  // raw game text bytes
@@ -43,6 +52,18 @@ struct MapFile {
     int players = 0;
     std::array<int, kMaxPlayers> hqX{}, hqY{};  // 0xFFFF = none
     std::array<int, kMaxPlayers> nation{};
+    u8 unknown84 = 0;
+    // The text fields as stored: the editor leaves old bytes after the
+    // terminating NUL; written again while the text is unchanged.
+    std::array<u8, 20> titleField{}, authorField{};
+    // The first header's size (offset 30), as stored: some maps have zeros or
+    // the end of a long title there. Written again while the size is unchanged.
+    struct StoredSize {
+        std::array<u8, 4> bytes{};
+        int width = 0, height = 0;
+    };
+    std::optional<StoredSize> sizeField;
+    std::array<Area, kAreas> areas{};
     std::array<Bytes, kLayers> layers;
     std::vector<Animal> animals;
 
@@ -52,5 +73,7 @@ struct MapFile {
 };
 
 MapFile parseMap(ByteSpan data);
+// The map in the game's file format (what parseMap reads).
+Bytes writeMap(const MapFile& map);
 
 }  // namespace s2
