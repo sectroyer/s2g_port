@@ -195,8 +195,9 @@ min(42, 55 − distance) / 42, kept to a byte.
   (its soldiers − 1) × the attackers setting / 100, the strongest or the
   weakest first as the player chose. The soldiers walk off-road to the
   target's flag.
-- With the game's animations loaded, a round lasts as long as its
-  animations. The first round is both getting ready; then the striker plays
+- With the game's animations loaded, a round lasts until the first of
+  the two animations ends; the next round starts then and cuts the other
+  short (the game's animation-end handler starts it). The first round is both getting ready; then the striker plays
   its blow and the other a dodge (after a miss, one of two at random), a
   block, or being hit. The hit starts late by the striker's hit delay, so it
   lands with the blow. Side 0 is the attacker, side 1 the defender.
@@ -210,6 +211,9 @@ min(42, 55 − distance) / 42, kept to a byte.
   over (the game's road figures make room the same way).
 - Settlers walking off-road (to their work, back, or lost) do not step onto
   a node where soldiers fight; they wait (*in the port* at most 60 steps).
+- An enemy carrier (or donkey) on a node a soldier walks onto, or where two
+  soldiers start a fight, leaves its road and wanders off lost (its ware is
+  lost); the road gets a new carrier.
 - The loser falls with the game's death animation (record 805 as side 0,
   5566 as side 1: twelve pictures, ROM_BOBS 903..914, 10 pixels to its side,
   and its cry, sound 54), then leaves its remains on the node when nothing

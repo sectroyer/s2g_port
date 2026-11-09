@@ -161,6 +161,18 @@ bool Game::freeInField(const Figure& f) const {
     return f.state == FigureState::Defending && f.species == 2 && f.target >= 0;
 }
 
+void Game::throwOffEnemyCarriers(NodePos q, int player) {
+    q = world_.wrap(q.x, q.y);
+    for (std::size_t i = 0; i < figures_.all().size(); ++i) {
+        Figure& c = figures_.at(static_cast<u16>(i));
+        if (!c.used || c.state != FigureState::OnRoad || !(c.pos == q) || friends(c.player, player)) continue;
+        if (c.job != FigureJob::Carrier && c.job != FigureJob::Donkey) continue;
+        if (c.job == FigureJob::Donkey)
+            if (Road* r = network_.mutableRoad(c.road); r && r->donkey == i) r->donkey = kNone, r->donkeyOnTheWay = false;
+        becomeLost(c);
+    }
+}
+
 bool Game::soldierMayEnter(Figure& f, NodePos q, std::unordered_set<int>& soldierAt) {
     const bool fieldSoldier = f.state == FigureState::Attacking || (f.state == FigureState::Defending && f.species == 2);
     if (!fieldSoldier || f.job < static_cast<FigureJob>(kFirstSoldierJob) || f.job > static_cast<FigureJob>(kFirstSoldierJob + 4)) return true;
@@ -171,6 +183,7 @@ bool Game::soldierMayEnter(Figure& f, NodePos q, std::unordered_set<int>& soldie
     if (toOpponent || !soldierAt.count(key)) {
         f.blocked = 0;
         soldierAt.insert(key);
+        throwOffEnemyCarriers(q, f.player);  // the game's: enemy carriers there leave their road
         return true;
     }
     // Taken: it waits; after 20 steps it takes another way round the soldiers.
@@ -213,6 +226,8 @@ void Game::fieldMeetings() {
         // The one that found the other (x) stops and waits; the one found
         // (y) walks onto its node and, as in the game, fights as side 0 and
         // strikes first.
+        throwOffEnemyCarriers(figures_.all()[i].pos, figures_.all()[i].player);
+        throwOffEnemyCarriers(figures_.all()[*other].pos, figures_.all()[*other].player);
         Figure& x = figures_.at(static_cast<u16>(i));
         Figure& y = figures_.at(static_cast<u16>(*other));
         x.path.clear();  // stops after its step and waits
@@ -597,8 +612,8 @@ void startAnim(Figure& f, int record) {
 
 // One round: the striker's blow against the other (the game's odds); a hit
 // costs one hit point, the loser of the last point falls. With the game's
-// animations a round lasts as long as its animations (the first round is the
-// two getting ready), otherwise a fixed time.
+// animations a round lasts until the first of the two animations ends (the
+// first round is the two getting ready), otherwise a fixed time.
 void Game::fightRound(u16 id, Figure& f) {
     if (f.hunter >= figures_.all().size() || !figures_.all()[f.hunter].used) {
         f.hunter = kNone;
@@ -618,7 +633,10 @@ void Game::fightRound(u16 id, Figure& f) {
                 if (st.sound) soundEvents_.push_back({st.sound, x->pos});
                 if (st.ended) x->animating = false;
             }
-        if (f.animating || d.animating) return;
+        // The first of the two animations to end starts the next round (the
+        // other's is cut short), as in the game.
+        if (f.animating && d.animating) return;
+        f.animating = d.animating = false;
     } else if (--f.workTimer > 0) {
         return;
     } else {

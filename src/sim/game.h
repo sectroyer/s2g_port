@@ -617,6 +617,9 @@ private:
     // Soldiers in the field may not step onto a node another soldier stands
     // on (but their opponent's); see tick().
     bool soldierMayEnter(Figure& f, NodePos q, std::unordered_set<int>& soldierAt);
+    // Enemy carriers (and donkeys) on node `q` leave their road, lost (the
+    // game's rule where soldiers walk and fight).
+    void throwOffEnemyCarriers(NodePos q, int player);
     // Military (game_military.cpp).
     void requestSoldiers();
     void soldierArrived(Building& b, int job);
