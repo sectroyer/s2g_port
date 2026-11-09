@@ -955,11 +955,34 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         MESSAGE("zones differing:" << m.str());
     }
     sites("start");
+    std::vector<std::pair<s2::NodePos, int>> trackedFields;
+    if (std::getenv("S2_COMPARE_GROWTH"))
+        for (int y = 0; y < ga.world().height(); ++y)
+            for (int x = 0; x < ga.world().width(); ++x)
+                if (const s2::u16 o = ga.world().object({x, y}); (o & 0xFC00) == 0xD000 && ga.world().owner({x, y}) == 0) trackedFields.push_back({{x, y}, o & 7});
     std::map<std::string, int> noticeCount;
     long farmStarts = 0, farmIdle = 0, farmOut = 0, farmWait = 0, farmFlagFull = 0;
     std::vector<bool> wasWaiting(ga.buildings().size() + 1000, false);
+    const std::uint64_t startTick = ga.currentTick();
     while (ga.currentTick() < until) {
         ga.tick();
+        if (!trackedFields.empty() && (ga.currentTick() - startTick == 800 || ga.currentTick() - startTick == 1600)) {
+            std::ostringstream m;
+            for (const auto& [p, st] : trackedFields) {
+                const s2::u16 o = ga.world().object(p);
+                m << " " << st << "->" << ((o & 0xFC00) == 0xD000 ? std::to_string(o & 7) : (o & 0xFF00) == 0xD600 ? std::string("stubble") : std::string("x") + std::to_string(o >> 8));
+            }
+            MESSAGE("after " << ga.currentTick() - startTick << " steps:" << m.str());
+            for (const auto& [p, st] : trackedFields)
+                if (st == 3 && (ga.world().object(p) & 7) == 3) {
+                    std::ostringstream q;
+                    q << "ripe at " << p.x << "," << p.y << ":";
+                    for (const s2::Building& bl : ga.buildings())
+                        if (bl.used && bl.type == 6 && std::abs(bl.pos[0] - p.x) <= 4 && std::abs(bl.pos[1] - p.y) <= 4)
+                            q << " farm " << bl.pos[0] << "," << bl.pos[1] << " p" << bl.player << (bl.finished ? "" : " site") << (bl.workerHome ? " home" : "") << (bl.waiting ? " waiting" : "") << (bl.workerRequested ? " requested" : "");
+                    MESSAGE(q.str());
+                }
+        }
         if (std::getenv("S2_COMPARE_CARRIERS") && ga.currentTick() % 500 == 0) {
             int lost = 0, total = 0;
             for (std::size_t r = 0; r < ga.network().roadCount(); ++r)
@@ -969,6 +992,25 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
                 }
             MESSAGE("tick " << ga.currentTick() << ": roads served but without a carrier " << lost << " of " << total);
         }
+        if (std::getenv("S2_COMPARE_FARM1") && ga.currentTick() % 48 == 46)
+            for (const s2::Building& bl : ga.buildings())
+                if (bl.used && bl.type == 6 && bl.pos[0] == 45 && bl.pos[1] == 33) {
+                    int sowable = 0, ripe = 0;
+                    const s2::World& w = ga.world();
+                    s2::NodePos n{45, 33};
+                    for (int r = 1; r <= 2; ++r) {
+                        n = w.neighbour(n, s2::Dir::NorthWest);
+                        for (int d = 0; d < 6; ++d)
+                            for (int k = 0; k < r; ++k) {
+                                n = w.neighbour(n, static_cast<s2::Dir>(d));
+                                sowable += (w.quality(n) & 8) == 0;
+                                ripe += (w.object(n) & 0xFC07) == 0xD003;
+                            }
+                    }
+                    if (ga.currentTick() < 90000)
+                        MESSAGE("t" << ga.currentTick() << " farm 45,33 home " << bl.workerHome << " waiting " << bl.waiting << " count " << bl.waitCount << " sowable " << sowable << " ripe " << ripe
+                                    << " out " << int(bl.outputs[0]) << " stopped " << bl.stopped);
+                }
         if (std::getenv("S2_COMPARE_FARMS"))
             for (std::size_t i = 0; i < ga.buildings().size() && i < wasWaiting.size(); ++i) {
                 const s2::Building& bl = ga.buildings()[i];
@@ -1067,6 +1109,7 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
             for (int y = 0; y < g.world().height(); ++y)
                 for (int x = 0; x < g.world().width(); ++x) {
                     const s2::u16 o = g.world().object({x, y});
+                    if ((o & 0xFC00) == 0xD000 && g.world().owner({x, y}) == 0) ++c["p0 field " + std::to_string(o & 7)];
                     if ((o & 0xFC00) == 0xD000) ++c["field " + std::to_string(o & 7)];
                     else if ((o & 0xFF00) == 0xD600) ++c["stubble"];
                     else if ((o & 0xFC00) == 0xC400) ++c["tree " + std::to_string((o >> 4) & 3)];
@@ -1231,6 +1274,42 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         };
         for (int sc = 0; sc < 2; ++sc)
             for (int i = 0; i < 2; ++i) MESSAGE("statistics scale " << sc << " sample " << i << ", port:" << sample(ga, sc, i) << " | original:" << sample(gb, sc, i));
+    }
+    if (std::getenv("S2_COMPARE_FARMLAND")) {
+        // Each farm of player 0: what lies within 2 (fields, stubble, trees,
+        // other objects, empty nodes that could be sown), port | original save.
+        auto around = [&](NodePos c, auto objectAt, auto qualityAt) {
+            int fields = 0, stubble = 0, trees = 0, other = 0, sowable = 0, empty = 0;
+            const s2::World& w = ga.world();
+            NodePos n = c;
+            for (int r = 1; r <= 2; ++r) {
+                n = w.neighbour(n, s2::Dir::NorthWest);
+                for (int d = 0; d < 6; ++d)
+                    for (int k = 0; k < r; ++k) {
+                        n = w.neighbour(n, static_cast<s2::Dir>(d));
+                        const int o = objectAt(n);
+                        if ((o & 0xFC00) == 0xD000) ++fields;
+                        else if ((o & 0xFC00) == 0xD400) ++stubble;
+                        else if ((o & 0xFC00) == 0xC400) ++trees;
+                        else if (o) ++other;
+                        else ++empty;
+                        if ((qualityAt(n) & 8) == 0) ++sowable;
+                    }
+            }
+            std::ostringstream o;
+            o << fields << "f " << stubble << "s " << trees << "t " << other << "o " << empty << "e " << sowable << "sow";
+            return o.str();
+        };
+        std::ostringstream m;
+        for (const s2::Building& bl : gb.buildings())
+            if (bl.used && bl.player == 0 && bl.type == 6 && bl.finished) {
+                const NodePos c{bl.pos[0], bl.pos[1]};
+                m << "\n farm " << c.x << "," << c.y << "  port "
+                  << around(c, [&](NodePos n) { return int(ga.world().object(n)); }, [&](NodePos n) { return int(ga.world().quality(n)); }) << "  | original "
+                  << around(c, [&](NodePos n) { return sb.world.at(s2::OriginalWorld::ObjectType, n.x, n.y) << 8 | sb.world.at(s2::OriginalWorld::ObjectIndex, n.x, n.y); },
+                            [&](NodePos n) { return int(sb.world.at(s2::OriginalWorld::BuildQuality, n.x, n.y)); });
+            }
+        MESSAGE("player 0 farms' surroundings:" << m.str());
     }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {

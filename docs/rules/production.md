@@ -41,7 +41,10 @@ is updated:
 
 ## End of a cycle
 
-- Types 0–4 and 6 do nothing: their worker brings the product.
+- Types 0–4 and 6 do nothing: their worker brings the product, and puts it
+  down at the building's flag as he comes past it on the way in (a new ware
+  that looks for its destination; with the flag full it is lost). It never
+  goes into the building's output slots.
 - Metalworks 13: a tool (wares 16–27), picked at random with weights from
   the player's tool settings (see [economy.md](economy.md)). With every
   weight at 0 it makes nothing.

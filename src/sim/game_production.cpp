@@ -948,15 +948,10 @@ void Game::workerReady(u16 id, Figure& f) {
             return;
         }
         case FigureState::Returning: {
+            // He puts his product down at the flag as he comes past it (the
+            // game's: a full flag and it is lost), and goes in.
             int product = workProduct(work);
-            if (product != 0xFF) {
-                for (u8& slot : b.outputs)
-                    if (slot == 0xFF) {
-                        slot = static_cast<u8>(product);
-                        countProduced(b.player, product);
-                        break;
-                    }
-            }
+            if (product != 0xFF && newWare(b.player, product, b.flag, kNone)) countProduced(b.player, product);
             b.workerHome = true;
             f = Figure{};
             return;
