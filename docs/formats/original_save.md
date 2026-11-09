@@ -220,8 +220,8 @@ Player block (10053 bytes): statistics, stock totals and more:
 | offset | meaning |
 |---|---|
 | +0x40 | u16 per building type: how many |
-| +0x104 | u16 per job: the people (a running count, which can drift from what there really is) |
-| +0x142 | u32 the land (a running count kept by the territory changes; it drifts from the nodes owned, and it is what the statistics, the missions' land goals and the computer players go by) |
+| +0x104 | u16 per job: the people (a running count) |
+| +0x142 | u32 the land: a running count kept by the territory changes (within a few nodes of the land owned) |
 | +342 | the statistics: 4 time spans × 40 samples × 60 bytes, newest first. A sample: 14 × u16 the wares made per transport group, then u32 land, buildings, inhabitants, merchandise, military, gold, productivity, kills |
 | +9942 | u8 per building type: its productivity (worked out every 400 steps) |
 | +9974 | the 7 military settings (recruits, defence strength, defenders, attackers, occupation inland, centre, border; 0–100 each) |
@@ -340,6 +340,9 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
   events' counts and the events being watched are the save's;
 - the computer players go on with their plans: their job lists, planners
   and jobs (flags, buildings and military records by the port's numbers);
+- a building's owner is its flag's owner, as the game has it (a building
+  taken over can keep its first owner's flag, land and military record;
+  only its byte +3 names the new one);
 - buildings keep their owner, finished state, worker, claim order, the
   headquarters' reserve, stocks and soldiers; sites keep the materials built
   in and lying there (materials on their way are ordered again);

@@ -29,6 +29,10 @@ The building records are imported from the player's S2.EXE ([../formats/exe_tabl
 
 ## Spreading
 
+Land never spreads across the map's edges: the game's cursor marks a step
+over an edge, and such nodes are skipped (the map itself wraps for
+walking and drawing).
+
 A building's node starts with strength = radius. From a node of the
 player with strength `s >= 2`, each neighbour that is not excluded (bit 7)
 and is unowned, or holds less than `s - 1`, gets owner = player and

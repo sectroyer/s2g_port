@@ -7,13 +7,31 @@ namespace s2 {
 
 namespace {
 
+// A step without wrapping round the map (odd rows shifted half a node to
+// the right): land does not spread across the map's edges, as in the game
+// (its cursor marks a step across an edge, and such nodes are skipped).
+NodePos step(NodePos p, Dir d) {
+    const bool odd = (p.y & 1) != 0;
+    switch (d) {
+        case Dir::East: return {p.x + 1, p.y};
+        case Dir::West: return {p.x - 1, p.y};
+        case Dir::SouthEast: return {p.x + (odd ? 1 : 0), p.y + 1};
+        case Dir::SouthWest: return {p.x - (odd ? 0 : 1), p.y + 1};
+        case Dir::NorthWest: return {p.x - (odd ? 0 : 1), p.y - 1};
+        case Dir::NorthEast: return {p.x + (odd ? 1 : 0), p.y - 1};
+    }
+    return p;
+}
+bool inside(const World& w, NodePos p) { return p.x >= 0 && p.y >= 0 && p.x < w.width() && p.y < w.height(); }
+
 // Spreads from one node to its six neighbours (the game's per-node step).
 void spreadFrom(World& w, NodePos p, int player) {
-    if (w.owner(p) != player) return;
+    if (!inside(w, p) || w.owner(p) != player) return;
     int strength = w.influence(p) & 0x0F;
     if (strength < 2) return;
     for (int d = 0; d < kDirections; ++d) {
-        NodePos n = w.neighbour(p, static_cast<Dir>(d));
+        NodePos n = step(p, static_cast<Dir>(d));
+        if (!inside(w, n)) continue;
         if (w.influence(n) & 0x80) continue;
         u8 owner = w.owner(n);
         int s = w.influence(n) & 0x0F;
@@ -28,11 +46,11 @@ void spreadFrom(World& w, NodePos p, int player) {
 template <typename F>
 void forRing(const World& w, NodePos p, int r, F&& f) {
     NodePos c = p;
-    for (int i = 0; i < r; ++i) c = w.neighbour(c, Dir::NorthWest);
+    for (int i = 0; i < r; ++i) c = step(c, Dir::NorthWest);
     for (int d = 0; d < kDirections; ++d)
         for (int k = 0; k < r; ++k) {
-            f(c);
-            c = w.neighbour(c, static_cast<Dir>(d));
+            if (inside(w, c)) f(c);
+            c = step(c, static_cast<Dir>(d));
         }
 }
 

@@ -117,7 +117,10 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (fl == flagOf.end() || ob.type >= kBuildingTypes) continue;
         const NodePos pos = world_.neighbour(network_.flag(fl->second)->pos, Dir::NorthWest);
         const bool finished = (ob.status & 256) != 0;
-        auto id = addBuilding(ob.owner, pos, ob.type, finished);
+        // The game goes by the owner of a building's flag (its byte +3 can
+        // differ: a building taken over keeps its first owner's flag and land).
+        const int owner = network_.flag(fl->second)->player;
+        auto id = addBuilding(owner, pos, ob.type, finished);
         if (!id) continue;
         buildingOf[ob.index] = *id;
         Building& b = buildings_[*id];
@@ -157,12 +160,12 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             // Status bit 4: its builder is at work there (as a figure he is not
             // in the save's list of walkers); he goes on where he is.
             if (ob.status & 4) {
-                b.builder = figures_.spawn(ob.owner, FigureJob::Builder, FigureState::Building, pos, {});
+                b.builder = figures_.spawn(owner, FigureJob::Builder, FigureState::Building, pos, {});
                 Figure& f = figures_.at(b.builder);
                 f.building = *id;
                 f.offX = f.offY = 0, f.spot = 0xFF;
                 b.builderPresent = true;
-                const std::size_t rec = static_cast<std::size_t>(((nations_[static_cast<std::size_t>(ob.owner % 8)] & 3) * 32 + ob.type % 32) * 36);
+                const std::size_t rec = static_cast<std::size_t>(((nations_[static_cast<std::size_t>(owner % 8)] & 3) * 32 + ob.type % 32) * 36);
                 b.builderSpot = static_cast<u8>(std::min<int>(5, exeTableU8(ExeTable::BuildingSpots, rec + 17)));
                 // With its builder there the rest of its materials is ordered (as when he is sent).
                 for (int k = 0; k < 2; ++k)
@@ -183,7 +186,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             // at work is not carried over as a figure, so it is taken as inside.
             b.workerHome = true;
         }
-        if (ob.type == kBuildingHeadquarters) headquarters_.push_back({ob.owner, pos});
+        if (ob.type == kBuildingHeadquarters) headquarters_.push_back({owner, pos});
     }
     claimCounter_ = t.claimCounter;
 

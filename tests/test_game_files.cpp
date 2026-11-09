@@ -895,6 +895,22 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         return std::to_string(z[0]) + " inland " + std::to_string(z[1]) + " centre " + std::to_string(z[2]) + " border";
     };
     s2::Game g0(sa, 1);
+    if (std::getenv("S2_COMPARE_LAND")) {
+        // The land as the port works it out on loading, against the save's own.
+        std::map<std::string, int> diff;
+        std::ostringstream ex;
+        int shown = 0;
+        for (int y = 0; y < g0.world().height(); ++y)
+            for (int x = 0; x < g0.world().width(); ++x) {
+                const int a = sa.world.at(s2::OriginalWorld::Owner, x, y) & 7, b = g0.world().owner({x, y});
+                if (a == b) continue;
+                ++diff["save " + std::to_string(a) + " port " + std::to_string(b)];
+                if (shown++ < 25) ex << " " << x << "," << y << "(" << a << "/" << b << " infl " << int(sa.world.at(s2::OriginalWorld::Influence, x, y)) << ")";
+            }
+        std::ostringstream m;
+        for (const auto& [k, v] : diff) m << " [" << k << ": " << v << "]";
+        MESSAGE("land differences on loading:" << m.str() << "\n" << ex.str());
+    }
     if (std::getenv("S2_COMPARE_BQ")) {
         // The building-quality layer as the original saved it against the port's.
         std::map<std::string, int> diff;
