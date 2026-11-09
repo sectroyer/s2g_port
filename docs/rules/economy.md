@@ -105,6 +105,8 @@ when a dispatch round finds a donkey road without one.
   The 20 highest (of equals, the earlier) are tried, each by the cheapest
   storehouse to reach within 250 that has the ware. A request that cannot
   be served loses 40 (at least 0), so others get their turn.
+- Every request (wares and people) is served only from a storehouse within
+  a road cost of 250.
 - **People are requested in the same table:** a building without its
   worker asks for one (priority 50); the request competes with the ware
   requests for the 20 places. It is served by the cheapest storehouse to

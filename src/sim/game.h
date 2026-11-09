@@ -488,6 +488,8 @@ public:
 
     // Job requests (builders, workers, donkeys) are handled every 16 steps.
     static constexpr int kDispatchPeriod = 16;
+    // Requests are served from storehouses within this road cost (the game's 250).
+    static constexpr int kRequestReach = 250;
     // Production buildings decide every 48 steps (the game's period).
     static constexpr int kProductionPeriod = 48;
     // Outside work durations, in steps (see docs/rules/production.md).

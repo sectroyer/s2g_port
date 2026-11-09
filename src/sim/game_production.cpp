@@ -155,7 +155,7 @@ bool Game::servePerson(const WareRequest& r) {
         if (st.stock.people[static_cast<std::size_t>(job)] > 0) return true;
         bool hasTool = tool == 0xFF || (tool < kWareTypes && st.stock.wares[static_cast<std::size_t>(tool)] > 0);
         return hasTool && st.stock.people[kJobHelper] > 0;
-    });
+    }, kRequestReach);
     if (storeId == kNone) {
         notePersonOverseas(b.player, b.flag, job);
         return false;
@@ -478,7 +478,7 @@ void Game::serveRequests() {
             served[i] = true;
             continue;
         }
-        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0 && (!own || &st != &b); });
+        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) { return st.stock.wares[r.ware] > 0 && (!own || &st != &b); }, kRequestReach);
         Building* store = storeId == kNone ? nullptr : &buildings_[storeId];
         if (store && (r.ware == kWareBoards || r.ware == kWareStones) && emergencyHolds(r.building, r.ware, store->stock.wares[r.ware])) store = nullptr;
         if (store && newWare(b.player, r.ware, store->flag, r.building)) {

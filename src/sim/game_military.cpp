@@ -120,7 +120,7 @@ bool Game::serveSoldier(const WareRequest& r) {
         for (int k = 0; k < kSoldierRanks; ++k)
             if (st.stock.people[static_cast<std::size_t>(kFirstSoldierJob + k)] > 0) return true;
         return false;
-    });
+    }, kRequestReach);
     if (storeId == kNone) {
         notePersonOverseas(b.player, b.flag, kFirstSoldierJob);
         return false;

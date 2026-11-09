@@ -289,7 +289,7 @@ bool Game::serveBuilder(const WareRequest& r) {
     const std::size_t si = r.building;
     u16 storeId = nearestStorehouse(site.player, site.flag, [](const Building& st) {
         return st.stock.people[kJobBuilder] > 0 || (st.stock.people[kJobHelper] > 0 && st.stock.wares[20] > 0);
-    });
+    }, kRequestReach);
     if (storeId == kNone) {
         notePersonOverseas(site.player, site.flag, kJobBuilder);
         return false;
@@ -328,7 +328,7 @@ bool Game::serveRoad(const WareRequest& q) {
     if (!start) return true;
     if (q.job == 29) {
         if (r->type != RoadType::Donkey || r->donkey != kNone || r->donkeyOnTheWay) return true;
-        u16 storeId = nearestStorehouse(start->player, r->startFlag, [](const Building& st) { return st.stock.people[29] > 0; });
+        u16 storeId = nearestStorehouse(start->player, r->startFlag, [](const Building& st) { return st.stock.people[29] > 0; }, kRequestReach);
         if (storeId == kNone) return false;
         Building* store = &buildings_[storeId];
         const Flag* storeFlag = network_.flag(store->flag);
@@ -354,7 +354,7 @@ bool Game::sendRoadCarrier(u16 roadId) {
     constexpr std::size_t kBoat = 30;
     u16 storeId = nearestStorehouse(start->player, r->startFlag, [&](const Building& st) {
         return st.stock.people[kJobHelper] > 0 && (!sea || st.stock.wares[kBoat] > 0);
-    });
+    }, kRequestReach);
     if (storeId == kNone) return false;
     Building& b = buildings_[storeId];
     const Flag* storeFlag = network_.flag(b.flag);
