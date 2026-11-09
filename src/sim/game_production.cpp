@@ -277,10 +277,11 @@ void Game::requestInputs() {
         if (!b.used || !b.finished || isStorehouse(b)) continue;
         const BuildingTypeInfo& info = buildingType(b.type);
         if (info.category() == 2) continue;
-        if (info.military() ? !b.occupied : (!b.workerHome && !b.workerRequested)) continue;
+        // (Whether its worker or soldiers are there does not matter to the game.)
         if (b.stopped) continue;  // production (or a military building's coins) stopped
+        if (b.type >= 18 && b.type <= 21 && b.exhausted) continue;  // an exhausted mine
         if (info.military()) {
-            // Nothing but generals inside: no coins asked for.
+            // Nothing but generals inside: no coins asked for (an empty one asks).
             std::size_t lowest = 0;
             while (lowest < b.soldiers.size() && b.soldiers[lowest] == 0) ++lowest;
             if (lowest + 1 == b.soldiers.size()) continue;
