@@ -5,7 +5,9 @@
 //   s2dump [--game-dir DIR] info   <game-relative path>
 //   s2dump [--game-dir DIR] export <game-relative path> <out dir> [--palette <rel path>]
 //   s2dump [--game-dir DIR] export-all <out dir>
+//   s2dump [--game-dir DIR] ios-folder <out dir>
 
+#include "audio/cd_music.h"
 #include "core/config.h"
 #include "core/text_encoding.h"
 #include "core/vfs.h"
@@ -343,6 +345,33 @@ int cmdVerify(const Context& ctx) {
     return failed == 0 ? 0 : 1;
 }
 
+// The game folder to copy onto an iPad (or any device without the CD image):
+// only what the port reads, and the CD's music already converted (music/).
+int cmdIosFolder(const Context& ctx, const fs::path& out) {
+    static const char* const kNeeded[] = {"s2.exe", "data", "gfx", "video", "worlds", "readme.txt"};
+    fs::create_directories(out);
+    int copied = 0;
+    for (const auto& e : fs::directory_iterator(ctx.vfs.root())) {
+        const std::string name = toLowerAscii(e.path().filename().string());
+        if (std::find(std::begin(kNeeded), std::end(kNeeded), name) == std::end(kNeeded)) continue;
+        fs::copy(e.path(), out / e.path().filename(),
+                 fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        std::printf("copied %s\n", e.path().filename().string().c_str());
+        ++copied;
+    }
+    if (copied == 0) {
+        std::fprintf(stderr, "nothing to copy\n");
+        return 1;
+    }
+    std::printf("converting the CD's music (takes a minute)...\n");
+    if (importCdMusic(ctx.vfs.root(), out / "music"))
+        std::printf("music: %zu tracks\n", importedCdTracks(out / "music").size());
+    else
+        std::printf("no CD image in the game folder: the game plays its MIDI songs\n");
+    std::printf("done: copy the contents of %s to the app's files\n", out.string().c_str());
+    return 0;
+}
+
 int usage() {
     std::fprintf(stderr,
                  "usage: s2dump [--game-dir DIR] <command>\n"
@@ -350,6 +379,8 @@ int usage() {
                  "  info <path>                    describe one file (game-relative path)\n"
                  "  export <path> <outdir>         export one file to PNG/WAV/TXT\n"
                  "  export-all <outdir>            export everything\n"
+                 "  ios-folder <outdir>            the game's files and converted CD music, ready\n"
+                 "                                 to copy onto an iPad\n"
                  "options: --palette <path>        palette for images without one (default %s)\n",
                  kDefaultPalette);
     return 2;
@@ -396,6 +427,7 @@ int main(int argc, char** argv) {
             std::printf("exported %d entries\n", n);
             return 0;
         }
+        if (cmd == "ios-folder" && args.size() == 2) return cmdIosFolder(ctx, args[1]);
         if (cmd == "export-all" && args.size() == 2) {
             int total = 0;
             for (const auto& rel : allGameFiles(ctx.vfs.root())) {

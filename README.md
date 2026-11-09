@@ -80,7 +80,8 @@ with DATA and GFX) onto S2G_Port. The app finds it there on its next start.
 
 The whole way to a running iPad, step by step (the home screen icon made from
 your game files with `tools/ios_icon.sh`, Xcode's support files for iOS 12,
-signing with a free Apple ID, copying the game, renewing after 7 days), is in
+signing with a free Apple ID, copying the game with its music prepared by
+`s2dump ios-folder`, renewing after 7 days), is in
 [docs/ios.md](docs/ios.md).
 
 ## Pointing the port at your game
@@ -179,6 +180,7 @@ build/tools/s2dump verify                    # parse every asset file
 build/tools/s2dump info DATA/MAPBOBS.LST     # describe one file
 build/tools/s2dump export DATA/IO/IO.IDX out # export to PNG/WAV/TXT
 build/tools/s2dump export-all out
+build/tools/s2dump ios-folder ios-game          # game files + converted CD music for an iPad
 build/tools/s2cdmusic /path/to/game music   # the CD's music into MP3 files
 ```
 

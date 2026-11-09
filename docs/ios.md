@@ -99,12 +99,21 @@ Xcode makes the certificate and the profile by itself.
 ## 9. The game's files
 
 The app has no game files of its own; it shows a message until they are there.
+First make a folder with only what the port needs, and the CD's music already
+converted to MP3 (the iPad cannot read the CD image itself):
+
+```sh
+s2dump --game-dir <your game folder> ios-folder ios/game
+```
+
+(`s2dump` is built with the macOS version, in `<build>/tools/`.) Without a CD
+image in the game folder there is no `music` folder, and the game plays its
+MIDI songs.
 
 1. Finder, the iPad in the sidebar, the **Files** tab.
-2. Drop the contents of your game folder (the one with `DATA` and `GFX`, the
-   folder itself works too) onto **S2G_Port**. The GOG CD image
-   (`SETTLERS2.gog`) is not needed and can be left out.
-3. Start the app again.
+2. Drag the contents of `ios/game` (`Data`, `Gfx`, `music`, `S2.exe`, `Video`,
+   `Worlds`, ...) onto **S2G_Port**.
+3. Close the app on the iPad (app switcher) and start it again.
 
 ## 10. After 7 days
 

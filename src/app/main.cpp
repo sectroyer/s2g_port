@@ -958,7 +958,10 @@ s2::fs::path cdMusicDir() { return s2::fs::path(userFile("music")); }
 bool loadCdPlayer(App& app) {
     std::vector<std::string> files;
     app.cdTracks.clear();
-    for (const auto& f : s2::importedCdTracks(cdMusicDir())) {
+    auto tracks = s2::importedCdTracks(cdMusicDir());
+    // Or converted beforehand next to the game's files (s2dump ios-folder), for devices without the CD image.
+    if (tracks.empty() && app.vfs) tracks = s2::importedCdTracks(app.vfs->root() / "music");
+    for (const auto& f : tracks) {
         files.push_back(f.string());
         app.cdTracks.push_back(std::atoi(f.stem().string().c_str() + 5));  // "trackNN"
     }
