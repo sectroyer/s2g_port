@@ -220,6 +220,8 @@ Player block (10053 bytes): statistics, stock totals and more:
 | offset | meaning |
 |---|---|
 | +0x40 | u16 per building type: how many |
+| +0x104 | u16 per job: the people (a running count, which can drift from what there really is) |
+| +0x142 | u32 the land (a running count kept by the territory changes; it drifts from the nodes owned, and it is what the statistics, the missions' land goals and the computer players go by) |
 | +342 | the statistics: 4 time spans × 40 samples × 60 bytes, newest first. A sample: 14 × u16 the wares made per transport group, then u32 land, buildings, inhabitants, merchandise, military, gold, productivity, kills |
 | +9942 | u8 per building type: its productivity (worked out every 400 steps) |
 | +9974 | the 7 military settings (recruits, defence strength, defenders, attackers, occupation inland, centre, border; 0–100 each) |
@@ -330,6 +332,8 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
   stops for good only when its search finds nothing at all;
 - every road gets its carrier, and a donkey road its donkey too (the
   figures walking the roads are not carried over);
+- the statistics go on from the save's samples (all four time spans), with
+  the wares made since the last sample, the coins and the enemies defeated;
 - a game saved during a chapter of the campaign goes on with that chapter:
   the chapter is found by its events still to come, the events that
   happened count as done (their buildings stay allowed), and the end

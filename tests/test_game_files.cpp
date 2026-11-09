@@ -1205,6 +1205,17 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         auto counts = [](const std::map<int, int>& v) { std::ostringstream o; for (auto [k, x] : v) o << " " << k << ":" << x; return o.str(); };
         MESSAGE("watched events, port:" << list(wa) << "\n  original:" << list(wb) << "\nend events' counts, port:" << counts(ca) << "\n  original:" << counts(cb));
     }
+    {
+        // The newest statistics samples (scale 0 and 1), player 0: land,
+        // buildings, inhabitants, merchandise, military, gold, productivity, kills.
+        auto sample = [](const s2::Game& g, int sc, int i) {
+            std::ostringstream o;
+            for (auto v : g.statistics(0).history[static_cast<std::size_t>(sc)][static_cast<std::size_t>(i)].value) o << " " << v;
+            return o.str();
+        };
+        for (int sc = 0; sc < 2; ++sc)
+            for (int i = 0; i < 2; ++i) MESSAGE("statistics scale " << sc << " sample " << i << ", port:" << sample(ga, sc, i) << " | original:" << sample(gb, sc, i));
+    }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {
         std::array<int, 32> done{}, sites{}, prodSum{}, prodN{};

@@ -330,6 +330,29 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     updateBuildQualityAll(world_);
     computeSeas();
 
+    // The statistics (player block +342: 4 time spans x 40 samples of 60
+    // bytes, newest first), the wares made since the last sample, the coins
+    // ever had and the enemy soldiers defeated.
+    for (std::size_t p = 0; p < 8 && p < stats_.size(); ++p) {
+        const Bytes& blk = t.playerBlocks[p];
+        if (blk.size() < 10051) continue;
+        auto u16at = [&](std::size_t o) { return static_cast<u16>(blk[o] | blk[o + 1] << 8); };
+        auto u32at = [&](std::size_t o) { return static_cast<u32>(blk[o] | blk[o + 1] << 8 | blk[o + 2] << 16 | static_cast<u32>(blk[o + 3]) << 24); };
+        PlayerStatistics& st = stats_[p];
+        for (std::size_t sc = 0; sc < static_cast<std::size_t>(kStatScales); ++sc) {
+            for (std::size_t i = 0; i < static_cast<std::size_t>(kStatSamples); ++i) {
+                const std::size_t o = 342 + (sc * kStatSamples + i) * 60;
+                StatSample& smp = st.history[sc][i];
+                for (std::size_t k = 0; k < smp.produced.size(); ++k) smp.produced[k] = u16at(o + 2 * k);
+                for (std::size_t k = 0; k < smp.value.size(); ++k) smp.value[k] = u32at(o + 28 + 4 * k);
+            }
+            st.samples[sc] = static_cast<u16>(std::min<std::uint64_t>(kStatSamples, save.control.time / static_cast<std::uint64_t>(kStatPeriod[sc]) + 1));
+        }
+        for (std::size_t k = 0; k < st.producedSince.size(); ++k) st.producedSince[k] = u16at(9981 + 2 * k);
+        st.gold = u32at(10043);
+        st.kills = u32at(10047);
+    }
+
     // The computer players' plans.
     auto mapped = [](const std::unordered_map<u16, u16>& m, u32 v, int none) {
         auto it = m.find(static_cast<u16>(v));
