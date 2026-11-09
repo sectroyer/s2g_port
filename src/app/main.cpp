@@ -771,18 +771,20 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->openAction) {
         // A free node near the first headquarters.
         s2::NodePos hq{cx, cy};
+        // At the pointer, if one is given (else at the top left).
+        const float ax = opts->pointer ? opts->pointer->x : 40, ay = opts->pointer ? opts->pointer->y : 40;
         for (const auto& h : app->game->headquarters())
             if (h.player == 0) hq = h.pos;
         if (opts->openActionFlag)
             for (const s2::Building& b : app->game->buildings())
                 if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters && app->game->network().flag(b.flag))
-                    app->action.open(*app->game, 0, app->game->network().flag(b.flag)->pos, 40, 40);
+                    app->action.open(*app->game, 0, app->game->network().flag(b.flag)->pos, ax, ay);
         for (int r = 2; r < 8 && !app->action.isOpen(); ++r)
             for (int d = 0; d < 6 && !app->action.isOpen(); ++d) {
                 s2::NodePos n = app->game->world().wrap(hq.x + (d % 3 - 1) * r, hq.y + (d / 3 == 0 ? r : -r));
-                app->action.open(*app->game, 0, n, 40, 40);
+                app->action.open(*app->game, 0, n, ax, ay);
             }
-        app->action.hover(70, 75);  // over the first button: its name in the title
+        if (!opts->pointer) app->action.hover(70, 75);  // over the first button: its name in the title
     }
     // Music: the game's songs (DATA/SOUNDDAT/SNG/SNG_0001.DAT ...), one after another.
     if (opts->music && !app->screenshotPath) {
@@ -2396,7 +2398,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         if (app->speed > 1) app->ui->ioSprite(kMarkFast, x, 20), x -= 36;
         if (app->view->zoom() >= 1.5f * SDL_GetWindowPixelDensity(app->window)) app->ui->ioSprite(36, x, 20);
     }
-    app->action.setScreen(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    app->action.setScreen(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale() - app->menu.height());
     app->action.draw(*app->ui, nation, &app->names, &app->texts);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
     app->menu.setTexts(&app->texts);

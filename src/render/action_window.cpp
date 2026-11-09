@@ -57,6 +57,7 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
         // Not the player's land: only the display options.
         tabs_.push_back(Tab::Display);
         frame_ = {x, y, 200, 0};
+    dx = dy = movedX_ = movedY_ = 0;
         open_ = true;
         layout();
         return;
@@ -94,7 +95,8 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     }
     if (!game.network().flagAt(node) && (here & 0xC000) != kObjectBuilding && nodeHasRoad(w, node)) tabs_.push_back(Tab::CutRoad);
     tabs_.push_back(Tab::Display);  // always: the display options
-    frame_ = {x, y, 200, 0};  // a pop-up where it was asked for: not moved
+    frame_ = {x, y, 200, 0};
+    dx = dy = movedX_ = movedY_ = 0;  // a pop-up where it was asked for
     open_ = true;
     layout();
 }
@@ -106,6 +108,7 @@ void ActionWindow::openAttack(const Game& game, int player, NodePos target, floa
     count_ = 1, strong_ = true;
     tabs_ = {Tab::Attack, Tab::Display};
     frame_ = {x, y, 200, 0};
+    dx = dy = movedX_ = movedY_ = 0;
     open_ = true;
     layout();
 }
@@ -120,6 +123,7 @@ void ActionWindow::openRoadEnd(const Game& game, int player, NodePos end, float 
     flagChoices_.push_back(-31);
     tabs_ = {Tab::RoadEnd};
     frame_ = {x, y, 200, 0};
+    dx = dy = movedX_ = movedY_ = 0;
     open_ = true;
     layout();
 }
@@ -193,10 +197,13 @@ void ActionWindow::keepOnScreen() {
     if (screenW_ <= 0 || screenH_ <= 0) return;
     const float x = std::max(0.0f, std::min(frame_.x, screenW_ - frame_.w));
     const float y = std::max(0.0f, std::min(frame_.y, screenH_ - frame_.h));
-    const float dx = x - frame_.x, dy = y - frame_.y;
-    if (dx == 0 && dy == 0) return;
-    frame_.x = x, frame_.y = y;
-    for (Choice& c : choices_) c.r.x += dx, c.r.y += dy;
+    moveBy(x - frame_.x, y - frame_.y);
+}
+
+void ActionWindow::moveBy(float mx, float my) {
+    if (mx == 0 && my == 0) return;
+    frame_.x += mx, frame_.y += my;
+    for (Choice& c : choices_) c.r.x += mx, c.r.y += my;
 }
 
 void ActionWindow::hover(float x, float y) {
@@ -270,7 +277,11 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
 
 void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const TextArchive* texts) {
     if (!open_) return;
-    ui.window(frame_, textOf(texts, kTitle));
+    // Dragged by its title bar (the drag's offset is kept in dx, dy).
+    moveBy(dx - movedX_, dy - movedY_);
+    movedX_ = dx, movedY_ = dy;
+    keepOnScreen();
+    ui.window(frame_, textOf(texts, kTitle), this);
     // A row of tabs as the game draws them: the tabs red, the rest of the row
     // filled (IO.DAT 3), a green strip over them and the chosen tab, green, on top.
     auto row = [&](float y, std::size_t count, std::size_t chosen, auto icon, auto tip) {

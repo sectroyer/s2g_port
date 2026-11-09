@@ -21,6 +21,8 @@ public:
 
     // Drawn this much larger than the rest of the interface (touch screens).
     void setZoom(float k) { zoom_ = k; }
+    // Its height in UI pixels (pop-up windows stay above it).
+    float height() const { return kH * zoom_; }
     // Screen size in UI pixels.
     void draw(Ui& ui, float screenW, float screenH);
     std::optional<Action> click(float x, float y, float screenW, float screenH) const;

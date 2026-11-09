@@ -15,7 +15,7 @@ namespace s2 {
 // player's flag (build a road, remove it, a geologist, a scout), dig up the
 // road, the display options (on any node). Clicking a choice gives the
 // command.
-class ActionWindow {
+class ActionWindow : public Movable {
 public:
     void open(const Game& game, int player, NodePos node, float x, float y);
     // On an enemy's military building, headquarters or harbour: the attack tab
@@ -56,6 +56,8 @@ private:
     };
     void layout();
     void keepOnScreen();
+    void moveBy(float dx, float dy);
+    float movedX_ = 0, movedY_ = 0;  // how much of the title bar's drag is applied
     SDL_FRect tabRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 20, 36, 45}; }
     SDL_FRect sizeRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 65, 36, 45}; }
 

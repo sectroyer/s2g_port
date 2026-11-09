@@ -13,7 +13,6 @@ namespace s2 {
 namespace {
 
 constexpr int kBackGreen = 6, kBackStone = 0, kBackRed = 2;  // the game's menu buttons (IO.DAT pairs)
-constexpr float kButtonH = 22;
 
 // Button ids.
 enum : int {
@@ -669,7 +668,8 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         ui.text(r.x + (r.w - ui.textWidth(t)) / 2, r.y + 4, t);
     }
     for (const Button& bt : layout(sw, sh)) {
-        const bool small = bt.r.h < kButtonH;
+        // The game's smaller buttons (under 20 pixels of its picture) take the small font.
+        const bool small = bt.r.h < 19.5f * std::min(sw / 640.0f, sh / 480.0f);
         const bool isMap = bt.id >= kMapItem || (bt.id >= kMapGroup && bt.id < kMapGroup + 3);
         const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
         // Quitting and going back are red, as in the game.
