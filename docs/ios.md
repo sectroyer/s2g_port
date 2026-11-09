@@ -115,12 +115,63 @@ MIDI songs.
    `Worlds`, ...) onto **S2G_Port**.
 3. Close the app on the iPad (app switcher) and start it again.
 
-## 10. After 7 days
+Or from the command line, together with the app: see the next section.
+
+## 10. Installing from the command line (any iOS version)
+
+Instead of Xcode's Run (steps 6 to 9), `tools/ios_install.sh` installs the app
+and copies the game folder in one go. It needs no download of Xcode's iOS
+platform and works with old iPads as well (Xcode 16 runs apps only on iOS 17
+and newer by itself). It uses libimobiledevice's tools, once:
+
+```sh
+sudo port install ideviceinstaller
+```
+
+Build the signed app (the team id as in step 4; `-allowProvisioningUpdates`
+lets Xcode make or renew the profile):
+
+```sh
+cmake -DS2_IOS_TEAM=<team id> ios/build
+cmake --build ios/build --config Release --target s2g -- -sdk iphoneos -allowProvisioningUpdates
+```
+
+Then, with the device connected by USB, unlocked and trusting the Mac:
+
+```sh
+tools/ios_install.sh ios/build/src/Release-iphoneos/S2G_Port.app ios/game
+```
+
+- Without `ios/game` it only installs (or updates) the app; the files on the
+  device stay.
+- Copying again replaces files of the same name; saved games and settings are
+  kept.
+- With several devices connected, choose one: `-u <UDID>` (list them with
+  `idevice_id -l`).
+- The first start on a device still needs **Trust** in Settings (step 8).
+
+### Another device
+
+A free Apple ID's profile lists the devices the app may run on. For a new
+iPad or iPhone, add it once: connect it, open Xcode's **Devices and
+Simulators** so Xcode registers it (for iOS 12 to 14 with the support files of
+step 5), then build again as above: `-allowProvisioningUpdates` renews the
+profile with the new device. Check that it is listed:
+
+```sh
+security cms -D -i ios/build/src/Release-iphoneos/S2G_Port.app/embedded.mobileprovision | grep -A5 ProvisionedDevices
+```
+
+If the install says `ApplicationVerificationFailed`, the device is not in the
+profile yet. A free Apple ID allows a few devices and 3 apps at a time.
+
+## 11. After 7 days
 
 A free Apple ID signs the app for 7 days; then it no longer opens. It stays
 installed with all its files: the game files, saved games and settings.
-Connect the iPad and press **Run** in Xcode again (step 8); the new copy
-replaces the old one and keeps the files.
+Connect the iPad, build again (a new profile for 7 days) and press **Run** in
+Xcode (step 8) or run `tools/ios_install.sh` with the app only (section 10);
+the new copy replaces the old one and keeps the files.
 
 The files are lost only if the app is deleted on the iPad, or if it is signed
 with another Apple ID or bundle identifier (that is a different app to iOS).
