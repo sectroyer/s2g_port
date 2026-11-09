@@ -103,6 +103,10 @@ when a dispatch round finds a donkey road without one.
   The 20 highest (of equals, the earlier) are tried, each by the cheapest
   storehouse to reach within 250 that has the ware. A request that cannot
   be served loses 40 (at least 0), so others get their turn.
+- **People are requested in the same table:** a building without its
+  worker asks for one (priority 50); the request competes with the ware
+  requests for the 20 places. It is served by the cheapest storehouse to
+  reach that has the worker, or a helper and the job's tool.
 - **Every 80 steps** (step + 3 ≡ 0 mod 80) the game finds a destination for
   every ware that has none (see "Where products go" below).
 

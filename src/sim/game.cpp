@@ -295,7 +295,7 @@ void Game::execute(const Command& c) {
             b.stopped = c.stopped;
             // A military building's coins: what was asked for and not sent yet is called off.
             if (c.stopped && buildingType(b.type).military()) {
-                std::erase_if(g.requests_, [&](const WareRequest& r) { return r.building == id && r.ware == 15; });
+                std::erase_if(g.requests_, [&](const WareRequest& r) { return !r.person() && r.building == id && r.ware == 15; });
                 b.inputsOrdered.fill(0);
             }
         }
@@ -412,6 +412,7 @@ std::uint64_t Game::stateHash() const {
         h.u16v(r.building);
         h.byte(r.ware);
         h.byte(r.priority);
+        h.byte(r.job);
     }
     for (const Ship& sh : ships_) {
         h.byte(static_cast<u8>(sh.used | sh.sailing << 1 | static_cast<int>(sh.mode) << 2));

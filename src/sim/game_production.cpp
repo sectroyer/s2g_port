@@ -128,7 +128,8 @@ void Game::growTrees() {
     }
 }
 
-// Finished buildings with a worker job get one from the storehouse.
+// Finished buildings with a worker job ask for one (a person request, the
+// game's: priority 50, served with the other requests).
 void Game::requestWorkers() {
     for (std::size_t i = 0; i < buildings_.size(); ++i) {
         Building& b = buildings_[i];
@@ -136,37 +137,45 @@ void Game::requestWorkers() {
         const BuildingTypeInfo& info = buildingType(b.type);
         int job = info.workerJob();
         if (info.category() != 1 || job == 0xFF || job >= kJobTypes) continue;
-        const int tool = jobFigure(0, job).tool;
-        u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
-            if (st.stock.people[static_cast<std::size_t>(job)] > 0) return true;
-            bool hasTool = tool == 0xFF || (tool < kWareTypes && st.stock.wares[static_cast<std::size_t>(tool)] > 0);
-            return hasTool && st.stock.people[kJobHelper] > 0;
-        });
-        if (storeId == kNone) {
-            notePersonOverseas(b.player, b.flag, job);
-            continue;
-        }
-        Building* store = &buildings_[storeId];
-        Inventory& stock = store->stock;
-        if (stock.people[static_cast<std::size_t>(job)] <= 0) {
-            // A helper takes the job's tool and becomes the worker.
-            bool hasTool = tool == 0xFF || (tool < kWareTypes && stock.wares[static_cast<std::size_t>(tool)] > 0);
-            if (!hasTool || stock.people[kJobHelper] <= 0) continue;
-            if (tool != 0xFF) --stock.wares[static_cast<std::size_t>(tool)];
-            --stock.people[kJobHelper];
-            ++stock.people[static_cast<std::size_t>(job)];
-        }
-        const Flag* from = network_.flag(store->flag);
-        const Flag* to = network_.flag(b.flag);
-        if (!from || !to) continue;
-        auto path = figures_.pathBetweenFlags(from->pos, to->pos);
-        if (!path) continue;
-        path->push_back(Dir::NorthWest);
-        u16 id = figures_.spawn(b.player, static_cast<FigureJob>(job), FigureState::GoingToWork, from->pos, *path);
-        figures_.at(id).building = static_cast<u16>(i);
-        --store->stock.people[static_cast<std::size_t>(job)];
+        addPersonRequest(static_cast<u16>(i), job);
         b.workerRequested = true;
     }
+}
+
+// A worker for a building: from the nearest storehouse that has one, or a
+// helper and the job's tool (who takes the job there).
+bool Game::servePerson(const WareRequest& r) {
+    Building& b = buildings_[r.building];
+    const int job = r.job;
+    if (!b.used || !b.finished || b.workerHome) return true;  // nothing (more) to do
+    const int tool = jobFigure(0, job).tool;
+    u16 storeId = nearestStorehouse(b.player, b.flag, [&](const Building& st) {
+        if (st.stock.people[static_cast<std::size_t>(job)] > 0) return true;
+        bool hasTool = tool == 0xFF || (tool < kWareTypes && st.stock.wares[static_cast<std::size_t>(tool)] > 0);
+        return hasTool && st.stock.people[kJobHelper] > 0;
+    });
+    if (storeId == kNone) {
+        notePersonOverseas(b.player, b.flag, job);
+        return false;
+    }
+    Building* store = &buildings_[storeId];
+    Inventory& stock = store->stock;
+    const Flag* from = network_.flag(store->flag);
+    const Flag* to = network_.flag(b.flag);
+    if (!from || !to) return false;
+    auto path = figures_.pathBetweenFlags(from->pos, to->pos);
+    if (!path) return false;
+    if (stock.people[static_cast<std::size_t>(job)] <= 0) {
+        // A helper takes the job's tool and becomes the worker.
+        if (tool != 0xFF) --stock.wares[static_cast<std::size_t>(tool)];
+        --stock.people[kJobHelper];
+        ++stock.people[static_cast<std::size_t>(job)];
+    }
+    path->push_back(Dir::NorthWest);
+    u16 id = figures_.spawn(b.player, static_cast<FigureJob>(job), FigureState::GoingToWork, from->pos, *path);
+    figures_.at(id).building = r.building;
+    --store->stock.people[static_cast<std::size_t>(job)];
+    return true;
 }
 
 // The game's construction round (every 48 steps, builder on the site): after
@@ -302,7 +311,7 @@ int Game::wareWant(u16 bi, int ware) const {
     const auto w = static_cast<std::size_t>(ware);
     if (!b.finished) {
         for (const WareRequest& r : requests_)
-            if (r.building == bi && r.ware == ware) return st.construction[w];
+            if (!r.person() && r.building == bi && r.ware == ware) return st.construction[w];
         return 0;
     }
     if (isStorehouse(b)) {
@@ -373,7 +382,7 @@ void Game::assignDestinations() {
         if (!b.finished) {
             // It takes the place of one of the site's requests.
             for (auto it = requests_.begin(); it != requests_.end(); ++it)
-                if (it->building == best && it->ware == w.type) {
+                if (!it->person() && it->building == best && it->ware == w.type) {
                     requests_.erase(it);
                     break;
                 }
@@ -401,6 +410,12 @@ void Game::addRequest(u16 building, int ware) {
     requests_.push_back({building, static_cast<u8>(ware), priority});
 }
 
+void Game::addPersonRequest(u16 building, int job, int priority) {
+    WareRequest r{building, 0, static_cast<u8>(std::clamp(priority, 0, 100))};
+    r.job = static_cast<u8>(job);
+    requests_.push_back(r);
+}
+
 // The request round (every 16 steps, the game's rule): every waiting request
 // gains 1 priority (at most 100); the 20 highest are tried, each by the
 // cheapest storehouse to reach that has the ware. One that cannot be served
@@ -426,6 +441,11 @@ void Game::serveRequests() {
         Building& b = buildings_[r.building];
         if (!b.used) {
             served[i] = true;
+            continue;
+        }
+        if (r.person()) {
+            if (servePerson(r)) served[i] = true;
+            else r.priority = static_cast<u8>(r.priority > 40 ? r.priority - 40 : 0);
             continue;
         }
         // A harbour's own request for what another island waits for: done

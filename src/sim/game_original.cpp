@@ -267,6 +267,21 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     for (const auto& [i, r] : t.requests.records)
         if (r.size() >= 12 && r[3] == 2)
             if (auto fl = flagOf.find(word2(r, 0)); fl != flagOf.end()) waitingFor.insert({fl->second, r[5]});
+    // The workers the save's requests wait for (kind 2, a building's own
+    // worker): asked for again, in the save's order, with their priority.
+    for (const auto& [i, r] : t.requests.records) {
+        if (r.size() < 12 || r[3] != 2 || r[4] != 0) continue;
+        auto fl = flagOf.find(word2(r, 0));
+        if (fl == flagOf.end()) continue;
+        const Flag* f = network_.flag(fl->second);
+        const u16 o = f ? world_.object(world_.neighbour(f->pos, Dir::NorthWest)) : 0;
+        if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) continue;
+        const auto bid = static_cast<u16>(o & 0x3FFF);
+        Building& b = buildings_[bid];
+        if (!b.used || !b.finished || b.workerHome || b.workerRequested || buildingType(b.type).workerJob() != r[5]) continue;
+        addPersonRequest(bid, r[5], r[2]);
+        b.workerRequested = true;
+    }
     auto goOn = [&](int owner, int job, NodePos at, u16 flagId) {
         const Flag* fl = network_.flag(flagId);
         if (!fl) return false;

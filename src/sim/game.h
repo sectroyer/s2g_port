@@ -450,7 +450,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 27;
+    static constexpr u32 kSaveVersion = 28;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -595,10 +595,15 @@ private:
         // for a harbour's own request the harbour (record) it was made for.
         u16 harbour = kNone;
         u16 origin = kNone;
+        // A person sent for (the game keeps them in the same table): the job
+        // (0xFF: a ware request).
+        u8 job = 0xFF;
+        bool person() const { return job != 0xFF; }
         template <typename A>
         void serialize(A& a) {
             io(a, building), io(a, ware), io(a, priority);
             if (a.version >= 11) io(a, harbour), io(a, origin);
+            if (a.version >= 28) io(a, job);
         }
     };
     // A person sent for: to a harbour (overseas, or an expedition's builder).
@@ -615,6 +620,10 @@ private:
     void servePersonRequests();
     // A new request, with the priority the player's settings give it.
     void addRequest(u16 building, int ware);
+    // A request for a worker of `job` for a building (the game's: priority 50).
+    void addPersonRequest(u16 building, int job, int priority = 50);
+    // Serves a person request; false if no storehouse can.
+    bool servePerson(const WareRequest& r);
     std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
