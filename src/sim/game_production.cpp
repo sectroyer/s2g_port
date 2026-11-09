@@ -409,6 +409,9 @@ void Game::addRequest(u16 building, int ware) {
     const PlayerSettings& st = settings(b.player);
     const auto w = static_cast<std::size_t>(ware);
     u8 priority = b.finished ? st.weight[static_cast<std::size_t>(b.type)][w] : st.construction[w];
+    // A military building's: 40 per zone instead (the game's; 100 when that
+    // and the weight would pass 100).
+    if (b.finished && buildingType(b.type).military()) priority = static_cast<u8>(priority + 40 * b.zone <= 100 ? 40 * b.zone : 100);
     requests_.push_back({building, static_cast<u8>(ware), priority});
 }
 

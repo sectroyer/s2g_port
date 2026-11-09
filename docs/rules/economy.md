@@ -98,7 +98,9 @@ when a dispatch round finds a donkey road without one.
   below its capacity. It asks right away if that input has nothing at all;
   otherwise only when no ware is on the way to the building.
 - **A request's priority** (0..100) starts at the player's weight of the
-  building type for the ware, or the construction weight for a site.
+  building type for the ware, or the construction weight for a site. A
+  military building's (coins) is 40 × its zone instead, or 100 when that
+  and the weight together pass 100.
 - **Every 16 steps:** each waiting request gains 1 priority (at most 100).
   The 20 highest (of equals, the earlier) are tried, each by the cheapest
   storehouse to reach within 250 that has the ware. A request that cannot
