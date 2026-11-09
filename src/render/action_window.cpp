@@ -181,6 +181,22 @@ void ActionWindow::layout() {
     }
     // Room for the help line along the bottom (the game's: at h - 31, 14 high).
     frame_.h = bottom - frame_.y + 4 + Ui::kBottomHeight + 18;
+    keepOnScreen();
+}
+
+void ActionWindow::setScreen(float w, float h) {
+    screenW_ = w, screenH_ = h;
+    if (open_) keepOnScreen();
+}
+
+void ActionWindow::keepOnScreen() {
+    if (screenW_ <= 0 || screenH_ <= 0) return;
+    const float x = std::max(0.0f, std::min(frame_.x, screenW_ - frame_.w));
+    const float y = std::max(0.0f, std::min(frame_.y, screenH_ - frame_.h));
+    const float dx = x - frame_.x, dy = y - frame_.y;
+    if (dx == 0 && dy == 0) return;
+    frame_.x = x, frame_.y = y;
+    for (Choice& c : choices_) c.r.x += dx, c.r.y += dy;
 }
 
 void ActionWindow::hover(float x, float y) {

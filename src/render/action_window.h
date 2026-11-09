@@ -25,6 +25,9 @@ public:
     // (erect a flag there, if one may stand; stop building the road).
     void openRoadEnd(const Game& game, int player, NodePos end, float x, float y);
     void close() { open_ = false; }
+    // The screen in UI pixels: the window is kept inside it (it opens where
+    // it was asked for and grows downwards with its tabs).
+    void setScreen(float w, float h);
     bool isOpen() const { return open_; }
 
     // Mouse in UI pixels.
@@ -52,6 +55,7 @@ private:
         SDL_FRect r;
     };
     void layout();
+    void keepOnScreen();
     SDL_FRect tabRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 20, 36, 45}; }
     SDL_FRect sizeRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 65, 36, 45}; }
 
@@ -66,6 +70,7 @@ private:
     int player_ = 0;
     int hovered_ = -1;
     bool open_ = false;
+    float screenW_ = 0, screenH_ = 0;
     Display display_ = Display::None;
     const Game* game_ = nullptr;  // for the attack: the soldiers available
     int count_ = 1;

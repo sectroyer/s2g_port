@@ -2153,8 +2153,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         }
                     }
                 // Clicking the end again opens the game's road-building buttons
-                // (erect a flag there, stop building the road).
-                if (*node == plan.end() && !plan.empty()) {
+                // (erect a flag there, stop building the road); at the start
+                // flag too, before any step (the only way to stop without keys).
+                if (*node == plan.end()) {
                     const float us = app->ui->scale();
                     app->action.openRoadEnd(game, kPlayer, *node, sx / us, sy / us);
                     break;
@@ -2392,6 +2393,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         if (app->speed > 1) app->ui->ioSprite(kMarkFast, x, 20), x -= 36;
         if (app->view->zoom() >= 1.5f * SDL_GetWindowPixelDensity(app->window)) app->ui->ioSprite(36, x, 20);
     }
+    app->action.setScreen(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->action.draw(*app->ui, nation, &app->names, &app->texts);
     app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
     app->menu.setTexts(&app->texts);
