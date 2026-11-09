@@ -194,7 +194,7 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
     }
 
     readTable(r);  // harbours / expeditions
-    readTable(r);  // (not known yet)
+    t.events = keep(readTable(r), [](ByteSpan b) { return b[0] != 0xFF; });  // the mission's pending events
     const RawTable military = readTable(r);
     if (military.recordSize != 13) r.fail("saved game: unexpected military records");
     for (u32 i = 0; i < military.capacity; ++i) {
@@ -219,6 +219,11 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
         ByteSpan b = r.bytes(kPlayerBlock);
         std::copy_n(b.begin() + kMilitaryAt, 7, t.militarySettings[p].begin());
         t.playerBlocks[p].assign(b.begin(), b.end());
+    }
+    // The events being watched: 40 indices into the event table (0xFF none).
+    {
+        ByteSpan b = r.bytes(40);
+        std::copy_n(b.begin(), 40, t.activeEvents.begin());
     }
     // The rest (catapult stones, the step counter) is not used yet.
     return t;

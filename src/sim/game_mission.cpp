@@ -6,6 +6,8 @@
 #include "sim/animals.h"
 #include "sim/build_quality.h"
 
+#include <unordered_map>
+
 namespace s2 {
 
 MissionEvent* Game::missionEvent(int id) {
@@ -14,7 +16,9 @@ MissionEvent* Game::missionEvent(int id) {
     return nullptr;
 }
 
-void Game::startMission(const std::vector<RtxCommand>& script) {
+void Game::startMission(const std::vector<RtxCommand>& script) { setUpMission(script, true); }
+
+void Game::setUpMission(const std::vector<RtxCommand>& script, bool setUp) {
     mission_ = MissionState{};
     mission_.active = true;
     mission_.current.fill(0xFF);
@@ -41,6 +45,10 @@ void Game::startMission(const std::vector<RtxCommand>& script) {
     };
     for (const RtxCommand& c : script) {
         const std::string& n = c.name;
+        // Carrying on a saved game: the land, its buildings, stocks, animals and
+        // the events being watched are the save's.
+        if (!setUp && (n == "SET_HOUSE" || n == "ADD_WARE" || n == "ADD_PEOPLE" || n == "ADD_ANIMAL" || n == "MET_ADD_AS_ACT_EVENT" || n == "MET_CLEAR_ACT_EVENTS"))
+            continue;
         if (n == "LOAD_MISSION_TEXTS") mission_.textFile = c.arg(0);
         else if (n == "SET_ACT_PLAYER") player = c.arg(0, 0);
         else if (n == "SET_HOUSE") {
@@ -67,7 +75,7 @@ void Game::startMission(const std::vector<RtxCommand>& script) {
             if (barriers_.size() < 10) barriers_.push_back({c.arg(0), c.arg(1), c.arg(2)});
         } else if (n == "GLOBAL_ADD_COMPUTER_PLAYER") {
             missionComputers_.push_back(c.arg(0));
-            missionLeaders_[static_cast<std::size_t>(c.arg(0) & 7)] = c.arg(1, 0);
+            if (setUp) missionLeaders_[static_cast<std::size_t>(c.arg(0) & 7)] = c.arg(1, 0);  // (a save keeps its own)
         } else if (n == "MET_POSITION_OCCUPIED" || n == "MET_POSITION_EXPLORED") {
             MissionEvent& e = newEvent(c, n == "MET_POSITION_OCCUPIED" ? MissionEvent::PositionOccupied : MissionEvent::PositionExplored);
             e.next = static_cast<u8>(c.arg(1)), e.a = c.arg(2), e.b = c.arg(3), e.textA = static_cast<s16>(c.arg(4)), e.textB = static_cast<s16>(c.arg(5)), e.c = c.arg(6, 0);
@@ -116,7 +124,46 @@ void Game::startMission(const std::vector<RtxCommand>& script) {
         // graphics (handled by the app); COMPUTER_BARRIER / ALLIANCE and the FM_ commands are
         // not used yet.
     }
-    updateBuildQualityAll(world_);
+    if (setUp) updateBuildQualityAll(world_);
+}
+
+bool Game::continueMission(const std::vector<RtxCommand>& script, const OriginalSave& save) {
+    if (save.transport.events.records.empty()) return false;
+    // The script is the save's if every event the save still has is one of
+    // the script's (same kind and story text).
+    const MissionState before = mission_;
+    const auto beforeAllowed = allowed_;
+    const auto beforeComputers = missionComputers_;
+    setUpMission(script, false);
+    std::array<bool, 256> pending{};
+    bool match = true;
+    for (const auto& [index, r] : save.transport.events.records) {
+        const MissionEvent* e = missionEvent(r[0]);
+        const s16 text = static_cast<s16>(r[2] | r[3] << 8);
+        if (!e || e->type != r[1] || e->textA != text) match = false;
+        pending[r[0]] = true;
+    }
+    if (!match) {
+        mission_ = before, allowed_ = beforeAllowed, missionComputers_ = beforeComputers;
+        return false;
+    }
+    // What already happened: its buildings are allowed, and it is gone.
+    for (const MissionEvent& e : mission_.events)
+        if (!pending[e.id])
+            for (u8 t : e.enable)
+                if (t != 0xFF) allowed_[0][t & 31] = true;
+    std::erase_if(mission_.events, [&](const MissionEvent& e) { return !pending[e.id]; });
+    // An end event's count so far (record byte 25), and the events being watched.
+    std::unordered_map<u16, u8> idOf;
+    for (const auto& [index, r] : save.transport.events.records) {
+        idOf[index] = r[0];
+        if (MissionEvent* e = missionEvent(r[0]); e && e->type == MissionEvent::End) e->counter = r[25];
+    }
+    mission_.current.fill(0xFF);
+    std::size_t k = 0;
+    for (u8 i : save.transport.activeEvents)
+        if (auto it = idOf.find(i); i != 0xFF && it != idOf.end() && k < mission_.current.size()) mission_.current[k++] = it->second;
+    return true;
 }
 
 // Has the event's condition come true (for player 0, the human player)?

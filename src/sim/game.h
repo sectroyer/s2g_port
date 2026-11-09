@@ -343,6 +343,11 @@ public:
     // Missions: set the game up from a mission script and watch its events
     // (every 20 steps, like the game). Messages are queued for the UI.
     void startMission(const std::vector<RtxCommand>& script);
+    // A game saved by the original during a mission: if `script` is that
+    // mission's (its events still to come are all in it), the mission goes on
+    // from where the save is (the events that happened are done). False if
+    // not.
+    bool continueMission(const std::vector<RtxCommand>& script, const OriginalSave& save);
     const MissionState& mission() const { return mission_; }
     std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
     bool missionMessagePending() const { return !missionMessages_.empty(); }
@@ -789,6 +794,7 @@ private:
     }();
     void checkMission();
     bool missionEventDone(MissionEvent& e);
+    void setUpMission(const std::vector<RtxCommand>& script, bool setUp);
     MissionEvent* missionEvent(int id);  // each player's nation (map order: Romans, Vikings, Japanese, Africans)
     const Animations* animations_ = nullptr;
     std::vector<SoundEvent> soundEvents_;

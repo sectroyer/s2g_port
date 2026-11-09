@@ -136,13 +136,13 @@ into regions. *The port* works the regions out itself.
 | 5 | requests | 12 | generic | +0 ≠ 0xFFFF |
 | 6 | buildings | 28 | u16 claim counter, then generic | +0 ≠ 0xFF |
 | 7 | storehouses | 141 | generic | +138 ≠ 0xFFFF |
-| 8 | (harbours, expeditions?) | 259 | generic | +0 ≠ 0xFFFF |
-| 9 | (not known) | 31 | generic | +0 ≠ 0xFF |
+| 8 | harbours | 259 | generic | +0 ≠ 0xFFFF |
+| 9 | mission events still to come | 31 | generic | +0 ≠ 0xFF |
 | 10 | military buildings | 13 | generic | +0 ≠ 0xFFFF |
-| 11 | (routes?) | 36 | generic | +1 ≠ 0xFF |
+| 11 | ship routes | 36 | generic | +1 ≠ 0xFF |
 | 12 | economy settings | 1116 | u8 count, then that many records | |
-| 13 | (fights?) | 12 | generic | +0 ≠ 0xFF |
-| 14 | (ships?) | 170 | generic | (+0 & 7) ≠ 1 |
+| 13 | soldiers in attacks and fights | 12 | generic | +0 ≠ 0xFF |
+| 14 | ships | 170 | generic | (+0 & 7) ≠ 1 |
 | 15 | (figures drawn at nodes?) | 4 | generic | +0 ≠ 0xFFFF |
 | 16 | player blocks | 10053 | 8 records, raw | |
 | 17 | (an index into table 9) | 40 | raw | |
@@ -227,6 +227,47 @@ Player block (10053 bytes): statistics, stock totals and more:
 | +10043 | u32 gold coins |
 | +10047 | u32 enemy soldiers defeated |
 
+## Harbours, ships, fights and mission events (TRANS)
+
+*Harbour* (259 bytes): +0 u16 its building; +2 u16[31] wares and +64
+u16[30] people its island wants from overseas; +124 u16[31] and +186
+u16[30] the part of that already asked for locally; +246 its player; +247
+u8[6] the sea next to each of its neighbours (0xFF none); +253 how long it
+has waited for a ship (+1 every 100 steps, up to 250); +254 u16 an
+expedition being prepared; +256, +257 the boards and stones gathered for
+it; +258 its builder there.
+
+*Ship* (170 bytes): +0 bits 0–2 its state (2 sailing, 3 idle), bits 3–5 its
+task (8 transport, 0x18 expedition, 0x20 making room); +1 its player; +2
+u16 its figure; +4 u16 the harbour it sails for (an expedition: target x),
++6 an expedition's target y; +8 u16 its route; +10 u16[31] wares and +72
+u16[30] people aboard, +151 and +152 their totals; +153 its sea; +154
+u16[6] an expedition's harbour sites found by direction; +166 a colony may
+be founded where it is; +168 u16 its number.
+
+*Route* (36 bytes): a ship's way, step by step.
+
+*Soldier in an attack or fight* (12 bytes): +0 u16 bits 0–2 the fight state
+(0 free, 1 waiting for its opponent, 2 fighting, 3 walking to its
+opponent, 4 about to, 5 falling, 6 and 7 struck down as side 1 / side 0),
+bits 10–12 what it is (attacker, defender or interceptor, going home); +2
+its hit points; +3 u16 its figure; +5 u16 its opponent (0xFFFF none); +7
+the round counter; +8 u16 an attacker's target building, a defender's
+attacker; +10 u16 interceptors already asked for.
+
+*Mission event* (31 bytes): +0 its id; +1 its kind (the script's MET_
+commands); +2 s16 its story text, +4 s16 its goal; +6 u16 the mission is
+won when it happens; +8 the event counted up when it happens; +9 u8[4] an
+end event's events that follow; +13 u8[6] buildings it allows; +19
+u16[3] missions it opens (the winning event); +25.. its values (an end
+event: +25 how many of its events happened, +26 how many it needs; a
+position: +25 u16 x, +27 u16 y; an amount: +25 what, +26 how many). An
+event's record is freed when it happens. After the player blocks, 40 bytes
+list the events being watched (indices into this table, 0xFF none).
+
+*Work on a node* (table 15, 4 bytes): an animation playing at a node and its
+frame; only for drawing.
+
 ## DESKT
 
 Per open map window: a u32, 900 bytes and 12 bytes of its state (916 bytes
@@ -289,6 +330,10 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
   stops for good only when its search finds nothing at all;
 - every road gets its carrier, and a donkey road its donkey too (the
   figures walking the roads are not carried over);
+- a game saved during a chapter of the campaign goes on with that chapter:
+  the chapter is found by its events still to come, the events that
+  happened count as done (their buildings stay allowed), and the end
+  events' counts and the events being watched are the save's;
 - the computer players go on with their plans: their job lists, planners
   and jobs (flags, buildings and military records by the port's numbers);
 - buildings keep their owner, finished state, worker, claim order, the

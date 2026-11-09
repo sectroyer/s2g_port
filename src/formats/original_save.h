@@ -120,6 +120,11 @@ struct OriginalTransport {
     std::vector<Military> military;
     u16 claimCounter = 0;
     Table wares, figures, requests;
+    // A mission's events still to come (31-byte records, see
+    // docs/formats/original_save.md) and the ones being watched (indices into
+    // that table, 0xFF none).
+    Table events;
+    std::array<u8, 40> activeEvents{};
     // Per player: the 1116-byte economy settings block, and the military
     // settings (7 bytes of the player block, the game's order).
     std::vector<Bytes> economy;

@@ -839,6 +839,14 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     REQUIRE_GAME_DIR(vfs);
     const s2::Animations anims = s2::parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
     ga.setAnimations(&anims);
+    // Saved during a chapter of the campaign: the mission goes on.
+    int chapter = -1;
+    for (int n = 0; n < 10 && chapter < 0 && !sa.transport.events.records.empty(); ++n) {
+        char path[64];
+        std::snprintf(path, sizeof path, "DATA/MISSIONS/MIS_%04d.RTX", n);
+        if (auto d = vfs->tryRead(path); d && ga.continueMission(s2::parseRtx(*d), sa)) chapter = n;
+    }
+    if (chapter >= 0) MESSAGE("carrying on chapter " << chapter + 1 << " with " << ga.mission().events.size() << " events to come");
     // The computer players play on, as in the game.
     for (const auto& hq : ga.headquarters())
         if (hq.player != 0) ga.startClassicAi(hq.player, s2::leaderDifficulty(ga.missionLeader(hq.player)));
@@ -1178,6 +1186,24 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
             return std::to_string(full) + " full, " + std::to_string(wares) + " wares";
         };
         for (int pl = 0; pl < 3; ++pl) MESSAGE("player " << pl << " flags: port " << fullFlags(ga, pl) << " | original " << fullFlags(gb, pl) << " (start " << fullFlags(g0, pl) << ")");
+    }
+    if (chapter >= 0) {
+        // The events being watched, and each end event's count, port | original.
+        std::set<int> wa, wb;
+        std::map<int, int> idOf, ca, cb;
+        for (const auto& [index, r] : sb.transport.events.records) {
+            idOf[index] = r[0];
+            if (r[1] == s2::MissionEvent::End) cb[r[0]] = r[25];
+        }
+        for (s2::u8 id : ga.mission().current)
+            if (id != 0xFF) wa.insert(id);
+        for (s2::u8 i : sb.transport.activeEvents)
+            if (i != 0xFF && idOf.count(i)) wb.insert(idOf[i]);
+        for (const auto& e : ga.mission().events)
+            if (e.type == s2::MissionEvent::End && cb.count(e.id)) ca[e.id] = e.counter;
+        auto list = [](const std::set<int>& v) { std::ostringstream o; for (int x : v) o << " " << x; return o.str(); };
+        auto counts = [](const std::map<int, int>& v) { std::ostringstream o; for (auto [k, x] : v) o << " " << k << ":" << x; return o.str(); };
+        MESSAGE("watched events, port:" << list(wa) << "\n  original:" << list(wb) << "\nend events' counts, port:" << counts(ca) << "\n  original:" << counts(cb));
     }
     MESSAGE("donkey roads port " << donkeyRoads(ga) << " | original " << saveDonkeyRoads(sb));
     struct Sum {

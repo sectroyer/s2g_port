@@ -469,6 +469,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->classicAi = opts->classicAi;
     app->vfs = std::make_unique<s2::Vfs>(*dir);
     app->screenshotPath = opts->screenshot;
+    int continuedMission = -1;  // a chapter of the campaign carried on from the original's save
     try {
         std::vector<s2::RtxCommand> script;
         std::string mapPath = opts->map;
@@ -537,6 +538,22 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
                 }
             for (const auto& hq : app->game->headquarters())
                 if (hq.player >= 0 && hq.player < 7) app->map.hqX[static_cast<std::size_t>(hq.player)] = hq.pos.x, app->map.hqY[static_cast<std::size_t>(hq.player)] = hq.pos.y;
+            // Saved during a chapter of the campaign: which one (its script has
+            // the events still to come), and on with it.
+            for (int n = 0; n < 10 && !originalSave->transport.events.records.empty() && continuedMission < 0; ++n) {
+                char path[64];
+                std::snprintf(path, sizeof path, "DATA/MISSIONS/MIS_%04d.RTX", n);
+                auto data = app->vfs->tryRead(path);
+                if (!data) continue;
+                const auto missionScript = s2::parseRtx(*data);
+                if (!app->game->continueMission(missionScript, *originalSave)) continue;
+                continuedMission = n;
+                for (const auto& c : missionScript)
+                    if (c.name == "LOAD_MISSION_TEXTS") {
+                        std::snprintf(path, sizeof path, "DATA/TXT/MISS_%03d.ENG", c.arg(0));
+                        if (auto t = app->vfs->tryRead(path)) app->missionTexts = s2::parseTextArchive(*t);
+                    }
+            }
         } else {
             app->game = std::make_unique<s2::Game>(app->map, 1);
         }
@@ -761,7 +778,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         else if (opts->startScreen == 12) app->start->showContinentWon(false);
         else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
-    app->currentMission = opts->mission;
+    app->currentMission = continuedMission >= 0 ? continuedMission : opts->mission;
     if (opts->campaign) {
         fillCampaign(*app);
         app->campaign.open();
