@@ -318,7 +318,7 @@ void Game::addRoadRequest(u16 road, int job) {
     WareRequest q{kNone, 0, 70};
     q.job = static_cast<u8>(job);
     q.road = road;
-    requests_.push_back(q);
+    putRequest(q);
 }
 
 bool Game::serveRoad(const WareRequest& q) {
@@ -420,7 +420,7 @@ void Game::dispatch() {
         for (const Figure& f : figures_.all())
             if (f.used && f.job == FigureJob::Carrier && f.road < served.size()) served[f.road] = true;
         for (const WareRequest& q : requests_)
-            if (q.road < asked.size()) (q.job == 29 ? askedDonkey : asked)[q.road] = true;
+            if (q.used && q.road < asked.size()) (q.job == 29 ? askedDonkey : asked)[q.road] = true;
         for (std::size_t i = 0; i < served.size(); ++i) {
             const Road* r = network_.road(static_cast<u16>(i));
             if (!r) continue;

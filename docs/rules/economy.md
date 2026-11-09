@@ -109,6 +109,8 @@ when a dispatch round finds a donkey road without one.
   worker asks for one (priority 50); the request competes with the ware
   requests for the 20 places. It is served by the cheapest storehouse to
   reach that has the worker, or a helper and the job's tool.
+- A new request takes the lowest free place in the table (served ones free
+  theirs), so of equal priorities the one in the lower place is tried first.
 - **Roads ask the same way** for a helper to carry (and a donkey road for a
   donkey), priority 70.
 - *In the port* a site's builder is sent straight from the nearest

@@ -352,7 +352,8 @@ public:
     // (For tests) the open requests: building, job (0xFF a ware), priority.
     std::vector<std::array<int, 3>> requestList() const {
         std::vector<std::array<int, 3>> v;
-        for (const auto& r : requests_) v.push_back({r.building, r.job, r.priority});
+        for (const auto& r : requests_)
+            if (r.used) v.push_back({r.building, r.job, r.priority});
         return v;
     }
     std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
@@ -456,7 +457,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 29;
+    static constexpr u32 kSaveVersion = 30;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -605,6 +606,7 @@ private:
         // (0xFF: a ware request).
         u8 job = 0xFF;
         u16 road = kNone;  // a helper or donkey for a road (building unused)
+        bool used = true;  // a free slot is taken by the next request (the game's lowest free)
         bool person() const { return job != 0xFF; }
         template <typename A>
         void serialize(A& a) {
@@ -612,6 +614,7 @@ private:
             if (a.version >= 11) io(a, harbour), io(a, origin);
             if (a.version >= 28) io(a, job);
             if (a.version >= 29) io(a, road);
+            if (a.version >= 30) io(a, used);
         }
     };
     // A person sent for: to a harbour (overseas, or an expedition's builder).
@@ -628,6 +631,8 @@ private:
     void servePersonRequests();
     // A new request, with the priority the player's settings give it.
     void addRequest(u16 building, int ware);
+    // Puts a request into the lowest free slot of the table.
+    void putRequest(const WareRequest& r);
     // A request for a worker of `job` for a building (the game's: priority 50).
     void addPersonRequest(u16 building, int job, int priority = 50);
     // Serves a person request; false if no storehouse can.

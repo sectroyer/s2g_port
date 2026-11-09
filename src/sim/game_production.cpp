@@ -313,7 +313,7 @@ int Game::wareWant(u16 bi, int ware) const {
     const auto w = static_cast<std::size_t>(ware);
     if (!b.finished) {
         for (const WareRequest& r : requests_)
-            if (!r.person() && r.building == bi && r.ware == ware) return st.construction[w];
+            if (r.used && !r.person() && r.building == bi && r.ware == ware) return st.construction[w];
         return 0;
     }
     if (isStorehouse(b)) {
@@ -383,9 +383,9 @@ void Game::assignDestinations() {
         Building& b = buildings_[best];
         if (!b.finished) {
             // It takes the place of one of the site's requests.
-            for (auto it = requests_.begin(); it != requests_.end(); ++it)
-                if (!it->person() && it->building == best && it->ware == w.type) {
-                    requests_.erase(it);
+            for (WareRequest& q : requests_)
+                if (q.used && !q.person() && q.building == best && q.ware == w.type) {
+                    q.used = false;
                     break;
                 }
         } else if (!isStorehouse(b)) {
@@ -412,13 +412,24 @@ void Game::addRequest(u16 building, int ware) {
     // A military building's: 40 per zone instead (the game's; 100 when that
     // and the weight would pass 100).
     if (b.finished && buildingType(b.type).military()) priority = static_cast<u8>(priority + 40 * b.zone <= 100 ? 40 * b.zone : 100);
-    requests_.push_back({building, static_cast<u8>(ware), priority});
+    putRequest({building, static_cast<u8>(ware), priority});
+}
+
+void Game::putRequest(const WareRequest& r) {
+    for (WareRequest& q : requests_)
+        if (!q.used) {
+            q = r;
+            q.used = true;
+            return;
+        }
+    requests_.push_back(r);
+    requests_.back().used = true;
 }
 
 void Game::addPersonRequest(u16 building, int job, int priority) {
     WareRequest r{building, 0, static_cast<u8>(std::clamp(priority, 0, 100))};
     r.job = static_cast<u8>(job);
-    requests_.push_back(r);
+    putRequest(r);
 }
 
 // The request round (every 16 steps, the game's rule): every waiting request
@@ -430,6 +441,7 @@ void Game::serveRequests() {
     std::vector<std::size_t> top;
     for (std::size_t i = 0; i < requests_.size(); ++i) {
         WareRequest& r = requests_[i];
+        if (!r.used) continue;
         r.priority = static_cast<u8>(std::min(100, r.priority + 1));
         if (top.size() < kServed) {
             top.push_back(i);
@@ -484,10 +496,11 @@ void Game::serveRequests() {
             r.harbour = h == kNone ? kNoHarbour : h;
         }
     }
-    std::vector<WareRequest> waiting;
+    // Served requests free their slots (a request for a building that is
+    // gone too).
     for (std::size_t i = 0; i < requests_.size(); ++i)
-        if (!served[i] && (requests_[i].road != kNone || buildings_[requests_[i].building].used)) waiting.push_back(requests_[i]);
-    requests_ = std::move(waiting);
+        if (requests_[i].used && (served[i] || (requests_[i].road == kNone && !buildings_[requests_[i].building].used))) requests_[i].used = false;
+    while (!requests_.empty() && !requests_.back().used) requests_.pop_back();
 }
 
 bool Game::emergencyHolds(u16 bi, int ware, int stock) {

@@ -135,12 +135,13 @@ void Game::updateHarbours() {
     // for and is no longer wanted is forgotten (and its requests dropped).
     for (Harbour& h : harbours_) h.demandW.fill(0);
     for (const WareRequest& r : requests_)
-        if (!r.person() && r.harbour < harbours_.size() && harbours_[r.harbour].used) ++harbours_[r.harbour].demandW[r.ware];
+        if (r.used && !r.person() && r.harbour < harbours_.size() && harbours_[r.harbour].used) ++harbours_[r.harbour].demandW[r.ware];
     for (Harbour& h : harbours_)
         for (std::size_t k = 0; k < kWareTypes; ++k) h.forwardedW[k] = std::min(h.forwardedW[k], h.demandW[k]);
     for (Harbour& h : harbours_)
         for (std::size_t k = 0; k < kJobTypes; ++k) h.forwardedP[k] = std::min(h.forwardedP[k], h.demandP[k]);
-    std::erase_if(requests_, [&](const WareRequest& r) { return !r.person() && r.origin != kNone && harbours_[r.origin].demandW[r.ware] == 0; });
+    for (WareRequest& r : requests_)
+        if (r.used && !r.person() && r.origin != kNone && harbours_[r.origin].demandW[r.ware] == 0) r.used = false;
     std::erase_if(personRequests_, [&](const PersonRequest& r) { return r.origin != kNone && harbours_[r.origin].demandP[r.job] == 0; });
     for (std::size_t bi = 0; bi < buildings_.size(); ++bi) {
         Building& b = buildings_[bi];
@@ -215,7 +216,7 @@ void Game::harbourRound() {
                 ++h.forwardedW[k];
                 WareRequest r{h.building, static_cast<u8>(k), 0};
                 r.origin = static_cast<u16>(i);
-                requests_.push_back(r);
+                putRequest(r);
             }
         for (std::size_t k = 0; k < kJobTypes; ++k)
             if (h.demandP[k] > h.forwardedP[k] && !have(false, k)) {
