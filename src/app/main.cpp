@@ -200,6 +200,14 @@ struct App {
     std::unique_ptr<s2::IntroPlayer> intro;  // the introduction while it plays
     float pressX = 0, pressY = 0;
     bool pressed = false;
+    // Touch screens: the interface this much larger than on a desktop (the
+    // windows; the menu bar more), and the taps with several fingers that
+    // stand in for the keys C and S.
+    float touchUi = 1;
+    int fingers = 0, tapFingers = 0;  // down now; the most at once in this touch
+    Uint64 tapStart = 0;
+    float tapMoved = 0;               // how far the fingers moved (screen fractions)
+    bool tapPinched = false;
     std::unique_ptr<s2::MapView> view;
     std::unique_ptr<s2::Minimap> minimap;
     bool showMinimap = false;  // the map window: closed at the start, as in the game
@@ -221,7 +229,8 @@ struct Options {
     float zoom = 0;  // 0 = pick from display density
     std::optional<std::pair<int, int>> center;
     std::optional<std::string> screenshot;
-    std::optional<std::string> writeIcon;  // save the application's icon picture (BMP) and quit
+    std::optional<std::string> writeIcon;
+    bool touchUi = false;  // the interface as on a touch screen (always so on iOS)  // save the application's icon picture (BMP) and quit
     bool demo = false;
     int demoTicks = 40;
     bool buildMode = false;
@@ -279,6 +288,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--plan-road") {
             o.planRoad = true;
+            continue;
+        }
+        if (a == "--touch-ui") {
+            o.touchUi = true;
             continue;
         }
         if (a == "--menu") {
@@ -467,7 +480,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai]\n");
+                     "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai] [--touch-ui]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -720,7 +733,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             if (s2::installAppIcon(big)) std::fprintf(stderr, "application icon set\n");
             SDL_DestroySurface(big);
         }
-    app->ui->setScale(opts->zoom > 0 ? opts->zoom : SDL_GetWindowPixelDensity(app->window));
+#if defined(SDL_PLATFORM_IOS)
+    opts->touchUi = true;
+#endif
+    if (opts->touchUi) {
+        // Fingers, not a mouse: windows half as large again, the menu bar twice, tooltips above them.
+        app->touchUi = 1.5f;
+        app->ui->setTouch(true);
+        app->menu.setZoom(2 / app->touchUi);
+    }
+    app->ui->setScale(opts->zoom > 0 ? opts->zoom : app->touchUi * SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
     app->ui->setNationArchives({&app->nations[0], &app->nations[1], &app->nations[2], &app->nations[3]});
     app->ui->setJobFigures(&app->jobs);
@@ -1087,7 +1109,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.mapPath = mapPath;
     s2::NationSprites ns;
     for (int i = 0; i < s2::kNations; ++i) ns.archives[static_cast<std::size_t>(i)] = &app.nations[static_cast<std::size_t>(i)];
-    float zoom = app.ui->scale();
+    float zoom = app.ui->scale() / app.touchUi;  // the map as on a desktop
     app.view = std::make_unique<s2::MapView>(app.renderer, app.game->world(), app.landscape, &app.game->network(), ns);
     std::array<int, 7> nations{};
     for (int i = 0; i < 7; ++i) nations[static_cast<std::size_t>(i)] = app.map.nation[static_cast<std::size_t>(i)] & 3;
@@ -2230,7 +2252,29 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             }
             break;
         }
+        // A short tap with two fingers shows or hides the houses' names (the
+        // key C), with three their status (S). The first finger's own tap is
+        // cancelled as the second one comes.
+        case SDL_EVENT_FINGER_DOWN:
+            if (app->fingers++ == 0) app->tapFingers = 0, app->tapStart = SDL_GetTicks(), app->tapMoved = 0, app->tapPinched = false;
+            app->tapFingers = std::max(app->tapFingers, app->fingers);
+            if (app->fingers > 1) app->pressed = false;
+            break;
+        case SDL_EVENT_FINGER_MOTION:
+            app->tapMoved += std::abs(ev->tfinger.dx) + std::abs(ev->tfinger.dy);
+            break;
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            if (app->fingers > 0 && --app->fingers == 0 && ev->type == SDL_EVENT_FINGER_UP && app->game &&
+                app->start->screen() == s2::StartScreens::Screen::None && !app->tapPinched &&
+                app->tapMoved < 0.03f && SDL_GetTicks() - app->tapStart < 400) {
+                if (app->tapFingers == 2) app->showNames = !app->showNames;
+                else if (app->tapFingers == 3) app->showStatus = !app->showStatus;
+            }
+            break;
+        case SDL_EVENT_PINCH_BEGIN: app->tapPinched = true; break;
         case SDL_EVENT_PINCH_UPDATE: {
+            app->tapPinched = true;
             // Pinching on a trackpad zooms around the pointer.
             float mx = 0, my = 0;
             SDL_GetMouseState(&mx, &my);

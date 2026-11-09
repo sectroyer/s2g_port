@@ -16,6 +16,9 @@ constexpr int kTips[4] = {208, 175, 253, 179};
 }  // namespace
 
 void MenuBar::draw(Ui& ui, float sw, float sh) {
+    const float old = ui.scale();
+    ui.setScale(old * zoom_);
+    sw /= zoom_, sh /= zoom_;
     SDL_FRect f = frame(sw, sh);
     ui.resourcePicture("dskbobic", f.x, f.y);
     for (int i = 0; i < 4; ++i) {
@@ -30,14 +33,17 @@ void MenuBar::draw(Ui& ui, float sw, float sh) {
         const std::string n = std::to_string(letters_);
         ui.text(p.x + (p.w - ui.textWidth(n, Ui::FontSize::Small)) / 2, p.y + p.h - 10, n, Ui::FontSize::Small);
     }
+    ui.setScale(old);
 }
 
 bool MenuBar::contains(float x, float y, float sw, float sh) const {
+    x /= zoom_, y /= zoom_, sw /= zoom_, sh /= zoom_;
     SDL_FRect a = slot(frame(sw, sh), 0), b = slot(frame(sw, sh), 3);
     return x >= a.x && x < b.x + b.w && y >= a.y && y < a.y + a.h;
 }
 
 std::optional<MenuBar::Action> MenuBar::click(float x, float y, float sw, float sh) const {
+    x /= zoom_, y /= zoom_, sw /= zoom_, sh /= zoom_;
     SDL_FRect f = frame(sw, sh);
     for (int i = 0; i < 4; ++i) {
         SDL_FRect s = slot(f, i);

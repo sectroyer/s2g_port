@@ -46,6 +46,8 @@ public:
     Ui& operator=(const Ui&) = delete;
 
     void setScale(float s) { scale_ = s; }
+    // A touch screen: tooltips larger, above the control instead of the finger.
+    void setTouch(bool t) { touch_ = t; }
     // The game's mouse pointer (RESOURCE.DAT `handa`) as the system cursor,
     // scaled by `factor`; nullptr if it is missing.
     SDL_Cursor* createCursor(int factor) const;
@@ -158,7 +160,9 @@ private:
     std::vector<std::pair<SDL_FRect, Movable*>> handles_;
     Movable* dragged_ = nullptr;
     float grabX_ = 0, grabY_ = 0;
-    float tipX_ = 0, tipY_ = 0;
+    float tipX_ = 0, tipY_ = 0;  // in screen pixels (a control may be drawn at its own scale)
+    SDL_FRect tipRect_{};        // the control's, in screen pixels
+    bool touch_ = false;
     struct Tex {
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0, nx = 0, ny = 0;

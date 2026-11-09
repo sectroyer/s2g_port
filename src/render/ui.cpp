@@ -405,23 +405,36 @@ void Ui::tip(SDL_FRect r, std::string_view gameText) {
     if (gameText.empty()) return;
     const SDL_FPoint p = pointer();
     const float ux = p.x, uy = p.y;
-    if (ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h) tip_ = gameText, tipX_ = ux, tipY_ = uy;
+    if (ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h) {
+        tip_ = gameText, tipX_ = ux * scale_, tipY_ = uy * scale_;
+        tipRect_ = {r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_};
+    }
 }
 
 void Ui::drawTip() {
     if (tip_.empty()) return;
+    const float old = scale_;
+    if (touch_) scale_ *= 1.5f;
     const float w = textWidth(tip_, FontSize::Small) + 8, h = 16;
     // Just above the pointer's tip: the hand points up and left, so whatever
     // size the system draws it at, it never covers that (kept on the screen;
     // below it only at the top of the screen).
     int ow = 0, oh = 0;
     SDL_GetRenderOutputSize(renderer_, &ow, &oh);
-    const float sw = static_cast<float>(ow) / scale_;
-    SDL_FRect box{std::clamp(tipX_ - w / 2, 0.0f, std::max(0.0f, sw - w)), tipY_ - h - 6, w, h};
-    if (box.y < 0) box.y = tipY_ + 48;
+    const float sw = static_cast<float>(ow) / scale_, px = tipX_ / scale_, py = tipY_ / scale_;
+    SDL_FRect box{std::clamp(px - w / 2, 0.0f, std::max(0.0f, sw - w)), py - h - 6, w, h};
+    if (box.y < 0) box.y = py + 48;
+    if (touch_) {
+        // Above the whole control, clear of the finger on it (below it at the top of the screen).
+        const SDL_FRect r{tipRect_.x / scale_, tipRect_.y / scale_, tipRect_.w / scale_, tipRect_.h / scale_};
+        box.x = std::clamp(r.x + (r.w - w) / 2, 0.0f, std::max(0.0f, sw - w));
+        box.y = r.y - h - 8;
+        if (box.y < 0) box.y = r.y + r.h + 8;
+    }
     fill(box, 0);
     text(box.x + 4, box.y + 4, tip_, FontSize::Small);
     tip_.clear();
+    scale_ = old;
 }
 
 bool Ui::grab(float x, float y) {

@@ -19,6 +19,8 @@ public:
     // The game texts, for the buttons' tooltips.
     void setTexts(const TextArchive* t) { texts_ = t; }
 
+    // Drawn this much larger than the rest of the interface (touch screens).
+    void setZoom(float k) { zoom_ = k; }
     // Screen size in UI pixels.
     void draw(Ui& ui, float screenW, float screenH);
     std::optional<Action> click(float x, float y, float screenW, float screenH) const;
@@ -28,6 +30,7 @@ private:
     static constexpr float kW = 236, kH = 40;
     static SDL_FRect frame(float screenW, float screenH) { return {(screenW - kW) / 2, screenH - kH, kW, kH}; }
     static SDL_FRect slot(SDL_FRect f, int i) { return {f.x + kW / 2 - 74 + static_cast<float>(i) * 37, f.y + kH - 36, 37, 34}; }
+    float zoom_ = 1;
     int letters_ = 0;
     bool fresh_ = false;
     const TextArchive* texts_ = nullptr;

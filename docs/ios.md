@@ -165,6 +165,15 @@ security cms -D -i ios/build/src/Release-iphoneos/S2G_Port.app/embedded.mobilepr
 If the install says `ApplicationVerificationFailed`, the device is not in the
 profile yet. A free Apple ID allows a few devices and 3 apps at a time.
 
+## Playing with fingers
+
+- Tap: what a mouse click does. Drag: scroll the map. Pinch: zoom.
+- Two fingers tapped together (short, without moving): the houses' names on
+  or off (the key C). Three fingers: their status (the key S).
+- Windows are drawn half as large again as on a computer and the bar at the
+  bottom twice as large; tooltips appear above the button touched.
+- The same layout on a Mac, to try it out: `s2g --touch-ui`.
+
 ## 11. After 7 days
 
 A free Apple ID signs the app for 7 days; then it no longer opens. It stays
