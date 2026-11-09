@@ -2254,7 +2254,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         }
         // A short tap with two fingers shows or hides the houses' names (the
-        // key C), with three their status (S). The first finger's own tap is
+        // key C), or stops a road being laid out; with three their status (S). The first finger's own tap is
         // cancelled as the second one comes.
         case SDL_EVENT_FINGER_DOWN:
             if (app->fingers++ == 0) app->tapFingers = 0, app->tapStart = SDL_GetTicks(), app->tapMoved = 0, app->tapPinched = false;
@@ -2269,7 +2269,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             if (app->fingers > 0 && --app->fingers == 0 && ev->type == SDL_EVENT_FINGER_UP && app->game &&
                 app->start->screen() == s2::StartScreens::Screen::None && !app->tapPinched &&
                 app->tapMoved < 0.03f && SDL_GetTicks() - app->tapStart < 400) {
-                if (app->tapFingers == 2) app->showNames = !app->showNames;
+                if (app->tapFingers == 2 && app->roadPlan) {
+                    app->roadPlan.reset();  // a road being laid out: stopped instead
+                    app->action.close();
+                } else if (app->tapFingers == 2) app->showNames = !app->showNames;
                 else if (app->tapFingers == 3) app->showStatus = !app->showStatus;
             }
             break;

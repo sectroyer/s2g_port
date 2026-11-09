@@ -169,7 +169,10 @@ profile yet. A free Apple ID allows a few devices and 3 apps at a time.
 
 - Tap: what a mouse click does. Drag: scroll the map. Pinch: zoom.
 - Two fingers tapped together (short, without moving): the houses' names on
-  or off (the key C). Three fingers: their status (the key S).
+  or off (the key C); while a road is being laid out, it stops the road
+  instead. Three fingers: the houses' status (the key S).
+- A road is also stopped the game's way: tap its end (or the start flag) and
+  choose the stop button.
 - Windows are drawn half as large again as on a computer and the bar at the
   bottom twice as large; tooltips appear above the button touched.
 - The same layout on a Mac, to try it out: `s2g --touch-ui`.
