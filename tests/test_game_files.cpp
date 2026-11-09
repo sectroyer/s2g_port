@@ -964,8 +964,22 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
     long farmStarts = 0, farmIdle = 0, farmOut = 0, farmWait = 0, farmFlagFull = 0;
     std::vector<bool> wasWaiting(ga.buildings().size() + 1000, false);
     const std::uint64_t startTick = ga.currentTick();
+    const char* sitesAt = std::getenv("S2_SITES_AT");
     while (ga.currentTick() < until) {
         ga.tick();
+        if (sitesAt && ga.currentTick() - startTick == static_cast<std::uint64_t>(std::atoi(sitesAt))) {
+            sites("mid");
+            std::ostringstream w;
+            for (const s2::Building& bl : ga.buildings())
+                if (bl.used && bl.type == 0) w << " [" << bl.pos[0] << "," << bl.pos[1] << (bl.finished ? "" : " site") << (bl.workerHome ? " home" : "") << (bl.workerRequested ? " req" : "") << "]";
+            MESSAGE("woodcutters mid:" << w.str());
+            std::ostringstream q;
+            for (auto [bld, job, prio] : ga.requestList()) q << " (" << bld << " j" << job << " p" << prio << ")";
+            int builders = 0, hammers = 0, helpers = 0;
+            for (const s2::Building& bl : ga.buildings())
+                if (bl.used && bl.player == 0) builders += bl.stock.people[19], hammers += bl.stock.wares[20], helpers += bl.stock.people[0];
+            MESSAGE("requests mid:" << q.str() << "\n builders " << builders << " hammers " << hammers << " helpers " << helpers);
+        }
         if (!trackedFields.empty() && (ga.currentTick() - startTick == 800 || ga.currentTick() - startTick == 1600)) {
             std::ostringstream m;
             for (const auto& [p, st] : trackedFields) {

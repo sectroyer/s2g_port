@@ -349,6 +349,12 @@ public:
     // not.
     bool continueMission(const std::vector<RtxCommand>& script, const OriginalSave& save);
     const MissionState& mission() const { return mission_; }
+    // (For tests) the open requests: building, job (0xFF a ware), priority.
+    std::vector<std::array<int, 3>> requestList() const {
+        std::vector<std::array<int, 3>> v;
+        for (const auto& r : requests_) v.push_back({r.building, r.job, r.priority});
+        return v;
+    }
     std::vector<MissionMessage> takeMissionMessages() { return std::exchange(missionMessages_, {}); }
     bool missionMessagePending() const { return !missionMessages_.empty(); }
     // Computer players a mission asks for (player numbers).
@@ -450,7 +456,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 28;
+    static constexpr u32 kSaveVersion = 29;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -598,12 +604,14 @@ private:
         // A person sent for (the game keeps them in the same table): the job
         // (0xFF: a ware request).
         u8 job = 0xFF;
+        u16 road = kNone;  // a helper or donkey for a road (building unused)
         bool person() const { return job != 0xFF; }
         template <typename A>
         void serialize(A& a) {
             io(a, building), io(a, ware), io(a, priority);
             if (a.version >= 11) io(a, harbour), io(a, origin);
             if (a.version >= 28) io(a, job);
+            if (a.version >= 29) io(a, road);
         }
     };
     // A person sent for: to a harbour (overseas, or an expedition's builder).
@@ -625,6 +633,10 @@ private:
     // Serves a person request; false if no storehouse can.
     bool servePerson(const WareRequest& r);
     bool serveSoldier(const WareRequest& r);
+    bool serveBuilder(const WareRequest& r);
+    // A helper (job 0) or donkey (29) for a road; the game's priority 70.
+    void addRoadRequest(u16 road, int job);
+    bool serveRoad(const WareRequest& r);
     std::vector<WareRequest> requests_;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);

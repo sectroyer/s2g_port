@@ -107,6 +107,12 @@ when a dispatch round finds a donkey road without one.
   worker asks for one (priority 50); the request competes with the ware
   requests for the 20 places. It is served by the cheapest storehouse to
   reach that has the worker, or a helper and the job's tool.
+- **Roads ask the same way** for a helper to carry (and a donkey road for a
+  donkey), priority 70.
+- *In the port* a site's builder is sent straight from the nearest
+  storehouse, in building order, rather than through the table (the game
+  asks for builders in the table too, priority 50; served that way, chapter
+  I's woodcutters came out further from the original's).
 - **Every 80 steps** (step + 3 ≡ 0 mod 80) the game finds a destination for
   every ware that has none (see "Where products go" below).
 

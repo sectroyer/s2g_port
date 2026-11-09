@@ -146,6 +146,7 @@ void Game::requestWorkers() {
 // helper and the job's tool (who takes the job there).
 bool Game::servePerson(const WareRequest& r) {
     if (r.job >= kFirstSoldierJob && r.job < kFirstSoldierJob + 5) return serveSoldier(r);
+    if (r.job == kJobBuilder && !buildings_[r.building].finished) return serveBuilder(r);
     Building& b = buildings_[r.building];
     const int job = r.job;
     if (!b.used || !b.finished || b.workerHome) return true;  // nothing (more) to do
@@ -439,6 +440,11 @@ void Game::serveRequests() {
     std::vector<bool> served(requests_.size(), false);
     for (std::size_t i : top) {
         WareRequest& r = requests_[i];
+        if (r.road != kNone) {
+            if (serveRoad(r)) served[i] = true;
+            else r.priority = static_cast<u8>(r.priority > 40 ? r.priority - 40 : 0);
+            continue;
+        }
         Building& b = buildings_[r.building];
         if (!b.used) {
             served[i] = true;
@@ -477,7 +483,7 @@ void Game::serveRequests() {
     }
     std::vector<WareRequest> waiting;
     for (std::size_t i = 0; i < requests_.size(); ++i)
-        if (!served[i] && buildings_[requests_[i].building].used) waiting.push_back(requests_[i]);
+        if (!served[i] && (requests_[i].road != kNone || buildings_[requests_[i].building].used)) waiting.push_back(requests_[i]);
     requests_ = std::move(waiting);
 }
 

@@ -281,6 +281,70 @@ void Game::applyRoadSplits() {
     }
 }
 
+// A builder for a site: from the nearest storehouse with one (or a helper
+// and a hammer); the site's materials are asked for with him.
+bool Game::serveBuilder(const WareRequest& r) {
+    Building& site = buildings_[r.building];
+    if (!site.used || site.finished || site.builder != kNone) return true;  // nothing (more) to do
+    const std::size_t si = r.building;
+    u16 storeId = nearestStorehouse(site.player, site.flag, [](const Building& st) {
+        return st.stock.people[kJobBuilder] > 0 || (st.stock.people[kJobHelper] > 0 && st.stock.wares[20] > 0);
+    });
+    if (storeId == kNone) {
+        notePersonOverseas(site.player, site.flag, kJobBuilder);
+        return false;
+    }
+    Building* store = &buildings_[storeId];
+    const Flag* storeFlag = network_.flag(store->flag);
+    if (!storeFlag) return false;
+    auto path = figures_.pathBetweenFlags(storeFlag->pos, network_.flag(site.flag)->pos);
+    if (!path) return false;
+    Inventory& stock = store->stock;
+    if (stock.people[kJobBuilder] <= 0) --stock.people[kJobHelper], --stock.wares[20], ++stock.people[kJobBuilder];  // a helper with a hammer
+    path->push_back(Dir::NorthWest);  // into the site
+    site.builder = figures_.spawn(site.player, FigureJob::Builder, FigureState::GoingToSite, storeFlag->pos, *path);
+    figures_.at(site.builder).building = static_cast<u16>(si);
+    --stock.people[kJobBuilder];
+    const BuildingTypeInfo& info = buildingType(site.type);
+    for (int k = 0; k < 2; ++k)
+        for (int n = site.ordered[static_cast<std::size_t>(k)]; n < info.material(k); ++n) {  // what is not ordered yet
+            addRequest(static_cast<u16>(si), k == 0 ? kWareBoards : kWareStones);
+            ++site.ordered[static_cast<std::size_t>(k)];
+        }
+    return true;
+}
+
+void Game::addRoadRequest(u16 road, int job) {
+    WareRequest q{kNone, 0, 70};
+    q.job = static_cast<u8>(job);
+    q.road = road;
+    requests_.push_back(q);
+}
+
+bool Game::serveRoad(const WareRequest& q) {
+    Road* r = network_.mutableRoad(q.road);
+    if (!r) return true;  // the road is gone
+    const Flag* start = network_.flag(r->startFlag);
+    if (!start) return true;
+    if (q.job == 29) {
+        if (r->type != RoadType::Donkey || r->donkey != kNone || r->donkeyOnTheWay) return true;
+        u16 storeId = nearestStorehouse(start->player, r->startFlag, [](const Building& st) { return st.stock.people[29] > 0; });
+        if (storeId == kNone) return false;
+        Building* store = &buildings_[storeId];
+        const Flag* storeFlag = network_.flag(store->flag);
+        auto id = storeFlag ? figures_.sendCarrier(start->player, storeFlag->pos, q.road, FigureJob::Donkey) : std::nullopt;
+        if (!id) return false;
+        --store->stock.people[29];
+        r->donkey = *id;
+        return true;
+    }
+    for (const Figure& f : figures_.all())
+        if (f.used && f.job == FigureJob::Carrier && f.road == q.road) return true;  // it has one
+    if (sendRoadCarrier(q.road)) return true;
+    notePersonOverseas(start->player, r->startFlag, kJobHelper);
+    return false;
+}
+
 bool Game::sendRoadCarrier(u16 roadId) {
     const Road* r = network_.road(roadId);
     if (!r) return false;
@@ -349,69 +413,37 @@ void Game::dispatch() {
         updateHarbours();
         for (Harbour& h : harbours_) h.demandP.fill(0);
     }
-    // Roads still without a carrier get one when a helper (and for a sea route a boat) is there.
+    // Roads still without a carrier, and donkey roads without a donkey, ask
+    // for one (a request in the shared table, priority 70).
     {
-        std::vector<bool> served(network_.roadCount(), false);
+        std::vector<bool> served(network_.roadCount(), false), asked(network_.roadCount(), false), askedDonkey(network_.roadCount(), false);
         for (const Figure& f : figures_.all())
             if (f.used && f.job == FigureJob::Carrier && f.road < served.size()) served[f.road] = true;
+        for (const WareRequest& q : requests_)
+            if (q.road < asked.size()) (q.job == 29 ? askedDonkey : asked)[q.road] = true;
         for (std::size_t i = 0; i < served.size(); ++i) {
             const Road* r = network_.road(static_cast<u16>(i));
-            if (served[i] || !r || sendRoadCarrier(static_cast<u16>(i))) continue;
-            if (const Flag* f = network_.flag(r->startFlag)) notePersonOverseas(f->player, r->startFlag, kJobHelper);
+            if (!r) continue;
+            if (!served[i] && !asked[i]) addRoadRequest(static_cast<u16>(i), kJobHelper);
+            if (r->type == RoadType::Donkey && r->donkey == kNone && !r->donkeyOnTheWay && !askedDonkey[i]) addRoadRequest(static_cast<u16>(i), 29);
         }
     }
+    // Sites without a builder get one, in building order, as soon as a
+    // storehouse has one (or a helper and a hammer).
+    // (The game asks for builders in its request table too; served that way,
+    // chapter I's woodcutters came out further from the original's.)
     for (std::size_t si = 0; si < buildings_.size(); ++si) {
         Building& site = buildings_[si];
         if (!site.used || site.finished || site.builder != kNone) continue;
-        u16 storeId = nearestStorehouse(site.player, site.flag, [](const Building& st) {
-            return st.stock.people[kJobBuilder] > 0 || (st.stock.people[kJobHelper] > 0 && st.stock.wares[20] > 0);
-        });
-        if (storeId == kNone) {
-            notePersonOverseas(site.player, site.flag, kJobBuilder);
-            continue;
-        }
-        Building* store = &buildings_[storeId];
-        const Flag* storeFlag = network_.flag(store->flag);
-        if (!storeFlag) continue;
-        Inventory& stock = store->stock;
-        if (stock.people[kJobBuilder] <= 0) {
-            // A helper with a hammer becomes a builder.
-            if (stock.people[kJobHelper] <= 0 || stock.wares[20] <= 0) continue;
-            --stock.people[kJobHelper], --stock.wares[20], ++stock.people[kJobBuilder];
-        }
-        auto path = figures_.pathBetweenFlags(storeFlag->pos, network_.flag(site.flag)->pos);
-        if (!path) continue;
-        path->push_back(Dir::NorthWest);  // into the site
-        site.builder = figures_.spawn(site.player, FigureJob::Builder, FigureState::GoingToSite, storeFlag->pos, *path);
-        figures_.at(site.builder).building = static_cast<u16>(si);
-        --stock.people[kJobBuilder];
-        const BuildingTypeInfo& info = buildingType(site.type);
-        for (int k = 0; k < 2; ++k)
-            for (int n = site.ordered[static_cast<std::size_t>(k)]; n < info.material(k); ++n) {  // what is not ordered yet
-                addRequest(static_cast<u16>(si), k == 0 ? kWareBoards : kWareStones);
-                ++site.ordered[static_cast<std::size_t>(k)];
-            }
+        WareRequest r{static_cast<u16>(si), 0, 50};
+        r.job = kJobBuilder;
+        serveBuilder(r);
     }
     requestWorkers();
     requestSoldiers();
     if (!harbours_.empty()) {
         servePersonRequests();
         fillExpeditions();
-    }
-    // Donkey roads without a donkey get one from the storehouse.
-    for (std::size_t i = 0; i < network_.roadCount(); ++i) {
-        Road* r = network_.mutableRoad(static_cast<u16>(i));
-        if (!r || r->type != RoadType::Donkey || r->donkey != kNone || r->donkeyOnTheWay) continue;
-        const Flag* start = network_.flag(r->startFlag);
-        if (!start) continue;
-        u16 storeId = nearestStorehouse(start->player, r->startFlag, [](const Building& st) { return st.stock.people[29] > 0; });
-        if (storeId == kNone) continue;
-        Building* store = &buildings_[storeId];
-        const Flag* storeFlag = network_.flag(store->flag);
-        auto id = storeFlag ? figures_.sendCarrier(start->player, storeFlag->pos, static_cast<u16>(i), FigureJob::Donkey) : std::nullopt;
-        if (!id) continue;
-        --store->stock.people[29];
-        r->donkey = *id;
     }
     // A ware whose building is gone looks for a new destination (the next
     // destination round).
