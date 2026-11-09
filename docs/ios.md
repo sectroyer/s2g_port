@@ -180,6 +180,9 @@ Apple ID allows a few devices and 3 apps at a time.
 - Two fingers tapped together (short, without moving): the houses' names on
   or off (the key C); while a road is being laid out, it stops the road
   instead. Three fingers: the houses' status (the key S).
+- The map window (the globe on the bar) has a second row of buttons on touch
+  screens: pause (P), double speed (V), to the headquarters (H) and back to
+  the last place (B).
 - A road is also stopped the game's way: tap its end (or the start flag) and
   choose the stop button.
 - Windows are drawn half as large again as on a computer and the bar at the

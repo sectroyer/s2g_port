@@ -84,14 +84,25 @@ constexpr float kZoomStep = 1.25f;
 // The map window (M, the menu bar's map), in UI units: a game window with
 // the map and the four buttons of the game's (land, buildings, roads, zoom:
 // io067..io069 and io090: IO.DAT 85..87, 108).
-SDL_FRect mapWindowFrame(float uw, float uh, float aspect) {
+// On touch screens a second row of the port's own buttons stands in for keys
+// (pause, acceleration, the headquarters, back): kTouchRow higher.
+constexpr float kTouchRow = 40;
+SDL_FRect mapWindowFrame(float uw, float uh, float aspect, bool touch) {
     const float w = std::min(360.0f, uw * 0.4f);
     const float mapH = (w - 2 * s2::Ui::kSideWidth - 8) / std::max(0.5f, aspect);
-    return {uw - w - 8, 8, w, std::min(uh - 60, mapH + s2::Ui::kTitleHeight + s2::Ui::kBottomHeight + 58)};
+    return {uw - w - 8, 8, w, std::min(uh - 60, mapH + s2::Ui::kTitleHeight + s2::Ui::kBottomHeight + 58 + (touch ? kTouchRow : 0))};
 }
-SDL_FRect mapWindowInner(SDL_FRect f) {
+SDL_FRect mapWindowInner(SDL_FRect f, bool touch) {
     return {f.x + s2::Ui::kSideWidth + 4, f.y + s2::Ui::kTitleHeight + 4, f.w - 2 * s2::Ui::kSideWidth - 8,
-            f.h - s2::Ui::kTitleHeight - s2::Ui::kBottomHeight - 50};
+            f.h - s2::Ui::kTitleHeight - s2::Ui::kBottomHeight - 50 - (touch ? kTouchRow : 0)};
+}
+// The touch row, above the game's buttons: pause (IO.DAT 131, the hourglass),
+// acceleration (164, the runner with the stopwatch), headquarters (180) and
+// back to the last place (103).
+constexpr int kTouchButtons = 4;
+constexpr int kTouchIcons[kTouchButtons] = {131, 164, 180, 103};
+SDL_FRect mapWindowTouchButton(SDL_FRect f, int i) {
+    return {f.x + 19 + 36.0f * static_cast<float>(i), f.y + f.h - 52 - kTouchRow, 36, 36};
 }
 // The game's buttons: three layers from (19, h - 52), 36 apart, and the
 // zoom at the right edge (w - 55), 36 x 36 each.
@@ -1454,6 +1465,22 @@ void drawObservation(App& app, std::size_t k) {
 }
 
 // Moves the view to a place; B comes back to where it was.
+void jumpTo(App& app, float nodeX, float nodeY, int w, int h);
+// H: the view to the player's headquarters.
+void goHome(App& app) {
+    int w = 0, h = 0;
+    SDL_GetRenderOutputSize(app.renderer, &w, &h);
+    for (const s2::Building& b : app.game->buildings())
+        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), w, h);
+}
+// B: back to where the view was before the last jump.
+void goBack(App& app) {
+    if (!app.lastPlace) return;
+    const SDL_FPoint here = app.view->camera();
+    app.view->setCamera(*app.lastPlace);
+    app.lastPlace = here;
+}
+
 void jumpTo(App& app, float nodeX, float nodeY, int w, int h) {
     app.lastPlace = app.view->camera();
     app.view->centerScreenOn(nodeX, nodeY, w, h);
@@ -1574,20 +1601,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     else app->post.open();
                     break;
                 case SDLK_I: app->helpLine.toggle(); break;  // the game's help line
-                case SDLK_H: {
-                    int w = 0, h = 0;
-                    SDL_GetRenderOutputSize(app->renderer, &w, &h);
-                    for (const s2::Building& b : app->game->buildings())
-                        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), w, h);
-                    break;
-                }
-                case SDLK_B:  // back to where the view was before the last jump
-                    if (app->lastPlace) {
-                        const SDL_FPoint here = app->view->camera();
-                        app->view->setCamera(*app->lastPlace);
-                        app->lastPlace = here;
-                    }
-                    break;
+                case SDLK_H: goHome(*app); break;
+                case SDLK_B: goBack(*app); break;
                 case SDLK_Z:
                 case SDLK_Y: {
                     // The game's zoom: the view at twice its size, or back (kept centred).
@@ -1716,7 +1731,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 int w = 0, h = 0;
                 SDL_GetRenderOutputSize(app->renderer, &w, &h);
                 const float us = app->ui->scale(), ux = sx / us, uy = sy / us;
-                const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect()));
+                const bool touch = app->touchUi > 1;
+                const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect(), touch));
                 auto in = [&](SDL_FRect r) { return ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h; };
                 if (in(f)) {
                     if (in(s2::Ui::closeButton(f))) {
@@ -1730,6 +1746,15 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                             *toggles[i] = !*toggles[i];
                             app->minimap->update(app->game->world(), app->fogPlayer, l);
                         }
+                    for (int i = 0; touch && i < kTouchButtons; ++i)
+                        if (in(mapWindowTouchButton(f, i))) switch (i) {
+                                case 0: app->paused = !app->paused; break;
+                                case 1:
+                                    if (!app->paused) app->speed = app->speed == 1 ? 2 : 1;
+                                    break;
+                                case 2: goHome(*app); break;
+                                default: goBack(*app); break;
+                            }
                     if (auto node = app->minimap->nodeAt(sx, sy)) jumpTo(*app, node->x, node->y, w, h);
                     break;
                 }
@@ -2521,10 +2546,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->campaign.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
         const float us = app->ui->scale();
-        const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect()));
+        const bool touch = app->touchUi > 1;
+        const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect(), touch));
         const std::string title = app->texts.strings.size() > 157 && app->texts.strings[157] ? *app->texts.strings[157] : "";
         app->ui->window(f, title, &app->mapMove);
-        const SDL_FRect in = mapWindowInner(f);
+        const SDL_FRect in = mapWindowInner(f, touch);
         app->minimap->draw({in.x * us, in.y * us, in.w * us, in.h * us}, app->view->viewInNodes(w, h));
         {
             // The view's marker, clipped to the map.
@@ -2540,6 +2566,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->ui->button(mapWindowButton(f, i), 4, on[i]);
             // io067..io069 and io090 (the game gives them no tooltips)
             app->ui->ioIcon(i < 3 ? 85 + i : 108, mapWindowButton(f, i));
+        }
+        for (int i = 0; touch && i < kTouchButtons; ++i) {
+            const bool down = (i == 0 && app->paused) || (i == 1 && app->speed > 1);
+            app->ui->button(mapWindowTouchButton(f, i), 4, down);
+            app->ui->ioIcon(kTouchIcons[i], mapWindowTouchButton(f, i));
         }
     }
     {
