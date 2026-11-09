@@ -12,6 +12,7 @@
 #include "sim/territory.h"
 
 #include <algorithm>
+#include <set>
 #include <unordered_map>
 
 namespace s2 {
@@ -261,6 +262,11 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     for (const auto& [i, r] : t.requests.records)
         if (r.size() >= 12 && r[3] == 3 && r[4] != 0xFF && r[4] != 3)
             if (auto fl = flagOf.find(word2(r, 0)); fl != flagOf.end() && word2(r, 6) != 0xFFFF) targetOf[word2(r, 6)] = fl->second;
+    // The people the save's requests still wait for, by the port's flag and job.
+    std::set<std::pair<u16, int>> waitingFor;
+    for (const auto& [i, r] : t.requests.records)
+        if (r.size() >= 12 && r[3] == 2)
+            if (auto fl = flagOf.find(word2(r, 0)); fl != flagOf.end()) waitingFor.insert({fl->second, r[5]});
     auto goOn = [&](int owner, int job, NodePos at, u16 flagId) {
         const Flag* fl = network_.flag(flagId);
         if (!fl) return false;
@@ -324,9 +330,25 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             const u16 to = world_.distance(*at, a) <= world_.distance(*at, z) ? road->startFlag : road->endFlag;
             if (!newWare(owner, (*w->second)[0], to, kNone)) newWare(owner, (*w->second)[0], to == road->startFlag ? road->endFlag : road->startFlag, kNone);
         } else if ((rec[0] & 0x40) && job < kJobTypes) {
-            // Anyone walking the roads (a worker on the way to a new building,
-            // a builder, a soldier, a settler going home) goes into a
-            // storehouse; the buildings ask for them again.
+            // Someone walking the roads. A worker or builder is on his way to a
+            // building of his that has none and asks for none (the game's
+            // request is gone once someone is sent): the nearest such goes on
+            // getting him. Anyone else (a soldier, a settler going home) goes
+            // into a storehouse, and the buildings ask for them again.
+            if (auto at = nodeOf(&rec); at && (job == kJobBuilder || (job != kJobHelper && (job < kJobPrivate || job > kJobGeneral)))) {
+                u16 best = kNone;
+                int bestD = 1 << 30;
+                for (std::size_t bi = 0; bi < buildings_.size(); ++bi) {
+                    const Building& c = buildings_[bi];
+                    if (!c.used || c.player != owner || waitingFor.count({c.flag, job})) continue;
+                    const bool wants = job == kJobBuilder ? !c.finished && c.builder == kNone && !c.builderPresent
+                                                          : c.finished && !c.workerHome && !c.workerRequested && buildingType(c.type).workerJob() == job;
+                    if (!wants) continue;
+                    const int d = world_.distance(*at, {c.pos[0], c.pos[1]});
+                    if (d < bestD) best = static_cast<u16>(bi), bestD = d;
+                }
+                if (best != kNone && goOn(owner, job, *at, buildings_[best].flag)) continue;
+            }
             if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
         }
     }

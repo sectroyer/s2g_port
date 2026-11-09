@@ -1190,7 +1190,7 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         std::ostringstream q;
         for (std::size_t i = 0; i < ga.buildings().size() && i < g0.buildings().size(); ++i) {
             const s2::Building& bl = ga.buildings()[i];
-            if (!bl.used || bl.player != 2 || (bl.type != 3 && bl.type != 20)) continue;
+            if (!bl.used || bl.player != 2 || (bl.type != 12 && bl.type != 14 && bl.type != 20)) continue;
             q << "\n t" << bl.type << " at " << bl.pos[0] << "," << bl.pos[1] << " prod " << bl.productivity << " (start " << g0.buildings()[i].productivity << ")" << (bl.exhausted ? " exhausted" : "") << (bl.workerHome ? " home" : "")
               << (bl.workerRequested ? " requested" : "") << (bl.waiting ? " waiting" : "") << " in " << bl.inputs[0] << "/" << bl.inputs[1] << "/" << bl.inputs[2] << " ord " << bl.inputsOrdered[0] << "/" << bl.inputsOrdered[1] << "/" << bl.inputsOrdered[2];
         }
