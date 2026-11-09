@@ -111,6 +111,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     std::unordered_map<u16, const OriginalTransport::Store*> storeOf;
     for (const auto& st : t.stores) storeOf[st.building] = &st;
     std::unordered_map<u16, u16> buildingOf;  // the save's building -> the port's
+    std::set<u16> workerComing;               // the port's buildings whose worker is on his way (status bit 1)
     std::unordered_map<u16, const OriginalTransport::Military*> militaryOf;
     for (const auto& m : t.military) militaryOf[m.building] = &m;
     for (const auto& ob : t.buildings) {
@@ -124,6 +125,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         auto id = addBuilding(owner, pos, ob.type, finished);
         if (!id) continue;
         buildingOf[ob.index] = *id;
+        if ((ob.status & 1) && !(ob.status & 16)) workerComing.insert(*id);
         Building& b = buildings_[*id];
         const BuildingTypeInfo& info0 = buildingType(ob.type);
         b.claimOrder = word(ob.raw, 26);
@@ -363,8 +365,9 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
                 for (std::size_t bi = 0; bi < buildings_.size(); ++bi) {
                     const Building& c = buildings_[bi];
                     if (!c.used || c.player != owner || waitingFor.count({c.flag, job})) continue;
+                    // A worker goes to one of his job whose worker is on his way (status bit 1).
                     const bool wants = job == kJobBuilder ? !c.finished && c.builder == kNone && !c.builderPresent
-                                                          : c.finished && !c.workerHome && !c.workerRequested && buildingType(c.type).workerJob() == job;
+                                                          : c.finished && !c.workerHome && !c.workerRequested && buildingType(c.type).workerJob() == job && workerComing.count(static_cast<u16>(bi));
                     if (!wants) continue;
                     const int d = world_.distance(*at, {c.pos[0], c.pos[1]});
                     if (d < bestD) best = static_cast<u16>(bi), bestD = d;
