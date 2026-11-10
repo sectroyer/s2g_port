@@ -427,9 +427,19 @@ void Game::putRequest(const WareRequest& r) {
     requests_.back().used = true;
 }
 
-void Game::addPersonRequest(u16 building, int job, int priority) {
+void Game::addPersonRequest(u16 building, int job, int priority, int slot) {
     WareRequest r{building, 0, static_cast<u8>(std::clamp(priority, 0, 100))};
     r.job = static_cast<u8>(job);
+    if (slot >= 0 && (static_cast<std::size_t>(slot) >= requests_.size() || !requests_[static_cast<std::size_t>(slot)].used)) {
+        if (static_cast<std::size_t>(slot) >= requests_.size()) {
+            WareRequest none{kNone, 0, 0};
+            none.used = false;
+            requests_.resize(static_cast<std::size_t>(slot) + 1, none);
+        }
+        requests_[static_cast<std::size_t>(slot)] = r;
+        requests_[static_cast<std::size_t>(slot)].used = true;
+        return;
+    }
     putRequest(r);
 }
 

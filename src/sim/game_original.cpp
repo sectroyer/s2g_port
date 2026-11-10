@@ -283,12 +283,12 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
         if (!b.used || !b.finished) continue;
         if (r[5] >= kJobPrivate && r[5] <= kJobGeneral && buildingType(b.type).military()) {
             // A soldier asked for: counted as coming, as the game does.
-            addPersonRequest(bid, r[5], r[2]);
+            addPersonRequest(bid, r[5], r[2], i);
             ++b.soldiersComing;
             continue;
         }
         if (b.workerHome || b.workerRequested || buildingType(b.type).workerJob() != r[5]) continue;
-        addPersonRequest(bid, r[5], r[2]);
+        addPersonRequest(bid, r[5], r[2], i);
         b.workerRequested = true;
     }
     auto goOn = [&](int owner, int job, NodePos at, u16 flagId) {

@@ -636,7 +636,9 @@ private:
     // Puts a request into the lowest free slot of the table.
     void putRequest(const WareRequest& r);
     // A request for a worker of `job` for a building (the game's: priority 50).
-    void addPersonRequest(u16 building, int job, int priority = 50);
+    // `slot`: a loaded request goes back to its slot of the saved table (the
+    // order the game serves equals in).
+    void addPersonRequest(u16 building, int job, int priority = 50, int slot = -1);
     // Serves a person request; false if no storehouse can.
     bool servePerson(const WareRequest& r);
     bool serveSoldier(const WareRequest& r);

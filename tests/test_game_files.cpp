@@ -1427,6 +1427,28 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         for (std::size_t i = 0; i < g.network().roadCount(); ++i) s.roads += g.network().road(static_cast<s2::u16>(i)) != nullptr;
         return s;
     };
+    if (std::getenv("S2_COMPARE_MINES")) {
+        // Each player's mines: food in store and on its way, stopped, exhausted, productivity.
+        std::ostringstream m;
+        for (const s2::Game* g : {&g0, &ga, &gb}) {
+            m << (g == &g0 ? "start" : g == &ga ? "port" : "original") << " p2 tools:";
+            for (int t : g->settings(2).tools) m << " " << t;
+            m << " | metalworks:";
+            for (const s2::Building& bl : g->buildings())
+                if (bl.used && bl.player == 2 && bl.type == 13)
+                    m << " [" << bl.pos[0] << "," << bl.pos[1] << (bl.finished ? "" : " site") << " in " << bl.inputs[0] << "/" << bl.inputs[1] << " ord " << bl.inputsOrdered[0] << "/"
+                      << bl.inputsOrdered[1] << (bl.workerHome ? " home" : "") << (bl.stopped ? " STOP" : "") << " p" << bl.productivity << "]";
+            m << "\n" << (g == &g0 ? "start" : g == &ga ? "port" : "original") << " mines:";
+            for (const s2::Building& bl : g->buildings())
+                if (bl.used && bl.finished && bl.type >= 18 && bl.type <= 21)
+                    m << " [p" << bl.player << " t" << bl.type << " " << bl.pos[0] << "," << bl.pos[1] << " in " << bl.inputs[0] << "/" << bl.inputs[1] << "/"
+                      << bl.inputs[2] << " ord " << bl.inputsOrdered[0] << "/" << bl.inputsOrdered[1] << "/" << bl.inputsOrdered[2] << (bl.stopped ? " STOP" : "")
+                      << (bl.exhausted ? " EXH" : "") << (bl.workerRequested ? " wreq" : "") << (bl.workerHome ? " home" : "") << (bl.waiting ? " wait" : "")
+                      << " wc" << bl.waitCount << " p" << bl.productivity << "]";
+            m << "\n";
+        }
+        MESSAGE(m.str());
+    }
     std::ostringstream o;
     for (int pl = 0; pl < 3; ++pl) {
     const Sum p0 = sum(g0, pl), pa = sum(ga, pl), pb = sum(gb, pl);
