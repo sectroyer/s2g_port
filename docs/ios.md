@@ -183,6 +183,8 @@ Apple ID allows a few devices and 3 apps at a time.
 - The map window (the globe on the bar) has a second row of buttons on touch
   screens: pause (P), double speed (V), to the headquarters (H) and back to
   the last place (B).
+- On the start screens a two-finger tap goes back, as Esc does (e.g. out of
+  the credits at once).
 - A road is also stopped the game's way: tap its end (or the start flag) and
   choose the stop button.
 - Windows are drawn half as large again as on a computer and the bar at the

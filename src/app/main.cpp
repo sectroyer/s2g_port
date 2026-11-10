@@ -2281,7 +2281,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         }
         // A short tap with two fingers shows or hides the houses' names (the
-        // key C), or stops a road being laid out; with three their status (S). The first finger's own tap is
+        // key C), or stops a road being laid out; with three their status (S).
+        // On the start screens two fingers go back (Esc). The first finger's own tap is
         // cancelled as the second one comes.
         case SDL_EVENT_FINGER_DOWN:
             if (app->fingers++ == 0) app->tapFingers = 0, app->tapStart = SDL_GetTicks(), app->tapMoved = 0, app->tapPinched = false;
@@ -2293,9 +2294,19 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED:
-            if (app->fingers > 0 && --app->fingers == 0 && ev->type == SDL_EVENT_FINGER_UP && app->game &&
-                app->start->screen() == s2::StartScreens::Screen::None && !app->tapPinched &&
-                app->tapMoved < 0.03f && SDL_GetTicks() - app->tapStart < 400) {
+            if (app->fingers > 0 && --app->fingers == 0 && ev->type == SDL_EVENT_FINGER_UP && !app->tapPinched &&
+                app->tapMoved < 0.03f && SDL_GetTicks() - app->tapStart < 400 && !app->intro) {
+                if (app->start->screen() != s2::StartScreens::Screen::None) {
+                    // The start screens: two fingers go back as Esc does (out of the credits at once).
+                    using Screen = s2::StartScreens::Screen;
+                    const Screen sc = app->start->screen();
+                    if (app->tapFingers != 2 || sc == Screen::Loading || sc == Screen::Title || sc == Screen::ChapterEnd) break;
+                    if (app->saveLoad.isOpen()) app->saveLoad.close();
+                    else if (app->start->screen() != s2::StartScreens::Screen::Main) app->start->show(s2::StartScreens::Screen::Main);
+                    else if (app->game) app->start->show(s2::StartScreens::Screen::None);
+                    break;
+                }
+                if (!app->game) break;
                 if (app->tapFingers == 2 && app->roadPlan) {
                     app->roadPlan.reset();  // a road being laid out: stopped instead
                     app->action.close();
