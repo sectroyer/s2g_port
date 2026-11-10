@@ -31,6 +31,13 @@ public:
     float zoom() const { return kZooms[zoom_]; }
     u16 following() const { return follow_; }
     void follow(u16 figure) { follow_ = figure; }
+    // Who is followed (a figure's slot is taken by another one once it is
+    // gone): its job and player, and where it was last seen.
+    struct Followed {
+        int job = -1, player = -1;
+        int x = 0, y = 0;
+    };
+    Followed& followed() { return followed_; }
 
     // The window with `map` (the view drawn at view()'s size in pixels) inside.
     void draw(Ui& ui, const TextArchive* texts, SDL_Texture* map);
@@ -48,6 +55,7 @@ private:
     SDL_FPoint center_{};
     int size_ = 0, zoom_ = 0;
     u16 follow_ = 0xFFFF;
+    Followed followed_;
 };
 
 }  // namespace s2

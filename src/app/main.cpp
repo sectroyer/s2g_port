@@ -1497,11 +1497,20 @@ void drawObservation(App& app, std::size_t k) {
         if (!app.observeTex[k]) return;
     }
     const s2::u16 f = app.observes[k].following();
-    if (f < app.game->figures().all().size() && app.game->figures().all()[f].used) {
-        const s2::NodePos p = app.game->figures().all()[f].pos;
-        app.observes[k].setCenter({static_cast<float>(p.x), static_cast<float>(p.y)});
-    } else if (f != 0xFFFF) {
-        app.observes[k].follow(0xFFFF);
+    if (f != 0xFFFF) {
+        // The same figure still: in its slot, with its job and player, near where it was
+        // (a figure gone leaves its slot to the next one made); else the view stays.
+        s2::ObservationWindow::Followed& who = app.observes[k].followed();
+        const auto& all = app.game->figures().all();
+        const s2::Figure* fig = f < all.size() && all[f].used ? &all[f] : nullptr;
+        const bool same = fig && static_cast<int>(fig->job) == who.job && fig->player == who.player &&
+                          app.game->world().distance(fig->pos, {who.x, who.y}) <= 2;
+        if (same) {
+            who.x = fig->pos.x, who.y = fig->pos.y;
+            app.observes[k].setCenter({static_cast<float>(fig->pos.x), static_cast<float>(fig->pos.y)});
+        } else {
+            app.observes[k].follow(0xFFFF);
+        }
     }
     const SDL_FPoint cam = app.view->camera();
     const float zoom = app.view->zoom();
@@ -2036,7 +2045,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                 const float dx = static_cast<float>(all[i].pos.x) - c.x, dy = static_cast<float>(all[i].pos.y) - c.y;
                                 if (dx * dx + dy * dy < best) best = dx * dx + dy * dy, pick = static_cast<s2::u16>(i);
                             }
-                            if (best < 64) o.follow(pick);
+                            if (best < 64) {
+                                o.follow(pick);
+                                o.followed() = {static_cast<int>(all[pick].job), all[pick].player, all[pick].pos.x, all[pick].pos.y};
+                            }
                         }
                     }
                 }
