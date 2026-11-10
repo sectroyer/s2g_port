@@ -137,8 +137,8 @@ SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable) {
     const bool over = under(c);
     blit(resource(!over ? "closicup" : (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK) ? "closicdn" : "closicsl"), c.x, c.y);
     if (!title.empty()) {
-        float tw = textWidth(title);
-        text(o.x + (o.w - tw) / 2, o.y + 4, title);
+        const float tw = textWidth(title, titleFont_);
+        text(o.x + (o.w - tw) / 2, o.y + (titleFont_ == FontSize::Small ? 6 : 4), title, titleFont_);
     }
     return client;
 }

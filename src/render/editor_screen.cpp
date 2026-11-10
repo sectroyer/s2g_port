@@ -2,9 +2,10 @@
 #include "render/editor_screen.h"
 
 #include "formats/archive.h"
-#include "sim/building_types.h"
+#include "sim/build_quality.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 
@@ -12,49 +13,88 @@ namespace s2 {
 
 namespace {
 
-// The toolbar (37 x 34 buttons along the bottom): the tools from the
-// middle − 237, and the building-quality display, a new world and the world
-// menu from the middle + 91; the editor's icons (EDITIO).
-constexpr float kButtonW = 37, kButtonH = 34;
+// The toolbar (the editor's 561 x 40 picture along the bottom, with 37 x 34
+// buttons): the tools from the middle − 237; the building-quality display,
+// the overview, a new world and the options from the middle + 91.
+constexpr float kButtonW = 37, kButtonH = 34, kBarW = 561, kBarH = 40;
 struct ToolButton {
     EditMap::Mode mode;
-    int icon;  // iocon number
+    int icon;  // iocon number (EDITIO)
     int tip;   // text
 };
 constexpr ToolButton kTools[7] = {
     {EditMap::Mode::Height, 349, 9},     {EditMap::Mode::Terrain, 348, 8},  {EditMap::Mode::Trees, 346, 37},
     {EditMap::Mode::Resources, 347, 38}, {EditMap::Mode::Objects, 351, 53}, {EditMap::Mode::Animals, 352, 55},
     {EditMap::Mode::Headquarters, 350, 51}};
-enum Right { kQuality, kNewWorld, kWorldMenu };
-constexpr int kRightIcons[3] = {65, 353, 355};
-constexpr int kRightTips[3] = {57, 54, 61};
+enum Right { kQuality, kOverview, kNewWorld, kOptions };
+constexpr int kRightIcons[4] = {65, 32, 353, 355};
+constexpr int kRightTips[4] = {57, 10, 54, 61};
 
-// Button backgrounds of IO.DAT (stone, and the pressed look).
-constexpr int kBack = 4;
-// The tool's apply rate while the button is held (frames of the original).
+// Button backgrounds (EDITIO back_00..11, in lit / normal pairs).
+constexpr int kBackButton = 6, kBackField = 0;
+// EDITBOB pictures: the cursors and the start positions' flags.
+constexpr int kBobErase = 1, kBobTree = 2, kBobRaise = 3, kBobLower = 4, kBobTerrain = 5, kBobObject = 6, kBobPosition = 7,
+              kBobDefault = 8, kBobResource = 9, kBobAnimal = 10, kBobFlag = 11;
+// The tool's rate while the button is held (frames of the original).
 constexpr Uint64 kToolPeriodMs = 40;
-constexpr int kRows = 12;  // the load window's list
+constexpr int kListRows = 12;
 
 SDL_FRect toolRect(float sw, float sh, int i) {
     const float x = i < 7 ? sw / 2 - 237 + kButtonW * static_cast<float>(i) : sw / 2 + 91 + kButtonW * static_cast<float>(i - 7);
-    return {x, sh - 36, kButtonW, kButtonH};
+    return {x, sh - kBarH + 4, kButtonW, kButtonH};
 }
 
 bool inside(SDL_FRect r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
 
-std::string withNumbers(std::string t, int a, int b = 0) {
+std::string withNumbers(const std::string& t, int a, int b = 0) {
     char buf[200];
     std::snprintf(buf, sizeof buf, t.c_str(), a, b);
     return buf;
 }
 
+// What the elements of the windows do.
+enum Id {
+    kNoAction, kChoice0 = 100, kPlayer0 = 200, kGoTo0 = 300, kPlayersLess = 400, kPlayersMore, kWidthLess, kWidthMore, kHeightLess,
+    kHeightMore, kLandscapeNext, kTerrainLess, kTerrainMore, kCreate, kTitleField, kAuthorField, kLoad, kSave, kTest, kPicture,
+    kLeave, kListUp, kListDown, kFile0 = 500, kMap = 900
+};
+
 }  // namespace
 
+struct EditorScreen::Layout {
+    enum class Kind { Label, Small, Button, Field };
+    struct Item {
+        Kind kind;
+        SDL_FRect r;
+        std::string text;
+        int id = kNoAction;
+        bool pressed = false, disabled = false;
+    };
+    SDL_FRect frame{};
+    int title = 0;
+    std::vector<Item> items;
+};
+
 EditorScreen::EditorScreen(SDL_Renderer* renderer, Ui& ui, const Vfs& vfs, fs::path worlds, float mapZoom)
-    : renderer_(renderer), ui_(ui), vfs_(vfs), worlds_(std::move(worlds)), mapZoom_(mapZoom) {
+    : renderer_(renderer), gameUi_(ui), vfs_(vfs), worlds_(std::move(worlds)), mapZoom_(mapZoom) {
     if (auto t = vfs.tryRead("DATA/TXT3/ONGAME.ENG")) texts_ = parseTextArchive(*t);
-    if (auto i = vfs.tryRead("DATA/IO/EDITIO.IDX"))
-        if (auto d = vfs.tryRead("DATA/IO/EDITIO.DAT")) icons_ = parseIdxDat(*i, *d);
+    assets_.resource = parseIdxDat(vfs.read("DATA/EDITRES.IDX"), vfs.read("DATA/EDITRES.DAT"));
+    assets_.io = parseIdxDat(vfs.read("DATA/IO/EDITIO.IDX"), vfs.read("DATA/IO/EDITIO.DAT"));
+    for (std::size_t i = 0; i < assets_.resource.size(); ++i)
+        if (const Palette* p = assets_.resource.palette(i)) {
+            assets_.palette = *p;
+            break;
+        }
+    ui_ = std::make_unique<Ui>(renderer, assets_);
+    ui_->setTitleFont(Ui::FontSize::Small);
+    if (auto b = vfs.tryRead("DATA/EDITBOB.LST")) {
+        bobs_ = parseLst(*b);
+        for (std::size_t i = 0; i < bobs_.size(); ++i)
+            if (const Palette* p = bobs_.palette(i)) {
+                bobsPalette_ = *p;
+                break;
+            }
+    }
     choices_[static_cast<std::size_t>(EditMap::Mode::Terrain)] = 9;  // a meadow
 }
 
@@ -67,15 +107,17 @@ std::string EditorScreen::text(int id) const {
 }
 
 void EditorScreen::start() {
-    setMap(EditMap::newWorld(96, 96, 0, 9, text(58), text(43)));
-    name_ = "noname";
+    // As the editor starts: 96 x 96, all water at height 10.
+    setMap(EditMap::newWorld(96, 96, 0, 14, text(58), text(43)));
+    name_.clear();
 }
 
 void EditorScreen::setMap(EditMap map) {
     const bool sameSize = map_ && map_->width() == map.width() && map_->height() == map.height();
     map_ = std::make_unique<EditMap>(std::move(map));
-    if (loadedLandscape_ != map_->file().landscape || !view_ || !sameSize) {
+    if (loadedLandscape_ != map_->file().landscape || !sameSize) {
         view_.reset();
+        minimap_.reset();
         if (loadedLandscape_ != map_->file().landscape) {
             landscape_ = loadLandscape(vfs_, map_->file().landscape);
             nations_ = loadNationSprites(vfs_, map_->file().landscape);
@@ -87,7 +129,6 @@ void EditorScreen::setMap(EditMap map) {
         NationSprites ns;
         for (std::size_t i = 0; i < ns.archives.size(); ++i) ns.archives[i] = &nations_[i];
         view_ = std::make_unique<MapView>(renderer_, world_, landscape_, nullptr, ns);
-        view_->setBuildings(&hqs_);
         view_->setViewer(-1);
         view_->setZoom(mapZoom_);
         view_->setQualityOverlay(showQuality_ ? 7 : -1);
@@ -95,22 +136,16 @@ void EditorScreen::setMap(EditMap map) {
         SDL_GetRenderOutputSize(renderer_, &w, &h);
         view_->centerScreenOn(static_cast<float>(map_->width()) / 2, static_cast<float>(map_->height()) / 2, w, h);
     }
-    ui_.setMapArchive(&landscape_.objects, &landscape_.palette);
     if (brush_.mode == EditMap::Mode::Terrain || brush_.mode == EditMap::Mode::Trees || brush_.mode == EditMap::Mode::Objects)
-        choices_[static_cast<std::size_t>(brush_.mode)] = std::min(choices_[static_cast<std::size_t>(brush_.mode)], choiceCount() - 1);
+        brush_.choice = choices_[static_cast<std::size_t>(brush_.mode)] =
+            std::min(choices_[static_cast<std::size_t>(brush_.mode)], choiceCount() - 1);
 }
 
 void EditorScreen::refresh() {
-    // The view's world: the map's layers, the start positions as headquarters.
+    // The view's world: the map's layers (the start positions' markers are
+    // taken out of the objects; they are drawn as the editor's flags).
     world_ = World(map_->file());
-    hqs_.clear();
-    for (const World::StartPos& s : world_.startPositions()) {
-        Building b;
-        b.used = true, b.type = kBuildingHeadquarters, b.player = s.player, b.finished = true;
-        b.pos[0] = s.pos.x, b.pos[1] = s.pos.y;
-        world_.setObject(s.pos, static_cast<u16>(kObjectBuilding | hqs_.size()));
-        hqs_.push_back(b);
-    }
+    minimap_.reset();
 }
 
 bool EditorScreen::load(const fs::path& file) {
@@ -140,9 +175,20 @@ bool EditorScreen::save(const std::string& name) {
     std::ofstream out(file, std::ios::binary);
     out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
     refresh();
+    name_ = name;
     notice_ = (out ? text(47) + ": " : std::string("! ")) + file.filename().string();
     noticeUntil_ = SDL_GetTicks() + 3000;
     return static_cast<bool>(out);
+}
+
+void EditorScreen::showWindow(const std::string& name) {
+    if (name == "options") openWindow(Window::WorldMenu);
+    else if (name == "new") openWindow(Window::NewWorld);
+    else if (name == "load") openWindow(Window::Load);
+    else if (name == "test") openWindow(Window::Test);
+    else if (name == "overview") openWindow(Window::Overview);
+    else if (name == "terrain") setMode(EditMap::Mode::Terrain);
+    else if (name == "positions") setMode(EditMap::Mode::Headquarters);
 }
 
 void EditorScreen::setMode(EditMap::Mode m) {
@@ -154,7 +200,7 @@ void EditorScreen::setMode(EditMap::Mode m) {
 void EditorScreen::openWindow(Window w) {
     window_ = w;
     windowMove_ = {};
-    editingName_ = false;
+    editing_ = -1;
     if (w == Window::Load) listWorlds();
     if (w == Window::Test) testLines_ = map_->test();
     if (w == Window::NewWorld) newW_ = map_->width(), newH_ = map_->height(), newLandscape_ = map_->file().landscape;
@@ -196,10 +242,10 @@ void EditorScreen::listWorlds() {
         }
     };
     add(worlds_);  // the ones saved here first
-    const std::size_t own = worldFiles_.size();
+    const auto own = static_cast<std::ptrdiff_t>(worldFiles_.size());
     if (auto dir = vfs_.resolve("WORLDS")) add(*dir);
-    std::sort(worldFiles_.begin(), worldFiles_.begin() + static_cast<std::ptrdiff_t>(own));
-    std::sort(worldFiles_.begin() + static_cast<std::ptrdiff_t>(own), worldFiles_.end());
+    std::sort(worldFiles_.begin(), worldFiles_.begin() + own);
+    std::sort(worldFiles_.begin() + own, worldFiles_.end());
 }
 
 std::optional<NodePos> EditorScreen::nodeUnderPointer() const {
@@ -210,137 +256,214 @@ std::optional<NodePos> EditorScreen::nodeUnderPointer() const {
     return view_ ? view_->nodeAtScreen(mx * d, my * d, screenW_, screenH_) : std::nullopt;
 }
 
-// ---- Windows: their frames, drawn and clicked with the same layout ----
+// ---- The windows ----
 
-namespace {
-constexpr float kRowH = 18;
-SDL_FRect windowFrame(float sw, float sh, float w, float h, const Movable& m) {
-    return m.moved({sw - w - 8, std::max(8.0f, (sh - 40 - h) / 3), w, h});
+EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
+    using Kind = Layout::Kind;
+    Layout l;
+    if (window_ == Window::None) return l;
+    // A window of `w` x `h`, centred; items are given relative to its outer corner.
+    std::vector<Layout::Item> items;
+    auto add = [&](Kind k, float x, float y, float w, float h, std::string t, int id = kNoAction, bool pressed = false, bool disabled = false) {
+        items.push_back({k, {x, y, w, h}, std::move(t), id, pressed, disabled});
+    };
+    float w = 100, h = 100;
+    const MapFile& m = map_->file();
+    switch (window_) {
+        case Window::WorldMenu:
+            // The editor's options, laid out as its own.
+            w = 160, h = 291, l.title = 61;
+            add(Kind::Small, 10, 25, 140, 9, text(56));
+            add(Kind::Field, 10, 36, 140, 19, m.title + (editing_ == 0 ? "_" : ""), kTitleField, editing_ == 0);
+            add(Kind::Small, 10, 65, 140, 9, text(59));
+            add(Kind::Field, 10, 76, 140, 19, m.author + (editing_ == 1 ? "_" : ""), kAuthorField, editing_ == 1);
+            add(Kind::Button, 10, 116, 140, 22, text(16), kLoad);
+            add(Kind::Button, 10, 146, 140, 22, text(17), kSave);
+            add(Kind::Button, 10, 176, 140, 22, text(60), kTest);
+            add(Kind::Button, 10, 206, 140, 22, text(65), kPicture, false, true);
+            add(Kind::Button, 10, 247, 140, 22, text(72), kLeave);
+            break;
+        case Window::Choices: {
+            const int n = choiceCount();
+            w = 160, h = 30 + 17.0f * static_cast<float>(n);
+            for (const ToolButton& t : kTools)
+                if (t.mode == brush_.mode) l.title = t.tip;
+            for (int i = 0; i < n; ++i)
+                add(Kind::Button, 10, 22 + 17.0f * static_cast<float>(i), 140, 16, choiceName(i), kChoice0 + i, i == brush_.choice);
+            break;
+        }
+        case Window::Positions:
+            w = 200, h = 30 + 20 * 8, l.title = 51;
+            for (int i = 0; i < 7; ++i) {
+                const auto k = static_cast<std::size_t>(i);
+                const bool active = i < m.players;
+                const float y = 22 + 20.0f * static_cast<float>(i);
+                add(Kind::Button, 10, y, 110, 18, text(48) + " " + std::to_string(i + 1) + (m.hqX[k] != 0xFFFF ? " *" : ""), kPlayer0 + i,
+                    active && i == brush_.choice, !active);
+                add(Kind::Button, 122, y, 68, 18, text(50), kGoTo0 + i, false, m.hqX[k] == 0xFFFF);
+            }
+            add(Kind::Button, 10, 162, 24, 18, "-", kPlayersLess);
+            add(Kind::Label, 34, 162, 132, 18, text(52) + ": " + std::to_string(m.players));
+            add(Kind::Button, 166, 162, 24, 18, "+", kPlayersMore);
+            break;
+        case Window::NewWorld: {
+            w = 200, h = 30 + 20 * 5 + 6, l.title = 54;
+            auto stepper = [&](float y, const std::string& t, int less, int more) {
+                add(Kind::Button, 10, y, 24, 18, "-", less);
+                add(Kind::Label, 34, y, 132, 18, t);
+                add(Kind::Button, 166, y, 24, 18, "+", more);
+            };
+            stepper(22, text(30) + ": " + std::to_string(newW_), kWidthLess, kWidthMore);
+            stepper(42, text(31) + ": " + std::to_string(newH_), kHeightLess, kHeightMore);
+            add(Kind::Button, 10, 62, 180, 18, text(33 + newLandscape_), kLandscapeNext);
+            stepper(82, text(80 + 17 * newLandscape_ + newTerrain_), kTerrainLess, kTerrainMore);
+            add(Kind::Button, 10, 108, 180, 18, text(36), kCreate);
+            break;
+        }
+        case Window::Load:
+            w = 160, h = 30 + 16 * (kListRows + 2), l.title = 44;
+            add(Kind::Button, 10, 22, 140, 15, "-", kListUp);
+            for (int i = 0; i < kListRows; ++i) {
+                const int k = listFirst_ + i;
+                if (k >= static_cast<int>(worldFiles_.size())) break;
+                add(Kind::Button, 10, 38 + 16.0f * static_cast<float>(i), 140, 15, worldFiles_[static_cast<std::size_t>(k)].stem().string(), kFile0 + i);
+            }
+            add(Kind::Button, 10, 38 + 16.0f * kListRows, 140, 15, "+", kListDown);
+            break;
+        case Window::Test:
+            w = 320, h = 30 + 14.0f * static_cast<float>(testLines_.size()), l.title = 71;
+            for (std::size_t i = 0; i < testLines_.size(); ++i) {
+                const EditMap::TestLine& t = testLines_[i];
+                std::string s = withNumbers(text(t.text), t.a, t.b);
+                if (t.text == 78)
+                    for (int k = 0; k < 4; ++k) s += " " + text(197 + k) + ":" + std::to_string(t.percent[static_cast<std::size_t>(k)]) + "%";
+                add(Kind::Label, 12, 22 + 14.0f * static_cast<float>(i), 296, 14, s);
+            }
+            break;
+        case Window::Overview:
+            w = 220, h = 30 + 200 / std::max(0.5f, minimap_ ? minimap_->aspect() : 1.0f) + 4, l.title = 10;
+            add(Kind::Label, 10, 22, 200, h - 30, "", kMap);
+            break;
+        case Window::None: break;
+    }
+    l.frame = windowMove_.moved({(sw - w) / 2, std::max(8.0f, (sh - kBarH - h) / 2), w, h});
+    for (auto& it : items) it.r.x += l.frame.x, it.r.y += l.frame.y;
+    l.items = std::move(items);
+    return l;
 }
-}  // namespace
 
 bool EditorScreen::click(float ux, float uy, int button) {
-    const float sw = static_cast<float>(screenW_) / ui_.scale(), sh = static_cast<float>(screenH_) / ui_.scale();
+    const float sw = static_cast<float>(screenW_) / ui_->scale(), sh = static_cast<float>(screenH_) / ui_->scale();
     // The open window first.
-    if (window_ != Window::None) {
-        float w = 180, h = 0;
-        int rows = 0;
-        switch (window_) {
-            case Window::Choices: rows = choiceCount(); break;
-            case Window::Positions: rows = 7 + 1; break;
-            case Window::NewWorld: rows = 5; break;
-            case Window::WorldMenu: rows = 6; break;
-            case Window::Load: rows = kRows + 2, w = 220; break;
-            case Window::Test: rows = static_cast<int>(testLines_.size()) + 1, w = 320; break;
-            case Window::None: break;
-        }
-        h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + kRowH * static_cast<float>(rows);
-        const SDL_FRect f = windowFrame(sw, sh, w, h, windowMove_);
-        if (inside(f, ux, uy)) {
-            if (button != SDL_BUTTON_LEFT) return true;
-            if (inside(Ui::closeButton(f), ux, uy)) {
-                window_ = Window::None;
-                return true;
-            }
-            const float x0 = f.x + Ui::kSideWidth, y0 = f.y + Ui::kTitleHeight + 4, cw = f.w - 2 * Ui::kSideWidth;
-            const int row = uy < y0 ? -1 : static_cast<int>((uy - y0) / kRowH);
-            const float col = (ux - x0) / cw;  // 0..1 across
-            switch (window_) {
-                case Window::Choices:
-                    if (row >= 0 && row < choiceCount()) brush_.choice = choices_[static_cast<std::size_t>(brush_.mode)] = row;
-                    break;
-                case Window::Positions:
-                    if (row >= 0 && row < 7) {
-                        if (col > 0.7f) {
-                            // Go to the start position.
-                            const auto k = static_cast<std::size_t>(row);
-                            if (map_->file().hqX[k] != 0xFFFF)
-                                view_->centerScreenOn(static_cast<float>(map_->file().hqX[k]), static_cast<float>(map_->file().hqY[k]), screenW_, screenH_);
-                        } else if (row < map_->file().players) {
-                            brush_.choice = choices_[static_cast<std::size_t>(EditMap::Mode::Headquarters)] = row;
-                        }
-                    } else if (row == 7) {
-                        map_->setPlayers(map_->file().players + (col < 0.5f ? -1 : 1));
-                        brush_.choice = std::min(brush_.choice, map_->file().players - 1);
-                        refresh();
-                    }
-                    break;
-                case Window::NewWorld: {
-                    const int d = col < 0.5f ? -1 : 1;
-                    if (row == 0) newW_ = std::clamp(newW_ + 16 * d, 32, 256);
-                    if (row == 1) newH_ = std::clamp(newH_ + 16 * d, 32, 256);
-                    if (row == 2) newLandscape_ = (newLandscape_ + 1) % 3;
-                    if (row == 3) newTerrain_ = (newTerrain_ + 16 + d) % 16;
-                    if (row == 4) {
-                        EditMap m = EditMap::newWorld(newW_, newH_, newLandscape_, newTerrain_, map_->file().title, map_->file().author);
-                        setMap(std::move(m));
-                        window_ = Window::None;
-                    }
-                    break;
-                }
-                case Window::WorldMenu:
-                    editingName_ = row == 0;
-                    if (row == 2) openWindow(Window::Load);
-                    if (row == 3) save(name_);
-                    if (row == 4) openWindow(Window::Test);
-                    break;
-                case Window::Load:
-                    if (row == 0) listFirst_ = std::max(0, listFirst_ - kRows);
-                    else if (row == kRows + 1) {
-                        if (listFirst_ + kRows < static_cast<int>(worldFiles_.size())) listFirst_ += kRows;
-                    } else if (row > 0) {
-                        const int i = listFirst_ + row - 1;
-                        if (i < static_cast<int>(worldFiles_.size()) && load(worldFiles_[static_cast<std::size_t>(i)])) window_ = Window::None;
-                    }
-                    break;
-                default: break;
-            }
+    const Layout l = layout(sw, sh);
+    if (window_ != Window::None && inside(l.frame, ux, uy)) {
+        if (button != SDL_BUTTON_LEFT) return true;
+        if (inside(Ui::closeButton(l.frame), ux, uy)) {
+            openWindow(Window::None);
             return true;
         }
+        editing_ = -1;
+        for (const Layout::Item& it : l.items) {
+            if (it.id == kNoAction || it.disabled || !inside(it.r, ux, uy)) continue;
+            const int id = it.id;
+            const MapFile& m = map_->file();
+            if (id >= kChoice0 && id < kPlayer0) brush_.choice = choices_[static_cast<std::size_t>(brush_.mode)] = id - kChoice0;
+            else if (id >= kPlayer0 && id < kGoTo0) brush_.choice = choices_[static_cast<std::size_t>(EditMap::Mode::Headquarters)] = id - kPlayer0;
+            else if (id >= kGoTo0 && id < kPlayersLess) {
+                const auto k = static_cast<std::size_t>(id - kGoTo0);
+                view_->centerScreenOn(static_cast<float>(m.hqX[k]), static_cast<float>(m.hqY[k]), screenW_, screenH_);
+            } else if (id == kPlayersLess || id == kPlayersMore) {
+                map_->setPlayers(m.players + (id == kPlayersLess ? -1 : 1));
+                brush_.choice = std::min(brush_.choice, map_->file().players - 1);
+                refresh();
+            } else if (id == kWidthLess || id == kWidthMore) newW_ = std::clamp(newW_ + (id == kWidthLess ? -16 : 16), 32, 256);
+            else if (id == kHeightLess || id == kHeightMore) newH_ = std::clamp(newH_ + (id == kHeightLess ? -16 : 16), 32, 256);
+            else if (id == kLandscapeNext) newLandscape_ = (newLandscape_ + 1) % 3;
+            else if (id == kTerrainLess || id == kTerrainMore) newTerrain_ = (newTerrain_ + (id == kTerrainLess ? 15 : 1)) % 16;
+            else if (id == kCreate) {
+                setMap(EditMap::newWorld(newW_, newH_, newLandscape_, newTerrain_, m.title, m.author));
+                openWindow(Window::None);
+            } else if (id == kTitleField) editing_ = 0;
+            else if (id == kAuthorField) editing_ = 1;
+            else if (id == kLoad) openWindow(Window::Load);
+            else if (id == kSave) {
+                // The file is named after the world (letters and digits, at most 12).
+                std::string n;
+                for (char c : m.title)
+                    if (std::isalnum(static_cast<unsigned char>(c)) && n.size() < 12) n += c;
+                save(n.empty() ? "world" : n);
+            } else if (id == kTest) openWindow(Window::Test);
+            else if (id == kLeave) leave();
+            else if (id == kListUp) listFirst_ = std::max(0, listFirst_ - kListRows);
+            else if (id == kListDown) {
+                if (listFirst_ + kListRows < static_cast<int>(worldFiles_.size())) listFirst_ += kListRows;
+            } else if (id >= kFile0 && id < kMap) {
+                const int i = listFirst_ + id - kFile0;
+                if (i < static_cast<int>(worldFiles_.size()) && load(worldFiles_[static_cast<std::size_t>(i)])) openWindow(Window::None);
+            } else if (id == kMap && minimap_) {
+                SDL_Window* win = SDL_GetRenderWindow(renderer_);
+                const float d = win ? SDL_GetWindowPixelDensity(win) : 1.0f;
+                (void)d;
+                if (auto n = minimap_->nodeAt(ux * ui_->scale(), uy * ui_->scale())) view_->centerScreenOn(n->x, n->y, screenW_, screenH_);
+            }
+            break;
+        }
+        return true;
     }
     // The toolbar.
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 11; ++i) {
         if (!inside(toolRect(sw, sh, i), ux, uy)) continue;
         if (button != SDL_BUTTON_LEFT) return true;
         if (i < 7) setMode(kTools[i].mode);
         else if (i - 7 == kQuality) {
             showQuality_ = !showQuality_;
             view_->setQualityOverlay(showQuality_ ? 7 : -1);
-        } else if (i - 7 == kNewWorld) openWindow(Window::NewWorld);
+        } else if (i - 7 == kOverview) openWindow(window_ == Window::Overview ? Window::None : Window::Overview);
+        else if (i - 7 == kNewWorld) openWindow(window_ == Window::NewWorld ? Window::None : Window::NewWorld);
         else openWindow(window_ == Window::WorldMenu ? Window::None : Window::WorldMenu);
         return true;
     }
-    return false;
+    // The bar itself.
+    return inside({sw / 2 - kBarW / 2, sh - kBarH, kBarW, kBarH}, ux, uy);
 }
 
 EditorScreen::Result EditorScreen::event(const SDL_Event& ev, float density) {
+    const float s = ui_->scale();
     switch (ev.type) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-            const float s = ui_.scale();
-            if (click(ev.button.x * density / s, ev.button.y * density / s, ev.button.button)) break;
+            const float ux = ev.button.x * density / s, uy = ev.button.y * density / s;
+            // A window's title bar: the window moves.
+            if (ev.button.button == SDL_BUTTON_LEFT && ui_->grab(ux, uy)) break;
+            if (click(ux, uy, ev.button.button)) break;
             if (ev.button.button == SDL_BUTTON_LEFT) painting_ = true;
             else scrolling_ = true;  // the other buttons move the map
             break;
         }
-        case SDL_EVENT_MOUSE_BUTTON_UP: painting_ = scrolling_ = false; break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            painting_ = scrolling_ = false;
+            ui_->release();
+            break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (scrolling_) view_->scrollBy(-ev.motion.xrel * density, -ev.motion.yrel * density);
+            if (ui_->dragging()) ui_->dragTo(ev.motion.x * density / s, ev.motion.y * density / s);
+            else if (scrolling_) view_->scrollBy(-ev.motion.xrel * density, -ev.motion.yrel * density);
             break;
         case SDL_EVENT_MOUSE_WHEEL:
             if (ev.wheel.y != 0) view_->zoomAt(ev.wheel.y > 0 ? 1.25f : 0.8f, ev.wheel.mouse_x * density, ev.wheel.mouse_y * density);
             break;
         case SDL_EVENT_TEXT_INPUT:
-            if (editingName_)
+            if (editing_ >= 0) {
+                std::string& t = editing_ == 0 ? map_->file().title : map_->file().author;
                 for (const char* c = ev.text.text; *c; ++c)
-                    if (std::isalnum(static_cast<unsigned char>(*c)) || *c == '_' || *c == '-')
-                        if (name_.size() < 12) name_ += *c;
+                    if (static_cast<unsigned char>(*c) >= 32 && static_cast<unsigned char>(*c) < 127 && t.size() < 17) t += *c;
+            }
             break;
         case SDL_EVENT_KEY_DOWN: {
             const SDL_Keycode k = ev.key.key;
             const bool alt = (ev.key.mod & SDL_KMOD_ALT) != 0;
-            if (editingName_) {
-                if (k == SDLK_BACKSPACE && !name_.empty()) name_.pop_back();
-                if (k == SDLK_RETURN || k == SDLK_ESCAPE) editingName_ = false;
+            if (editing_ >= 0) {
+                std::string& t = editing_ == 0 ? map_->file().title : map_->file().author;
+                if (k == SDLK_BACKSPACE && !t.empty()) t.pop_back();
+                if (k == SDLK_RETURN || k == SDLK_ESCAPE || k == SDLK_TAB) editing_ = -1;
                 break;
             }
             if (k >= SDLK_1 && k <= SDLK_4) brush_.size = static_cast<int>(k - SDLK_1);
@@ -357,13 +480,14 @@ EditorScreen::Result EditorScreen::event(const SDL_Event& ev, float density) {
             else if (k == SDLK_F10) setMode(EditMap::Mode::Animals);
             else if (k == SDLK_F11) setMode(EditMap::Mode::Headquarters);
             else if (k == SDLK_F12) openWindow(Window::Test);
+            else if (k == SDLK_L) openWindow(window_ == Window::Overview ? Window::None : Window::Overview);
             else if (k == SDLK_SPACE) {
                 showQuality_ = !showQuality_;
                 view_->setQualityOverlay(showQuality_ ? 7 : -1);
-            } else if (k == SDLK_Q && alt) return Result::Leave;
+            } else if (k == SDLK_Q && alt) leave();
             else if (k == SDLK_ESCAPE) {
-                if (window_ != Window::None) window_ = Window::None;
-                else return Result::Leave;
+                if (window_ != Window::None) openWindow(Window::None);
+                else leave();
             } else if (k == SDLK_LEFT) view_->scrollBy(-96 * density, 0);
             else if (k == SDLK_RIGHT) view_->scrollBy(96 * density, 0);
             else if (k == SDLK_UP) view_->scrollBy(0, -96 * density);
@@ -371,6 +495,10 @@ EditorScreen::Result EditorScreen::event(const SDL_Event& ev, float density) {
             break;
         }
         default: break;
+    }
+    if (leaving_) {
+        leaving_ = false;
+        return Result::Leave;
     }
     return Result::None;
 }
@@ -395,138 +523,96 @@ void EditorScreen::update() {
 void EditorScreen::draw(int screenW, int screenH) {
     screenW_ = screenW, screenH_ = screenH;
     if (!view_) return;
+    ui_->setScale(gameUi_.scale());
+    ui_->beginFrame();
     view_->draw(screenW, screenH, SDL_GetTicks());
-    const float s = ui_.scale(), sw = static_cast<float>(screenW) / s, sh = static_cast<float>(screenH) / s;
+    const float s = ui_->scale(), sw = static_cast<float>(screenW) / s, sh = static_cast<float>(screenH) / s;
+    const SDL_Keymod mod = SDL_GetModState();
+    const bool shift = (mod & SDL_KMOD_SHIFT) != 0;
 
-    // The brush under the pointer: its nodes marked.
-    if (auto c = nodeUnderPointer(); c && window_ == Window::None) {
-        std::vector<NodePos> nodes{*c};
-        const int rings = brush_.mode == EditMap::Mode::Headquarters ? 0 : brush_.size;
-        for (int r = 1; r <= rings; ++r) {
-            NodePos n = *c;
-            for (int k = 0; k < r; ++k) n = map_->neighbour(n, Dir::NorthWest);
-            for (int d = 0; d < kDirections; ++d)
-                for (int k = 0; k < r; ++k) n = map_->neighbour(n, static_cast<Dir>(d)), nodes.push_back(n);
+    // On the map, in its zoom: the start positions' flags and the cursor on the brush's nodes.
+    if (bobsPalette_) {
+        const float z = view_->zoom();
+        ui_->setScale(z);
+        const MapFile& m = map_->file();
+        for (int i = 0; i < MapFile::kMaxPlayers; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            if (m.hqX[k] == 0xFFFF) continue;
+            const SDL_FPoint p = view_->screenOf({m.hqX[k], m.hqY[k]});
+            ui_->sprite(bobs_, kBobFlag + i, p.x / z, p.y / z, 128, &*bobsPalette_);
         }
-        SDL_SetRenderDrawColor(renderer_, 255, 255, 0, 255);
-        for (const NodePos& n : nodes) {
-            const SDL_FPoint p = view_->screenOf(n);
-            const float r = 2 * s;
-            const SDL_FRect box{p.x - r, p.y - r, 2 * r, 2 * r};
-            SDL_RenderRect(renderer_, &box);
+        if (auto c = nodeUnderPointer(); c && window_ == Window::None) {
+            std::vector<NodePos> nodes{*c};
+            const int rings = brush_.mode == EditMap::Mode::Headquarters ? 0 : brush_.size;
+            for (int r = 1; r <= rings; ++r) {
+                NodePos n = *c;
+                for (int k = 0; k < r; ++k) n = map_->neighbour(n, Dir::NorthWest);
+                for (int d = 0; d < kDirections; ++d)
+                    for (int k = 0; k < r; ++k) n = map_->neighbour(n, static_cast<Dir>(d)), nodes.push_back(n);
+            }
+            int bob = kBobDefault;
+            if (mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) bob = kBobErase;
+            else switch (brush_.mode) {
+                    case EditMap::Mode::Height: bob = shift ? kBobLower : kBobRaise; break;
+                    case EditMap::Mode::Terrain: bob = kBobTerrain; break;
+                    case EditMap::Mode::Trees: bob = shift ? kBobErase : kBobTree; break;
+                    case EditMap::Mode::Resources: bob = shift ? kBobDefault : kBobResource; break;
+                    case EditMap::Mode::Headquarters: bob = kBobPosition; break;
+                    case EditMap::Mode::Objects: bob = shift ? kBobErase : kBobObject; break;
+                    case EditMap::Mode::Animals: bob = shift ? kBobErase : kBobAnimal; break;
+                }
+            for (const NodePos& n : nodes) {
+                const SDL_FPoint p = view_->screenOf(n);
+                ui_->sprite(bobs_, bob, p.x / z, p.y / z, 128, &*bobsPalette_);
+            }
         }
+        ui_->setScale(s);
     }
 
-    // The toolbar.
-    for (int i = 0; i < 10; ++i) {
+    // The editor's frame and its toolbar.
+    ui_->screenFrame(sw, sh);
+    ui_->resourcePicture("dskbobic", sw / 2 - kBarW / 2, sh - kBarH);
+    for (int i = 0; i < 11; ++i) {
         const SDL_FRect r = toolRect(sw, sh, i);
-        const bool on = i < 7 ? brush_.mode == kTools[i].mode : (i - 7 == kQuality && showQuality_) || (i - 7 == kWorldMenu && window_ == Window::WorldMenu);
-        ui_.button(r, kBack, on);
-        const int icon = i < 7 ? kTools[i].icon : kRightIcons[i - 7];
+        const bool on = i < 7 ? brush_.mode == kTools[i].mode
+                              : (i - 7 == kQuality && showQuality_) || (i - 7 == kOptions && window_ == Window::WorldMenu) ||
+                                    (i - 7 == kOverview && window_ == Window::Overview) || (i - 7 == kNewWorld && window_ == Window::NewWorld);
+        if (on) ui_->button(r, kBackButton, true);
         char name[16];
-        std::snprintf(name, sizeof name, "iocon_%03d", icon);
-        if (auto idx = icons_.find(name)) ui_.archiveIcon(icons_, static_cast<int>(*idx), r);
-        ui_.tip(r, text(i < 7 ? kTools[i].tip : kRightTips[i - 7]));
+        std::snprintf(name, sizeof name, "iocon_%03d", i < 7 ? kTools[i].icon : kRightIcons[i - 7]);
+        if (auto idx = assets_.io.find(name)) ui_->ioIcon(static_cast<int>(*idx), r);
+        ui_->tip(r, text(i < 7 ? kTools[i].tip : kRightTips[i - 7]));
     }
 
     // The open window.
     if (window_ != Window::None) {
-        float w = 180;
-        int rows = 0, title = 0;
-        switch (window_) {
-            case Window::Choices:
-                rows = choiceCount();
-                for (const ToolButton& t : kTools)
-                    if (t.mode == brush_.mode) title = t.tip;
-                break;
-            case Window::Positions: rows = 8, title = 51; break;
-            case Window::NewWorld: rows = 5, title = 54; break;
-            case Window::WorldMenu: rows = 6, title = 61; break;
-            case Window::Load: rows = kRows + 2, w = 220, title = 44; break;
-            case Window::Test: rows = static_cast<int>(testLines_.size()) + 1, w = 320, title = 60; break;
-            case Window::None: break;
-        }
-        const float h = Ui::kTitleHeight + Ui::kBottomHeight + 8 + kRowH * static_cast<float>(rows);
-        const SDL_FRect f = windowFrame(sw, sh, w, h, windowMove_);
-        ui_.window(f, text(title), &windowMove_);
-        const float x0 = f.x + Ui::kSideWidth, y0 = f.y + Ui::kTitleHeight + 4, cw = f.w - 2 * Ui::kSideWidth;
-        auto rowRect = [&](int i, float from = 0, float to = 1) {
-            return SDL_FRect{x0 + cw * from, y0 + kRowH * static_cast<float>(i), cw * (to - from), kRowH - 1};
-        };
-        auto label = [&](SDL_FRect r, const std::string& t, bool centred = true) {
-            const float tx = centred ? r.x + (r.w - ui_.textWidth(t)) / 2 : r.x + 4;
-            ui_.text(tx, r.y + (r.h - 11) / 2, t);
-        };
-        auto choiceRow = [&](int i, const std::string& t, bool chosen) {
-            const SDL_FRect r = rowRect(i);
-            ui_.button(r, kBack, chosen);
-            label(r, t);
-        };
-        auto stepper = [&](int i, const std::string& t) {
-            ui_.button(rowRect(i, 0, 0.18f), kBack), label(rowRect(i, 0, 0.18f), "-");
-            ui_.button(rowRect(i, 0.82f, 1), kBack), label(rowRect(i, 0.82f, 1), "+");
-            label(rowRect(i, 0.18f, 0.82f), t);
-        };
-        const MapFile& m = map_->file();
-        switch (window_) {
-            case Window::Choices:
-                for (int i = 0; i < rows; ++i) choiceRow(i, choiceName(i), i == brush_.choice);
-                break;
-            case Window::Positions:
-                for (int i = 0; i < 7; ++i) {
-                    const auto k = static_cast<std::size_t>(i);
-                    const bool active = i < m.players;
-                    ui_.button(rowRect(i, 0, 0.7f), kBack, active && i == brush_.choice, !active);
-                    label(rowRect(i, 0, 0.7f), text(48) + " " + std::to_string(i + 1) + (m.hqX[k] != 0xFFFF ? " *" : ""));
-                    ui_.button(rowRect(i, 0.7f, 1), kBack, false, m.hqX[k] == 0xFFFF), label(rowRect(i, 0.7f, 1), text(50));
-                }
-                stepper(7, text(52) + ": " + std::to_string(m.players));
-                break;
-            case Window::NewWorld:
-                stepper(0, text(30) + ": " + std::to_string(newW_));
-                stepper(1, text(31) + ": " + std::to_string(newH_));
-                choiceRow(2, text(32) + ": " + text(33 + newLandscape_), false);
-                stepper(3, text(80 + 17 * newLandscape_ + newTerrain_));
-                choiceRow(4, text(36), false);
-                break;
-            case Window::WorldMenu:
-                choiceRow(0, text(56) + ": " + name_ + (editingName_ ? "_" : ""), editingName_);
-                label(rowRect(1), text(59) + ": " + m.author);
-                choiceRow(2, text(46), false);
-                choiceRow(3, text(47), false);
-                choiceRow(4, text(60), false);
-                label(rowRect(5), m.title);
-                break;
-            case Window::Load:
-                choiceRow(0, "-", false);
-                for (int i = 0; i < kRows; ++i) {
-                    const int k = listFirst_ + i;
-                    if (k >= static_cast<int>(worldFiles_.size())) break;
-                    choiceRow(i + 1, worldFiles_[static_cast<std::size_t>(k)].stem().string(), false);
-                }
-                choiceRow(kRows + 1, "+", false);
-                break;
-            case Window::Test:
-                for (std::size_t i = 0; i < testLines_.size(); ++i) {
-                    const EditMap::TestLine& l = testLines_[i];
-                    std::string t = withNumbers(text(l.text), l.a, l.b);
-                    if (l.text == 78)
-                        for (int k = 0; k < 4; ++k) t += " " + text(197 + k) + ":" + std::to_string(l.percent[static_cast<std::size_t>(k)]) + "%";
-                    label(rowRect(static_cast<int>(i)), t, false);
-                }
-                break;
-            case Window::None: break;
+        const Layout l = layout(sw, sh);
+        ui_->window(l.frame, text(l.title), &windowMove_);
+        for (const Layout::Item& it : l.items) {
+            using Kind = Layout::Kind;
+            const Ui::FontSize f = it.kind == Kind::Small ? Ui::FontSize::Small : Ui::FontSize::Normal;
+            if (it.kind == Kind::Button) ui_->button(it.r, kBackButton, it.pressed, it.disabled);
+            if (it.kind == Kind::Field) ui_->button(it.r, kBackField, it.pressed);
+            if (it.id == kMap) {
+                if (!minimap_) minimap_ = std::make_unique<Minimap>(renderer_, map_->file(), landscape_);
+                minimap_->draw({it.r.x * s, it.r.y * s, it.r.w * s, it.r.h * s}, view_->viewInNodes(screenW, screenH));
+                continue;
+            }
+            const float th = f == Ui::FontSize::Small ? 9 : 11;
+            const float tx = it.kind == Kind::Field || window_ == Window::Test ? it.r.x + 3 : it.r.x + (it.r.w - ui_->textWidth(it.text, f)) / 2;
+            ui_->text(tx, it.r.y + (it.r.h - th) / 2, it.text, f, it.disabled ? 0x4C : Ui::kTextYellow);
         }
     }
 
-    // The brush size and the cursor's node, along the top.
+    // The node under the pointer (and the brush size), top left.
     if (auto c = nodeUnderPointer()) {
         char buf[64];
-        std::snprintf(buf, sizeof buf, "%d:%d  [%d]", c->x, c->y, brush_.size + 1);
-        ui_.text(16, 16, buf);
+        const bool polish = text(1).rfind("Wersja", 0) == 0;
+        std::snprintf(buf, sizeof buf, "%s: %d:%d  (%d)", polish ? "POZYCJA" : "POSITION", c->x, c->y, brush_.size + 1);
+        ui_->text(16, 14, buf, Ui::FontSize::Small);
     }
-    if (!notice_.empty() && SDL_GetTicks() < noticeUntil_) ui_.text((sw - ui_.textWidth(notice_)) / 2, 40, notice_);
-    ui_.drawTip();
+    if (!notice_.empty() && SDL_GetTicks() < noticeUntil_) ui_->text((sw - ui_->textWidth(notice_)) / 2, 40, notice_);
+    ui_->drawTip();
 }
 
 }  // namespace s2

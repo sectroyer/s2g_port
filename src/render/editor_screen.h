@@ -7,6 +7,7 @@
 #include "editor/edit_map.h"
 #include "formats/text.h"
 #include "render/map_view.h"
+#include "render/minimap.h"
 #include "render/ui.h"
 #include "sim/world.h"
 
@@ -45,9 +46,14 @@ public:
     void draw(int screenW, int screenH);
 
     const EditMap& map() const { return *map_; }
+    // Opens a window by name (for screenshots): options, new, load, test, overview, terrain, positions.
+    void showWindow(const std::string& name);
 
 private:
-    enum class Window { None, Choices, Positions, NewWorld, WorldMenu, Load, Test };
+    enum class Window { None, Choices, Positions, NewWorld, WorldMenu, Load, Test, Overview };
+    struct Layout;  // a window's frame and rows
+    Layout layout(float sw, float sh) const;
+    void leave() { leaving_ = true; }
 
     std::string text(int id) const;
     void setMap(EditMap map);
@@ -61,20 +67,26 @@ private:
     std::optional<NodePos> nodeUnderPointer() const;
 
     SDL_Renderer* renderer_;
-    Ui& ui_;
+    Ui& gameUi_;  // only for its scale
+    // The editor's own interface graphics (EDITRES, EDITIO) and its map
+    // pictures (EDITBOB: the cursors, the start positions' flags).
+    UiAssets assets_;
+    std::unique_ptr<Ui> ui_;
+    ItemArchive bobs_;
+    std::optional<Palette> bobsPalette_;
     const Vfs& vfs_;
     fs::path worlds_;
     float mapZoom_;
     TextArchive texts_;
-    ItemArchive icons_;  // DATA/IO/EDITIO
 
     std::unique_ptr<EditMap> map_;
     int loadedLandscape_ = -1;
     LandscapeAssets landscape_;
     std::array<ItemArchive, kNations> nations_;
     World world_{1, 1, 0};
-    std::vector<Building> hqs_;  // the start positions, drawn as headquarters
     std::unique_ptr<MapView> view_;
+    std::unique_ptr<Minimap> minimap_;
+    bool leaving_ = false;
 
     EditMap::Brush brush_;
     std::array<int, 8> choices_{};  // per mode
@@ -83,7 +95,7 @@ private:
     Window window_ = Window::None;
     Movable windowMove_;
     std::string name_;  // the world's file name (world menu)
-    bool editingName_ = false;
+    int editing_ = -1;  // the text field being typed into: 0 name, 1 author
     std::vector<fs::path> worldFiles_;
     int listFirst_ = 0;
     // The new world window's fields.

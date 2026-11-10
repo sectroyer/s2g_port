@@ -970,7 +970,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->world >= 0 && !startContinent(*app, opts->world % s2::StartScreens::kContinents)) return fail("could not start continent %s", std::to_string(opts->world));
     if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
-    if (opts->editor) openEditor(*app);
+    if (opts->editor) {
+        openEditor(*app);
+        if (!opts->openWindow.empty()) app->editor->showWindow(opts->openWindow);
+    }
     *appstate = app.release();
     return SDL_APP_CONTINUE;
 }

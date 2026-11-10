@@ -58,6 +58,8 @@ public:
 
     // Game font sizes (RESOURCE.DAT font09, font11, font14).
     enum class FontSize { Small, Normal, Large };
+    // The windows' title font (the map editor's are small).
+    void setTitleFont(FontSize f) { titleFont_ = f; }
 
     static constexpr float kTitleHeight = 20, kSideWidth = 10, kBottomHeight = 11;
     // A window frame with title bar (and its close button on the left);
@@ -165,6 +167,7 @@ private:
     float tipX_ = 0, tipY_ = 0;  // in screen pixels (a control may be drawn at its own scale)
     SDL_FRect tipRect_{};        // the control's, in screen pixels
     bool touch_ = false;
+    FontSize titleFont_ = FontSize::Normal;
     struct Tex {
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0, nx = 0, ny = 0;
