@@ -35,6 +35,14 @@ constexpr int kBackButton = 6, kBackField = 0;
 // EDITBOB pictures: the cursors and the start positions' flags.
 constexpr int kBobErase = 1, kBobTree = 2, kBobRaise = 3, kBobLower = 4, kBobTerrain = 5, kBobObject = 6, kBobPosition = 7,
               kBobDefault = 8, kBobResource = 9, kBobAnimal = 10, kBobFlag = 11;
+// The choice windows' pictures (EDITIO iocon numbers): terrain from a base
+// per landscape, trees from the tree table, landscape objects, resources, animals.
+constexpr int kTerrainIconBase[3] = {251, 271, 201};
+constexpr int kTreeIcons[3][11] = {{306, 305, 308, 302, 303, 300, 307, 304, 320, 321, 309}, {310, 303, 307, -1}, {306, 300, 304, 320, -1}};
+constexpr int kTreeRows[3] = {3, 1, 2};
+constexpr int kObjectIcons[3][9] = {{360, 361, 362, 363, 364, 365, 366, 367, 368}, {360, 361, 362, 369, 364, 365, 366, 367, 368},
+                                    {380, 381, 382, 383, 384, 385}};
+constexpr int kResourceIconBase = 330, kAnimalIconBase = 391;
 // The tool's rate while the button is held (frames of the original).
 constexpr Uint64 kToolPeriodMs = 40;
 constexpr int kListRows = 12;
@@ -62,13 +70,14 @@ enum Id {
 }  // namespace
 
 struct EditorScreen::Layout {
-    enum class Kind { Label, Small, Button, Field };
+    enum class Kind { Label, Small, Button, Field, Icon };
     struct Item {
         Kind kind;
         SDL_FRect r;
         std::string text;
         int id = kNoAction;
         bool pressed = false, disabled = false;
+        int icon = -1;  // an EDITIO picture (iocon number)
     };
     SDL_FRect frame{};
     int title = 0;
@@ -122,6 +131,10 @@ void EditorScreen::setMap(EditMap map) {
             landscape_ = loadLandscape(vfs_, map_->file().landscape);
             nations_ = loadNationSprites(vfs_, map_->file().landscape);
             loadedLandscape_ = map_->file().landscape;
+            // One palette for the whole screen, as on the editor's VGA: the landscape's.
+            assets_.palette = landscape_.palette;
+            ui_ = std::make_unique<Ui>(renderer_, assets_);
+            ui_->setTitleFont(Ui::FontSize::Small);
         }
     }
     refresh();
@@ -268,7 +281,12 @@ EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
     auto add = [&](Kind k, float x, float y, float w, float h, std::string t, int id = kNoAction, bool pressed = false, bool disabled = false) {
         items.push_back({k, {x, y, w, h}, std::move(t), id, pressed, disabled});
     };
+    auto icon = [&](float x, float y, int number, int id, bool chosen) {
+        items.push_back({Kind::Icon, {x, y, 32, 32}, {}, id, chosen, false, number});
+    };
     float w = 100, h = 100;
+    std::optional<SDL_FPoint> at;  // the editor's own place for the window (else centred)
+    const int land = std::clamp(map_->file().landscape, 0, 2);
     const MapFile& m = map_->file();
     switch (window_) {
         case Window::WorldMenu:
@@ -285,40 +303,69 @@ EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
             add(Kind::Button, 10, 247, 140, 22, text(72), kLeave);
             break;
         case Window::Choices: {
+            // A grid of 32 x 32 pictures, 34 apart, the chosen one framed, and its name below.
             const int n = choiceCount();
-            w = 160, h = 30 + 17.0f * static_cast<float>(n);
+            int perRow = 6;
             for (const ToolButton& t : kTools)
                 if (t.mode == brush_.mode) l.title = t.tip;
-            for (int i = 0; i < n; ++i)
-                add(Kind::Button, 10, 22 + 17.0f * static_cast<float>(i), 140, 16, choiceName(i), kChoice0 + i, i == brush_.choice);
+            float labelX = 5, labelW = -10;
+            switch (brush_.mode) {
+                case EditMap::Mode::Terrain: at = SDL_FPoint{0, 0}, w = 219, h = 157, perRow = 6; break;
+                case EditMap::Mode::Trees: at = SDL_FPoint{225, 0}, w = 151, h = 34.0f * static_cast<float>(kTreeRows[land]) + 55, perRow = 4, labelX = 0, labelW = 0; break;
+                case EditMap::Mode::Objects: at = SDL_FPoint{386, 0}, w = 117, h = 157, perRow = 3; break;
+                case EditMap::Mode::Resources: at = SDL_FPoint{513, 110}, w = 151, h = 89, perRow = 4; break;
+                case EditMap::Mode::Animals: at = SDL_FPoint{513, 0}, w = 117, h = 123, perRow = 3, labelX = 0, labelW = 0; break;
+                default: break;
+            }
+            for (int i = 0; i < n; ++i) {
+                int number = -1;
+                switch (brush_.mode) {
+                    case EditMap::Mode::Terrain: number = kTerrainIconBase[land] + i; break;
+                    case EditMap::Mode::Trees: number = kTreeIcons[land][i]; break;
+                    case EditMap::Mode::Objects: number = kObjectIcons[land][i]; break;
+                    case EditMap::Mode::Resources: number = kResourceIconBase + i; break;
+                    case EditMap::Mode::Animals: number = kAnimalIconBase + i; break;
+                    default: break;
+                }
+                icon(8 + 34.0f * static_cast<float>(i % perRow), 23 + 34.0f * static_cast<float>(i / perRow), number, kChoice0 + i, i == brush_.choice);
+            }
+            add(Kind::Label, labelX, h - 28, w + labelW, 15, choiceName(brush_.choice));
             break;
         }
         case Window::Positions:
-            w = 200, h = 30 + 20 * 8, l.title = 51;
+            // The editor's: a "go to" button, the player and its flag per row; the maximum below.
+            at = SDL_FPoint{0, 142}, w = 160, h = 222, l.title = 51;
             for (int i = 0; i < 7; ++i) {
                 const auto k = static_cast<std::size_t>(i);
                 const bool active = i < m.players;
-                const float y = 22 + 20.0f * static_cast<float>(i);
-                add(Kind::Button, 10, y, 110, 18, text(48) + " " + std::to_string(i + 1) + (m.hqX[k] != 0xFFFF ? " *" : ""), kPlayer0 + i,
-                    active && i == brush_.choice, !active);
-                add(Kind::Button, 122, y, 68, 18, text(50), kGoTo0 + i, false, m.hqX[k] == 0xFFFF);
+                const float y = 44 + 20.0f * static_cast<float>(i);
+                add(Kind::Button, 10, y, 20, 20, "", kGoTo0 + i, false, m.hqX[k] == 0xFFFF);
+                add(Kind::Button, 35, y, 75, 20, text(48) + " " + std::to_string(i + 1), kPlayer0 + i, active && i == brush_.choice, !active);
+                if (active) items.push_back({Kind::Icon, {120, y, 30, 20}, {}, kPlayer0 + i, false, false, -100 - i});  // its flag
             }
-            add(Kind::Button, 10, 162, 24, 18, "-", kPlayersLess);
-            add(Kind::Label, 34, 162, 132, 18, text(52) + ": " + std::to_string(m.players));
-            add(Kind::Button, 166, 162, 24, 18, "+", kPlayersMore);
+            add(Kind::Label, 10, h - 32, 70, 20, text(52));
+            add(Kind::Button, 80, h - 32, 20, 20, "-", kPlayersLess);
+            add(Kind::Label, 100, h - 32, 30, 20, std::to_string(m.players));
+            add(Kind::Button, 130, h - 32, 20, 20, "+", kPlayersMore);
             break;
         case Window::NewWorld: {
-            w = 200, h = 30 + 20 * 5 + 6, l.title = 54;
-            auto stepper = [&](float y, const std::string& t, int less, int more) {
-                add(Kind::Button, 10, y, 24, 18, "-", less);
-                add(Kind::Label, 34, y, 132, 18, t);
-                add(Kind::Button, 166, y, 24, 18, "+", more);
-            };
-            stepper(22, text(30) + ": " + std::to_string(newW_), kWidthLess, kWidthMore);
-            stepper(42, text(31) + ": " + std::to_string(newH_), kHeightLess, kHeightMore);
-            add(Kind::Button, 10, 62, 180, 18, text(33 + newLandscape_), kLandscapeNext);
-            stepper(82, text(80 + 17 * newLandscape_ + newTerrain_), kTerrainLess, kTerrainMore);
-            add(Kind::Button, 10, 108, 180, 18, text(36), kCreate);
+            // The editor's, centred: width and height (−, value, +), landscape, ground, create.
+            w = 142, h = 244, l.title = 54;
+            add(Kind::Small, 10, 28, 120, 10, text(30));
+            add(Kind::Button, 10, 38, 30, 20, "-", kWidthLess);
+            add(Kind::Label, 40, 38, 60, 20, std::to_string(newW_));
+            add(Kind::Button, 100, 38, 30, 20, "+", kWidthMore);
+            add(Kind::Small, 10, 68, 120, 10, text(31));
+            add(Kind::Button, 10, 78, 30, 20, "-", kHeightLess);
+            add(Kind::Label, 40, 78, 60, 20, std::to_string(newH_));
+            add(Kind::Button, 100, 78, 30, 20, "+", kHeightMore);
+            add(Kind::Small, 10, 108, 120, 10, text(32));
+            add(Kind::Field, 10, 118, 120, 20, text(33 + newLandscape_), kLandscapeNext);
+            add(Kind::Small, 20, 148, 100, 10, text(57));
+            add(Kind::Button, 10, 163, 30, 20, "-", kTerrainLess);
+            icon(54, 158, kTerrainIconBase[std::clamp(newLandscape_, 0, 2)] + newTerrain_, kNoAction, false);
+            add(Kind::Button, 100, 163, 30, 20, "+", kTerrainMore);
+            add(Kind::Button, 10, 198, 120, 30, text(2), kCreate);
             break;
         }
         case Window::Load:
@@ -355,7 +402,7 @@ EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
             break;
         case Window::None: break;
     }
-    l.frame = windowMove_.moved({(sw - w) / 2, std::max(8.0f, (sh - kBarH - h) / 2), w, h});
+    l.frame = windowMove_.moved(at ? SDL_FRect{at->x, at->y, w, h} : SDL_FRect{(sw - w) / 2, std::max(8.0f, (sh - kBarH - h) / 2), w, h});
     for (auto& it : items) it.r.x += l.frame.x, it.r.y += l.frame.y;
     l.items = std::move(items);
     return l;
@@ -599,6 +646,23 @@ void EditorScreen::draw(int screenW, int screenH) {
         for (const Layout::Item& it : l.items) {
             using Kind = Layout::Kind;
             const Ui::FontSize f = it.kind == Kind::Small ? Ui::FontSize::Small : Ui::FontSize::Normal;
+            if (it.kind == Kind::Icon) {
+                if (it.icon <= -100) {
+                    // A player's flag (EDITBOB), standing in the row.
+                    if (bobsPalette_) ui_->sprite(bobs_, kBobFlag + (-100 - it.icon), it.r.x + 15, it.r.y + 18, 128, &*bobsPalette_);
+                    continue;
+                }
+                char name[16];
+                std::snprintf(name, sizeof name, "iocon_%03d", it.icon);
+                if (auto idx = assets_.io.find(name)) ui_->ioIcon(static_cast<int>(*idx), it.r);
+                if (it.pressed) {
+                    // The chosen one framed (2 pixels around).
+                    SDL_SetRenderDrawColor(renderer_, 252, 232, 0, 255);
+                    const SDL_FRect box{(it.r.x - 2) * s, (it.r.y - 2) * s, 36 * s, 36 * s};
+                    SDL_RenderRect(renderer_, &box);
+                }
+                continue;
+            }
             if (it.kind == Kind::Button) ui_->button(it.r, kBackButton, it.pressed, it.disabled);
             if (it.kind == Kind::Field) ui_->button(it.r, kBackField, it.pressed);
             if (it.id == kMap) {
