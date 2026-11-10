@@ -89,6 +89,8 @@ public:
     // A picture centred in `r`, grey on a disabled button.
     void ioIcon(int index, SDL_FRect r, bool disabled = false);
     void buildingIcon(int nation, int gfx, SDL_FRect r);
+    // A picture of any archive centred in `r` (the editor's EDITIO icons).
+    void archiveIcon(const ItemArchive& a, int index, SDL_FRect r);
     // A RESOURCE.DAT picture by name, top-left at (x, y); returns its size.
     SDL_FPoint resourcePicture(std::string_view name, float x, float y);
     // Pictures from the landscape's map archive (ware icons are 2250 + graphic).

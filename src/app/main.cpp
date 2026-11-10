@@ -46,6 +46,7 @@
 #include "world/terrain.h"
 #include "render/overview_windows.h"
 #include "render/start_screens.h"
+#include "render/editor_screen.h"
 #include "render/intro_player.h"
 #include "formats/rtx.h"
 #include "render/sound.h"
@@ -211,6 +212,7 @@ struct App {
     std::unique_ptr<s2::IntroPlayer> intro;  // the introduction while it plays
     float pressX = 0, pressY = 0;
     bool pressed = false;
+    std::unique_ptr<s2::EditorScreen> editor;  // the map editor, while it is open
     // Touch screens: the interface this much larger than on a desktop (the
     // windows; the menu bar more), and the taps with several fingers that
     // stand in for the keys C and S.
@@ -241,7 +243,8 @@ struct Options {
     std::optional<std::pair<int, int>> center;
     std::optional<std::string> screenshot;
     std::optional<std::string> writeIcon;
-    bool touchUi = false;  // the interface as on a touch screen (always so on iOS)  // save the application's icon picture (BMP) and quit
+    bool touchUi = false;  // the interface as on a touch screen (always so on iOS)
+    bool editor = false;   // start in the map editor  // save the application's icon picture (BMP) and quit
     bool demo = false;
     int demoTicks = 40;
     bool buildMode = false;
@@ -299,6 +302,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--plan-road") {
             o.planRoad = true;
+            continue;
+        }
+        if (a == "--editor") {
+            o.editor = true;
             continue;
         }
         if (a == "--touch-ui") {
@@ -474,6 +481,7 @@ void addComputer(App& app, int player);
 void saveOptions(const App& app);
 void loadOptions(App& app);
 void openStartMenu(App& app);
+void openEditor(App& app);
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
 std::string quickSavePath();
 std::string userFile(const char* name);
@@ -491,7 +499,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!opts) {
         std::fprintf(stderr,
                      "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
-                     "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai] [--touch-ui]\n");
+                     "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai] [--touch-ui] [--editor]\n");
         return SDL_APP_FAILURE;
     }
     auto dir = s2::findGameDir(opts->gameDir);
@@ -962,6 +970,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     if (opts->world >= 0 && !startContinent(*app, opts->world % s2::StartScreens::kContinents)) return fail("could not start continent %s", std::to_string(opts->world));
     if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
+    if (opts->editor) openEditor(*app);
     *appstate = app.release();
     return SDL_APP_CONTINUE;
 }
@@ -1261,6 +1270,14 @@ void endIntro(App& app) {
 }
 
 // The main menu over a running game: the campaign's chapters as opened so far.
+// The map editor over everything else, until it is left (Esc, Alt+Q).
+void openEditor(App& app) {
+    app.editor = std::make_unique<s2::EditorScreen>(app.renderer, *app.ui, *app.vfs, s2::fs::path(userFile("worlds")),
+                                                   app.ui->scale() / app.touchUi);
+    app.editor->start();
+    SDL_StartTextInput(app.window);
+}
+
 void openStartMenu(App& app) {
     std::array<bool, 10> open{};
     for (std::size_t i = 0; i < open.size(); ++i) open[i] = app.progress.open[i];
@@ -1494,6 +1511,15 @@ std::string ongameText(const App& app, std::size_t i) {
 SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     auto* app = static_cast<App*>(appstate);
     float density = SDL_GetWindowPixelDensity(app->window);
+    if (app->editor && ev->type != SDL_EVENT_QUIT) {
+        // The map editor has the screen: back to the main menu when it is left.
+        if (app->editor->event(*ev, density) == s2::EditorScreen::Result::Leave) {
+            SDL_StopTextInput(app->window);
+            app->editor.reset();
+            openStartMenu(*app);
+        }
+        return SDL_APP_CONTINUE;
+    }
     switch (ev->type) {
         case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
         case SDL_EVENT_KEY_DOWN:
@@ -2332,6 +2358,18 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     auto* app = static_cast<App*>(appstate);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
+    if (app->editor) {
+        SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
+        SDL_RenderClear(app->renderer);
+        app->editor->update();
+        app->editor->draw(w, h);
+        if (app->screenshotPath) {
+            const bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
+            return ok ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
+        }
+        SDL_RenderPresent(app->renderer);
+        return SDL_APP_CONTINUE;
+    }
     if (app->intro) {
         if (app->intro->draw(w, h)) {
             app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);

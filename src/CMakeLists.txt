@@ -93,6 +93,7 @@ if(S2_BUILD_GAME)
   render/statistics_window.cpp
   render/overview_windows.cpp
   render/start_screens.cpp
+  render/editor_screen.cpp
   render/intro_player.cpp
   render/observation_window.cpp
   )

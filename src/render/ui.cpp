@@ -204,6 +204,12 @@ void Ui::ioIcon(int index, SDL_FRect r, bool disabled) {
     if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
 }
 
+void Ui::archiveIcon(const ItemArchive& a, int index, SDL_FRect r) {
+    if (index < 0) return;
+    const Tex* t = tex(a, static_cast<std::size_t>(index));
+    if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
+}
+
 void Ui::buildingIcon(int nation, int gfx, SDL_FRect r) {
     const Tex* t = tex(assets_.icons[static_cast<std::size_t>(nation & 3)], static_cast<std::size_t>(gfx));
     if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
