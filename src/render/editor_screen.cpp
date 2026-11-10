@@ -842,10 +842,17 @@ void EditorScreen::draw(int screenW, int screenH) {
         const bool on = i < 7 ? brush_.mode == kTools[i].mode
                               : (i - 7 == kQuality && showQuality_) || (i - 7 == kOptions && isOpen(Window::Options)) ||
                                     (i - 7 == kOverview && isOpen(Window::Overview)) || (i - 7 == kNewWorld && isOpen(Window::NewWorld));
-        if (on) ui_->button(r, kBackGreen, true);
         char name[16];
         std::snprintf(name, sizeof name, "iocon_%03d", i < 7 ? kTools[i].icon : kRightIcons[i - 7]);
         if (auto idx = assets_.io.find(name)) ui_->ioIcon(static_cast<int>(*idx), r);
+        if (on) {
+            // A button switched on: its picture lit.
+            SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer_, 255, 255, 255, 110);
+            const SDL_FRect lit{r.x * s, r.y * s, r.w * s, r.h * s};
+            SDL_RenderFillRect(renderer_, &lit);
+            SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
+        }
         ui_->tip(r, text(i < 7 ? kTools[i].tip : kRightTips[i - 7]));
     }
 
