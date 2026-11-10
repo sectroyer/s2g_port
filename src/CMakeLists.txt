@@ -162,17 +162,23 @@ if(S2_BUILD_GAME)
   # On macOS also an application bundle to start from the Finder, with SDL3
   # inside it (the game folder is asked for on the first start).
   if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    add_executable(s2g_app MACOSX_BUNDLE app/main.cpp)
-    target_link_libraries(s2g_app PRIVATE s2render s2platform s2audio s2_warnings)
-    set_target_properties(s2g_app PROPERTIES
-      OUTPUT_NAME S2G_Port
-      MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in
-      MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
-      MACOSX_BUNDLE_GUI_IDENTIFIER "${S2_IOS_BUNDLE_ID}"
-      MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-      MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
-    add_custom_command(TARGET s2g_app POST_BUILD
-      COMMAND ${CMAKE_SOURCE_DIR}/tools/bundle_sdl.sh $<TARGET_FILE:s2g_app> $<TARGET_LINKER_FILE:SDL3::SDL3>
-      VERBATIM)
+    # The game (S2G_Port.app) and, as the game's editor was a program of its
+    # own, the map editor (S2G_Editor.app: the same program starting in it).
+    foreach(app s2g_app s2g_editor_app)
+      add_executable(${app} MACOSX_BUNDLE app/main.cpp)
+      target_link_libraries(${app} PRIVATE s2render s2platform s2audio s2_warnings)
+      set_target_properties(${app} PROPERTIES
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
+      add_custom_command(TARGET ${app} POST_BUILD
+        COMMAND ${CMAKE_SOURCE_DIR}/tools/bundle_sdl.sh $<TARGET_FILE:${app}> $<TARGET_LINKER_FILE:SDL3::SDL3>
+        VERBATIM)
+    endforeach()
+    set_target_properties(s2g_app PROPERTIES OUTPUT_NAME S2G_Port MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "org.s2g.port")
+    set_target_properties(s2g_editor_app PROPERTIES OUTPUT_NAME S2G_Editor MACOSX_BUNDLE_BUNDLE_NAME "S2G_Editor"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "org.s2g.editor")
+    target_compile_definitions(s2g_editor_app PRIVATE S2_EDITOR_APP=1)
   endif()
 endif()

@@ -244,7 +244,11 @@ struct Options {
     std::optional<std::string> screenshot;
     std::optional<std::string> writeIcon;
     bool touchUi = false;  // the interface as on a touch screen (always so on iOS)
-    bool editor = false;   // start in the map editor  // save the application's icon picture (BMP) and quit
+#if defined(S2_EDITOR_APP)
+    bool editor = true;    // the editor's own application starts in it
+#else
+    bool editor = false;   // start in the map editor
+#endif  // save the application's icon picture (BMP) and quit
     bool demo = false;
     int demoTicks = 40;
     bool buildMode = false;
@@ -739,8 +743,20 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         }
     app->ui = std::make_unique<s2::Ui>(app->renderer, app->uiAssets);
     app->ui->setPointer(opts->pointer);
-    // The window's (and the Dock's) icon: the Roman headquarters (nation sprite 250 + 5 * gfx).
-    if (SDL_Surface* icon = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 4)) {
+    // The window's (and the Dock's) icon: the Roman headquarters (nation sprite
+    // 250 + 5 * gfx); the editor's application its terrain button (EDITIO iocon_348).
+    s2::ItemArchive iconArchive;
+    int iconIndex = -1;
+#if defined(S2_EDITOR_APP)
+    if (auto i = app->vfs->tryRead("DATA/IO/EDITIO.IDX"))
+        if (auto d = app->vfs->tryRead("DATA/IO/EDITIO.DAT")) {
+            iconArchive = s2::parseIdxDat(*i, *d);
+            if (auto k = iconArchive.find("iocon_348")) iconIndex = static_cast<int>(*k);
+        }
+#endif
+    const s2::ItemArchive& iconSource = iconIndex >= 0 ? iconArchive : app->nations[0];
+    if (iconIndex < 0) iconIndex = 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx();
+    if (SDL_Surface* icon = s2::Ui::createIcon(iconSource, iconIndex, app->landscape.palette, 4)) {
         SDL_SetWindowIcon(app->window, icon);
         SDL_DestroySurface(icon);
     }
@@ -758,7 +774,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     }
     // The application's Finder icon, from the same picture, the first time.
     if (!app->screenshotPath)
-        if (SDL_Surface* big = s2::Ui::createIcon(app->nations[0], 250 + 5 * s2::buildingType(s2::kBuildingHeadquarters).gfx(), app->landscape.palette, 8)) {
+        if (SDL_Surface* big = s2::Ui::createIcon(iconSource, iconIndex, app->landscape.palette, 8)) {
             if (s2::installAppIcon(big)) std::fprintf(stderr, "application icon set\n");
             SDL_DestroySurface(big);
         }

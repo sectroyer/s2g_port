@@ -125,6 +125,34 @@ The application comes without an icon (it carries no game graphics); on its
 first start with the game it gives itself one, the headquarters from your
 copy of the game, as the Finder icon of `S2G_Port.app`.
 
+Next to it the build makes `S2G_Editor.app`, the map editor (the game's editor
+was a program of its own too); it shares the game folder setting and gives
+itself the editor's terrain button as icon.
+
+## The map editor
+
+`S2G_Editor.app`, or `s2g --editor` (`--map FILE` to open a map), is the
+game's map editor: its screen, windows and tools, and the same rules for what
+it computes (see [docs/rules/editor.md](docs/rules/editor.md)).
+
+- The toolbar: height, terrain, trees, resources, landscape objects, animals,
+  start positions; building-quality display, overview, new world, options.
+  Each tool has its window of choices; any number of windows stay open,
+  where you drag them.
+- The mouse: hold the left button to work (Shift lowers or removes, Ctrl or
+  Cmd erases, Alt also works on occupied nodes); another button drags the
+  map, the wheel zooms.
+- Keys: 1–4 the brush size, F5 height, F6 terrain, F7 trees, F8 resources,
+  F9 objects, F10 animals, F11 start positions, F4 new world, F3 load, F2
+  save, F12 test, L the overview, Space building quality, arrows scroll,
+  Esc closes the top window, Alt+Q leaves.
+- Options: the world's name and author (in the game's own letters, e.g. the
+  Polish edition's), load, save, the world test, a picture of the whole map.
+
+Maps are saved into the user's folder (`~/Library/Application
+Support/s2g/s2g/worlds` on macOS, the matching folder elsewhere) and appear
+with the own maps in unlimited play; pictures are saved there as BMP.
+
 ## Playing
 
 Mouse: click a free node for the building menu, a flag or building for its
