@@ -290,7 +290,7 @@ void EditorScreen::openWindow(Window w) {
     closeWindow(w);
     open_.push_back(w);
     if (w == Window::Load || w == Window::Save) listWorlds(w == Window::Save);
-    if (w == Window::Test) testLines_ = map_->test();
+    if (w == Window::Test) testLines_ = map_->test(), listFirst_ = 0;
     if (w == Window::NewWorld) newW_ = map_->width(), newH_ = map_->height(), newLandscape_ = map_->file().landscape;
 }
 
@@ -465,16 +465,27 @@ EditorScreen::Layout EditorScreen::layout(Window win, float sw, float sh) const 
             add(Kind::Button, 109, 151, 82, 30, text(win == Window::Load ? 46 : 47), kFileOk, false, false, kBackGrey);
             add(Kind::Button, 109, 184, 82, 30, text(18), kFileCancel, false, false, kBackRed);
             break;
-        case Window::Test:
-            w = 320, h = 30 + 14.0f * static_cast<float>(testLines_.size()), l.title = 71;
-            for (std::size_t i = 0; i < testLines_.size(); ++i) {
-                const EditMap::TestLine& t = testLines_[i];
-                std::string s = withNumbers(text(t.text), t.a, t.b);
-                if (t.text == 78)
-                    for (int k = 0; k < 4; ++k) s += " " + text(197 + k) + ":" + std::to_string(t.percent[static_cast<std::size_t>(k)]) + "%";
-                add(Kind::Label, 12, 22 + 14.0f * static_cast<float>(i), 296, 14, s);
+        case Window::Test: {
+            // The editor's log: its lines on grey stone, scrolled with the two buttons beside.
+            at = SDL_FPoint{100, 100}, w = 420, h = 180, l.title = 71;
+            items.push_back({Kind::Field, {4, 20, 370, 149}, {}, kNoAction, false, false, -1, kBackGrey});
+            std::vector<std::string> lines;
+            for (const EditMap::TestLine& t : testLines_) {
+                lines.push_back(withNumbers(text(t.text), t.a, t.b));
+                if (t.text == 78) {
+                    char buf[200];
+                    const auto& p = t.percent;
+                    std::snprintf(buf, sizeof buf, "%s:%d%% %s:%d%% %s:%d%% %s:%d%%", text(197).c_str(), p[0], text(198).c_str(), p[1],
+                                  text(199).c_str(), p[2], text(200).c_str(), p[3]);
+                    lines.push_back(buf);
+                }
             }
+            for (std::size_t i = static_cast<std::size_t>(std::max(0, listFirst_)); i < lines.size() && i < static_cast<std::size_t>(listFirst_) + 12; ++i)
+                add(Kind::Label, 6, 21 + 11.0f * static_cast<float>(i - static_cast<std::size_t>(listFirst_)), 366, 11, lines[i]);
+            add(Kind::Button, 378, 23, 28, 28, "", kListUp, false, false, 4);
+            add(Kind::Button, 378, 56, 28, 28, "", kListDown, false, false, 4);
             break;
+        }
         case Window::Overview:
             // The whole map, small; a click goes there.
             w = 110, h = 130, l.title = 10;
@@ -562,7 +573,8 @@ bool EditorScreen::clickWindow(Window win, const Layout& l, float ux, float uy) 
             if (savePicture()) closeWindow(Window::Picture);
         } else if (id == kListUp) listFirst_ = std::max(0, listFirst_ - 1);
         else if (id == kListDown) {
-            if (listFirst_ + kListRows < static_cast<int>(worldFiles_.size())) ++listFirst_;
+            const int count = win == Window::Test ? static_cast<int>(testLines_.size()) + 1 : static_cast<int>(worldFiles_.size());
+            if (listFirst_ + (win == Window::Test ? 12 : kListRows) < count) ++listFirst_;
         } else if (id == kFileOk) {
             if (win == Window::Save) {
                 if (save(name_)) closeWindow(Window::Save);
@@ -840,7 +852,7 @@ void EditorScreen::draw(int screenW, int screenH) {
     // The open windows, the top one last.
     for (Window win : open_) {
         const Layout l = layout(win, sw, sh);
-        ui_->window(l.frame, text(l.title), &moves_[static_cast<std::size_t>(win)]);
+        ui_->window(l.frame, text(l.title), &moves_[static_cast<std::size_t>(win)], win == open_.back());
         for (const Layout::Item& it : l.items) {
             using Kind = Layout::Kind;
             if (it.kind == Kind::Colour) {
@@ -906,6 +918,10 @@ void EditorScreen::draw(int screenW, int screenH) {
             }
             const float th = f == Ui::FontSize::Small ? 9 : 11;
             const float tx = it.kind == Kind::Field || win == Window::Test ? it.r.x + 3 : it.r.x + (it.r.w - ui_->textWidth(it.text, f)) / 2;
+            if (win == Window::Test && it.kind == Kind::Label) {
+                ui_->text(it.r.x, it.r.y, it.text, f);
+                continue;
+            }
             ui_->text(tx, it.r.y + (it.r.h - th) / 2, it.text, f, it.disabled ? 0x4C : Ui::kTextYellow);
         }
     }

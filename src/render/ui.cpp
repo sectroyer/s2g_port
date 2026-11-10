@@ -116,7 +116,7 @@ void Ui::tile(const Tex* t, SDL_FRect r) {
         }
 }
 
-SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable) {
+SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable, bool active) {
     if (movable) handles_.push_back({{o.x + 28, o.y, o.w - 56, kTitleHeight}, movable});
     SDL_FRect client{o.x + kSideWidth, o.y + kTitleHeight, o.w - 2 * kSideWidth, o.h - kTitleHeight - kBottomHeight};
     tile(resource("patter01"), client);
@@ -128,7 +128,8 @@ SDL_FRect Ui::window(SDL_FRect o, std::string_view title, Movable* movable) {
     const Tex* left = resource("leftbord");
     const Tex* right = resource("rghtbord");
     float lw = left ? static_cast<float>(left->w) : 0, rw = right ? static_cast<float>(right->w) : 0;
-    tile(resource("titleact"), {o.x + lw, o.y, o.w - lw - rw, kTitleHeight});
+    const bool dragged = movable && movable == dragged_;
+    tile(resource(dragged ? "titleslc" : active ? "titleact" : "titlepas"), {o.x + lw, o.y, o.w - lw - rw, kTitleHeight});
     blit(left, o.x, o.y);
     blit(right, o.x + o.w - rw, o.y);
     SDL_FRect c = closeButton(o);

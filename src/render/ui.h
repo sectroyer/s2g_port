@@ -63,8 +63,10 @@ public:
 
     static constexpr float kTitleHeight = 20, kSideWidth = 10, kBottomHeight = 11;
     // A window frame with title bar (and its close button on the left);
-    // `outer` in unscaled UI pixels. Returns the client area.
-    SDL_FRect window(SDL_FRect outer, std::string_view gameTitle, Movable* movable = nullptr);
+    // `outer` in unscaled UI pixels. Returns the client area. The title bar
+    // as the game draws it: lit while the window is dragged, plain for a
+    // window that is not the active one (`active` false), else active.
+    SDL_FRect window(SDL_FRect outer, std::string_view gameTitle, Movable* movable = nullptr, bool active = true);
     // The green striped background (IO back_05) some of the game's windows
     // have over the whole client area: the main selection, distribution,
     // tools, transport and game over.
