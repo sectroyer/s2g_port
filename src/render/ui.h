@@ -135,6 +135,8 @@ public:
 
     // Text in game encoding; `color` is the player-colour ramp used to tint it.
     void text(float x, float y, std::string_view gameText, FontSize size = FontSize::Normal, int color = kTextYellow);
+    // Whether the font has a picture for a character (game text byte).
+    bool hasGlyph(unsigned char c, FontSize size = FontSize::Normal) const;
     float textWidth(std::string_view gameText, FontSize size = FontSize::Normal) const;
     // A game text label centred in `r` as the game's are: in `size` (the
     // small font when the normal one does not fit), its top at

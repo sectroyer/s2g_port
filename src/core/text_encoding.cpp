@@ -61,4 +61,28 @@ std::string gameTextToUtf8(std::string_view bytes) {
     return out;
 }
 
+std::string utf8ToGameText(std::string_view utf8) {
+    std::string out;
+    for (std::size_t i = 0; i < utf8.size();) {
+        const auto b = static_cast<std::uint8_t>(utf8[i]);
+        char32_t c = b;
+        std::size_t n = 1;
+        if (b >= 0xF0) c = b & 0x07, n = 4;
+        else if (b >= 0xE0) c = b & 0x0F, n = 3;
+        else if (b >= 0xC0) c = b & 0x1F, n = 2;
+        for (std::size_t k = 1; k < n && i + k < utf8.size(); ++k) c = c << 6 | (static_cast<std::uint8_t>(utf8[i + k]) & 0x3F);
+        i += n;
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+            continue;
+        }
+        for (int k = 0; k < 128; ++k)
+            if (kHigh[k] == c) {
+                out += static_cast<char>(0x80 + k);
+                break;
+            }
+    }
+    return out;
+}
+
 }  // namespace s2

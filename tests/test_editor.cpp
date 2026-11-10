@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "doctest/doctest.h"
 #include "editor/edit_map.h"
+#include "core/text_encoding.h"
 #include "sim/build_quality.h"
 
 #include <cstdlib>
@@ -82,4 +83,11 @@ TEST_CASE("editor: objects, headquarters and the world test") {
     CHECK((g & 0xFE00) == 0xCC00);
     CHECK((g & 0xFF) >= 1);
     CHECK((g & 0xFF) <= 6);
+}
+
+TEST_CASE("editor: typed text in the game's letters") {
+    // As the Polish edition stores its titles (OMAP05.WLD: "Gorączka Złota!").
+    CHECK(utf8ToGameText("Gor\xc4\x85" "czka Z\xc5\x82ota!") == std::string("Gor\xb9" "czka Z\xb3ota!"));
+    CHECK(gameTextToUtf8(utf8ToGameText("\xc5\x81\xc4\x85" "czka \xc5\xbb\xc3\xb3\xc5\x82w")) == "\xc5\x81\xc4\x85" "czka \xc5\xbb\xc3\xb3\xc5\x82w");
+    CHECK(utf8ToGameText("a\xe2\x98\x83" "b") == "ab");  // no byte for a snowman
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/editor_screen.h"
 
+#include "core/text_encoding.h"
 #include "formats/archive.h"
 
 #include <algorithm>
@@ -670,13 +671,15 @@ EditorScreen::Result EditorScreen::event(const SDL_Event& ev, float density) {
             break;
         case SDL_EVENT_TEXT_INPUT:
             if (editing_ >= 0) {
+                // Typed text in the game's own letters (e.g. the Polish edition's
+                // ą, ł, ż ...), those its font has; file names in plain letters.
                 std::string& t = field(editing_);
                 const bool fileName = editing_ >= 2;
-                for (const char* c = ev.text.text; *c; ++c) {
-                    const auto ch = static_cast<unsigned char>(*c);
-                    if (ch < 32 || ch >= 127 || t.size() >= (fileName ? 12u : 17u)) continue;
-                    if (fileName && !std::isalnum(ch) && ch != '_' && ch != '-') continue;
-                    t += *c;
+                for (char c : utf8ToGameText(ev.text.text)) {
+                    const auto ch = static_cast<unsigned char>(c);
+                    if (ch < 32 || ch == 127 || t.size() >= (fileName ? 12u : 17u)) continue;
+                    if (fileName ? !std::isalnum(ch) && ch != '_' && ch != '-' : !ui_->hasGlyph(ch)) continue;
+                    t += c;
                 }
             }
             break;

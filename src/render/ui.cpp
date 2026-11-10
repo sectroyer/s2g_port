@@ -288,6 +288,11 @@ const Font* Ui::font(FontSize size) const {
     return i ? assets_.resource.font(*i) : nullptr;
 }
 
+bool Ui::hasGlyph(unsigned char c, FontSize size) const {
+    const Font* f = font(size);
+    return f && f->glyphs[c];
+}
+
 float Ui::textWidth(std::string_view s, FontSize size) const {
     const Font* f = font(size);
     if (!f) return 0;
