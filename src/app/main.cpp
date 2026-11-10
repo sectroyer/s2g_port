@@ -1515,12 +1515,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     auto* app = static_cast<App*>(appstate);
     float density = SDL_GetWindowPixelDensity(app->window);
     if (app->editor && ev->type != SDL_EVENT_QUIT) {
-        // The map editor has the screen: back to the main menu when it is left.
-        if (app->editor->event(*ev, density) == s2::EditorScreen::Result::Leave) {
-            SDL_StopTextInput(app->window);
-            app->editor.reset();
-            openStartMenu(*app);
-        }
+        // The map editor has the screen; leaving it ends the program, as the
+        // game's editor (a program of its own) does.
+        if (app->editor->event(*ev, density) == s2::EditorScreen::Result::Leave) return SDL_APP_SUCCESS;
         return SDL_APP_CONTINUE;
     }
     switch (ev->type) {

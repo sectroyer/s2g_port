@@ -46,11 +46,11 @@ public:
     void draw(int screenW, int screenH);
 
     const EditMap& map() const { return *map_; }
-    // Opens a window by name (for screenshots): options, new, load, test, overview, terrain, positions.
+    // Opens a window by name (for screenshots): options, new, load, test, overview, leave, terrain, positions.
     void showWindow(const std::string& name);
 
 private:
-    enum class Window { None, Choices, Positions, NewWorld, WorldMenu, Load, Test, Overview };
+    enum class Window { None, Choices, Positions, NewWorld, WorldMenu, Load, Test, Overview, Leave };
     struct Layout;  // a window's frame and rows
     Layout layout(float sw, float sh) const;
     void leave() { leaving_ = true; }

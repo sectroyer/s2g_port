@@ -56,7 +56,7 @@ std::string withNumbers(const std::string& t, int a, int b = 0) {
 enum Id {
     kNoAction, kChoice0 = 100, kPlayer0 = 200, kGoTo0 = 300, kPlayersLess = 400, kPlayersMore, kWidthLess, kWidthMore, kHeightLess,
     kHeightMore, kLandscapeNext, kTerrainLess, kTerrainMore, kCreate, kTitleField, kAuthorField, kLoad, kSave, kTest, kPicture,
-    kLeave, kListUp, kListDown, kFile0 = 500, kMap = 900
+    kLeave, kListUp, kListDown, kLeaveYes, kLeaveNo, kFile0 = 500, kMap = 900
 };
 
 }  // namespace
@@ -187,6 +187,7 @@ void EditorScreen::showWindow(const std::string& name) {
     else if (name == "load") openWindow(Window::Load);
     else if (name == "test") openWindow(Window::Test);
     else if (name == "overview") openWindow(Window::Overview);
+    else if (name == "leave") openWindow(Window::Leave);
     else if (name == "terrain") setMode(EditMap::Mode::Terrain);
     else if (name == "positions") setMode(EditMap::Mode::Headquarters);
 }
@@ -340,6 +341,14 @@ EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
                 add(Kind::Label, 12, 22 + 14.0f * static_cast<float>(i), 296, 14, s);
             }
             break;
+        case Window::Leave: {
+            // "Leave?" with the editor's tick and cross.
+            w = 140, h = 80, l.title = 72;
+            add(Kind::Label, 10, 24, 120, 14, text(26));
+            add(Kind::Button, 20, 44, 40, 26, "", kLeaveYes);
+            add(Kind::Button, 80, 44, 40, 26, "", kLeaveNo);
+            break;
+        }
         case Window::Overview:
             w = 220, h = 30 + 200 / std::max(0.5f, minimap_ ? minimap_->aspect() : 1.0f) + 4, l.title = 10;
             add(Kind::Label, 10, 22, 200, h - 30, "", kMap);
@@ -393,7 +402,9 @@ bool EditorScreen::click(float ux, float uy, int button) {
                     if (std::isalnum(static_cast<unsigned char>(c)) && n.size() < 12) n += c;
                 save(n.empty() ? "world" : n);
             } else if (id == kTest) openWindow(Window::Test);
-            else if (id == kLeave) leave();
+            else if (id == kLeave) openWindow(Window::Leave);
+            else if (id == kLeaveYes) leave();
+            else if (id == kLeaveNo) openWindow(Window::None);
             else if (id == kListUp) listFirst_ = std::max(0, listFirst_ - kListRows);
             else if (id == kListDown) {
                 if (listFirst_ + kListRows < static_cast<int>(worldFiles_.size())) listFirst_ += kListRows;
@@ -484,11 +495,8 @@ EditorScreen::Result EditorScreen::event(const SDL_Event& ev, float density) {
             else if (k == SDLK_SPACE) {
                 showQuality_ = !showQuality_;
                 view_->setQualityOverlay(showQuality_ ? 7 : -1);
-            } else if (k == SDLK_Q && alt) leave();
-            else if (k == SDLK_ESCAPE) {
-                if (window_ != Window::None) openWindow(Window::None);
-                else leave();
-            } else if (k == SDLK_LEFT) view_->scrollBy(-96 * density, 0);
+            } else if (k == SDLK_Q && alt) openWindow(Window::Leave);
+            else if (k == SDLK_ESCAPE) openWindow(Window::None); else if (k == SDLK_LEFT) view_->scrollBy(-96 * density, 0);
             else if (k == SDLK_RIGHT) view_->scrollBy(96 * density, 0);
             else if (k == SDLK_UP) view_->scrollBy(0, -96 * density);
             else if (k == SDLK_DOWN) view_->scrollBy(0, 96 * density);
@@ -598,6 +606,8 @@ void EditorScreen::draw(int screenW, int screenH) {
                 minimap_->draw({it.r.x * s, it.r.y * s, it.r.w * s, it.r.h * s}, view_->viewInNodes(screenW, screenH));
                 continue;
             }
+            if (it.id == kLeaveYes || it.id == kLeaveNo)
+                if (auto idx = assets_.io.find(it.id == kLeaveYes ? "iocon_014" : "iocon_022")) ui_->ioIcon(static_cast<int>(*idx), it.r);
             const float th = f == Ui::FontSize::Small ? 9 : 11;
             const float tx = it.kind == Kind::Field || window_ == Window::Test ? it.r.x + 3 : it.r.x + (it.r.w - ui_->textWidth(it.text, f)) / 2;
             ui_->text(tx, it.r.y + (it.r.h - th) / 2, it.text, f, it.disabled ? 0x4C : Ui::kTextYellow);
