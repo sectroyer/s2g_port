@@ -50,7 +50,9 @@ public:
     void showWindow(const std::string& name);
 
 private:
-    enum class Window { None, Choices, Positions, NewWorld, WorldMenu, Load, Test, Overview, Leave };
+    enum class Window { None, Choices, Positions, NewWorld, WorldMenu, Load, Test, Overview, Leave, Picture };
+    // The whole map as a picture (worlds/NAME.bmp), 1/scale of its size.
+    bool savePicture();
     struct Layout;  // a window's frame and rows
     Layout layout(float sw, float sh) const;
     void leave() { leaving_ = true; }
@@ -101,6 +103,8 @@ private:
     // The new world window's fields.
     int newW_ = 96, newH_ = 96, newLandscape_ = 0, newTerrain_ = 9;
     std::vector<EditMap::TestLine> testLines_;
+    std::string pictureName_ = "mapa";
+    int pictureScale_ = 4;
     std::string notice_;
     Uint64 noticeUntil_ = 0;
     int screenW_ = 0, screenH_ = 0;

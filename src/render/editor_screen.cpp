@@ -64,7 +64,7 @@ std::string withNumbers(const std::string& t, int a, int b = 0) {
 enum Id {
     kNoAction, kChoice0 = 100, kPlayer0 = 200, kGoTo0 = 300, kPlayersLess = 400, kPlayersMore, kWidthLess, kWidthMore, kHeightLess,
     kHeightMore, kLandscapeNext, kTerrainLess, kTerrainMore, kCreate, kTitleField, kAuthorField, kLoad, kSave, kTest, kPicture,
-    kLeave, kListUp, kListDown, kLeaveYes, kLeaveNo, kFile0 = 500, kMap = 900
+    kLeave, kListUp, kListDown, kLeaveYes, kLeaveNo, kPictureField, kScaleLess, kScaleMore, kPictureSave, kFile0 = 500, kMap = 900
 };
 
 }  // namespace
@@ -201,8 +201,44 @@ void EditorScreen::showWindow(const std::string& name) {
     else if (name == "test") openWindow(Window::Test);
     else if (name == "overview") openWindow(Window::Overview);
     else if (name == "leave") openWindow(Window::Leave);
+    else if (name == "picture") openWindow(Window::Picture);
+    else if (name == "save-picture") savePicture();
     else if (name == "terrain") setMode(EditMap::Mode::Terrain);
     else if (name == "positions") setMode(EditMap::Mode::Headquarters);
+}
+
+bool EditorScreen::savePicture() {
+    if (pictureName_.empty() || !view_) return false;
+    // The whole map drawn at 1/scale into a picture of its own.
+    const int pw = map_->width() * 56 / pictureScale_, ph = map_->height() * 28 / pictureScale_;
+    SDL_Texture* target = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, pw, ph);
+    if (!target) return false;
+    const SDL_FPoint cam = view_->camera();
+    const float zoom = view_->zoom();
+    const bool quality = showQuality_;
+    view_->setQualityOverlay(-1);
+    SDL_Texture* old = SDL_GetRenderTarget(renderer_);
+    SDL_SetRenderTarget(renderer_, target);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    SDL_RenderClear(renderer_);
+    view_->setZoom(1.0f / static_cast<float>(pictureScale_));
+    view_->setCamera({0, 0});
+    view_->draw(pw, ph, SDL_GetTicks());
+    SDL_Surface* s = SDL_RenderReadPixels(renderer_, nullptr);
+    SDL_SetRenderTarget(renderer_, old);
+    SDL_DestroyTexture(target);
+    view_->setZoom(zoom);
+    view_->setCamera(cam);
+    view_->setQualityOverlay(quality ? 7 : -1);
+    if (!s) return false;
+    std::error_code ec;
+    fs::create_directories(worlds_, ec);
+    const fs::path file = worlds_ / (pictureName_ + ".bmp");
+    const bool ok = SDL_SaveBMP(s, file.string().c_str());
+    SDL_DestroySurface(s);
+    notice_ = (ok ? text(66) + ": " : std::string("! ")) + file.filename().string();
+    noticeUntil_ = SDL_GetTicks() + 3000;
+    return ok;
 }
 
 void EditorScreen::setMode(EditMap::Mode m) {
@@ -299,7 +335,7 @@ EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
             add(Kind::Button, 10, 116, 140, 22, text(16), kLoad);
             add(Kind::Button, 10, 146, 140, 22, text(17), kSave);
             add(Kind::Button, 10, 176, 140, 22, text(60), kTest);
-            add(Kind::Button, 10, 206, 140, 22, text(65), kPicture, false, true);
+            add(Kind::Button, 10, 206, 140, 22, text(65), kPicture);
             add(Kind::Button, 10, 247, 140, 22, text(72), kLeave);
             break;
         case Window::Choices: {
@@ -388,6 +424,20 @@ EditorScreen::Layout EditorScreen::layout(float sw, float sh) const {
                 add(Kind::Label, 12, 22 + 14.0f * static_cast<float>(i), 296, 14, s);
             }
             break;
+        case Window::Picture: {
+            // The picture's name, its scale and size, and save.
+            w = 200, h = 150, l.title = 64;
+            const int pw = map_->width() * 56 / pictureScale_, ph = map_->height() * 28 / pictureScale_;
+            add(Kind::Small, 10, 24, 180, 9, text(70));
+            add(Kind::Field, 10, 34, 180, 19, pictureName_ + (editing_ == 2 ? "_" : ""), kPictureField, editing_ == 2);
+            add(Kind::Button, 10, 60, 30, 20, "-", kScaleLess);
+            add(Kind::Label, 40, 60, 120, 20, text(67) + " 1:" + std::to_string(pictureScale_));
+            add(Kind::Button, 160, 60, 30, 20, "+", kScaleMore);
+            add(Kind::Label, 10, 84, 180, 14, std::to_string(pw) + " x " + std::to_string(ph));
+            add(Kind::Label, 10, 98, 180, 14, text(63) + " " + std::to_string(pw * ph * 3 / 1024) + " " + text(68));
+            add(Kind::Button, 10, 118, 180, 22, text(66), kPictureSave);
+            break;
+        }
         case Window::Leave: {
             // "Leave?" with the editor's tick and cross.
             w = 140, h = 80, l.title = 72;
@@ -450,6 +500,13 @@ bool EditorScreen::click(float ux, float uy, int button) {
                 save(n.empty() ? "world" : n);
             } else if (id == kTest) openWindow(Window::Test);
             else if (id == kLeave) openWindow(Window::Leave);
+            else if (id == kPicture) openWindow(Window::Picture);
+            else if (id == kPictureField) editing_ = 2;
+            else if (id == kScaleLess) pictureScale_ = std::max(1, pictureScale_ - 1);
+            else if (id == kScaleMore) pictureScale_ = std::min(8, pictureScale_ + 1);
+            else if (id == kPictureSave) {
+                if (savePicture()) openWindow(Window::None);
+            }
             else if (id == kLeaveYes) leave();
             else if (id == kLeaveNo) openWindow(Window::None);
             else if (id == kListUp) listFirst_ = std::max(0, listFirst_ - kListRows);
@@ -510,16 +567,18 @@ EditorScreen::Result EditorScreen::event(const SDL_Event& ev, float density) {
             break;
         case SDL_EVENT_TEXT_INPUT:
             if (editing_ >= 0) {
-                std::string& t = editing_ == 0 ? map_->file().title : map_->file().author;
+                std::string& t = editing_ == 0 ? map_->file().title : editing_ == 1 ? map_->file().author : pictureName_;
                 for (const char* c = ev.text.text; *c; ++c)
-                    if (static_cast<unsigned char>(*c) >= 32 && static_cast<unsigned char>(*c) < 127 && t.size() < 17) t += *c;
+                    if (static_cast<unsigned char>(*c) >= 32 && static_cast<unsigned char>(*c) < 127 && t.size() < (editing_ == 2 ? 12u : 17u) &&
+                        (editing_ != 2 || std::isalnum(static_cast<unsigned char>(*c)) || *c == '_' || *c == '-'))
+                        t += *c;
             }
             break;
         case SDL_EVENT_KEY_DOWN: {
             const SDL_Keycode k = ev.key.key;
             const bool alt = (ev.key.mod & SDL_KMOD_ALT) != 0;
             if (editing_ >= 0) {
-                std::string& t = editing_ == 0 ? map_->file().title : map_->file().author;
+                std::string& t = editing_ == 0 ? map_->file().title : editing_ == 1 ? map_->file().author : pictureName_;
                 if (k == SDLK_BACKSPACE && !t.empty()) t.pop_back();
                 if (k == SDLK_RETURN || k == SDLK_ESCAPE || k == SDLK_TAB) editing_ = -1;
                 break;
