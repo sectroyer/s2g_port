@@ -45,8 +45,7 @@ Ui::~Ui() {
 }
 
 const Ui::Tex* Ui::tex(const ItemArchive& a, std::size_t index, int color, const Palette* pal) {
-    std::uint64_t key = reinterpret_cast<std::uintptr_t>(&a) * 31 + index * 1024 + static_cast<std::uint64_t>(color);
-    if (pal == &grey_) key ^= std::uint64_t{1} << 63;
+    const TexKey key{&a, index, color, pal == &grey_};
     auto it = cache_.find(key);
     if (it == cache_.end()) {
         Tex t;
@@ -308,7 +307,7 @@ void Ui::text(float x, float y, std::string_view s, FontSize size, int color) {
             x += static_cast<float>(f->dx);
             continue;
         }
-        std::uint64_t key = (0xF0ULL << 56) | static_cast<std::uint64_t>(size) << 48 | static_cast<std::uint64_t>(color) << 16 | c;
+        const TexKey key{nullptr, static_cast<std::size_t>(size) << 8 | c, color, false};
         auto it = cache_.find(key);
         if (it == cache_.end()) {
             Tex t;

@@ -188,7 +188,24 @@ private:
     const Palette* mapPalette_ = nullptr;
     const BobSet* jobs_ = nullptr;
     std::unordered_map<std::uint64_t, Tex> bobCache_;
-    std::unordered_map<std::uint64_t, Tex> cache_;
+    // The pictures made so far: by archive, index, colour and greying (a
+    // glyph by its font size and character, with no archive).
+    struct TexKey {
+        const void* archive;
+        std::size_t index;
+        int color;
+        bool grey;
+        bool operator==(const TexKey&) const = default;
+    };
+    struct TexKeyHash {
+        std::size_t operator()(const TexKey& k) const {
+            std::size_t h = std::hash<const void*>()(k.archive);
+            h = h * 1000003u ^ std::hash<std::size_t>()(k.index);
+            h = h * 1000003u ^ std::hash<int>()(k.color);
+            return h * 2u + (k.grey ? 1u : 0u);
+        }
+    };
+    std::unordered_map<TexKey, Tex, TexKeyHash> cache_;
     // The UI palette with every colour turned to its grey (disabled buttons).
     Palette grey_{};
 };
