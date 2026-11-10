@@ -9,6 +9,7 @@
 #include "formats/archive.h"
 #include "formats/bob.h"
 #include "formats/iff.h"
+#include "editor/edit_map.h"
 #include "formats/map.h"
 #include "formats/original_save.h"
 #include "formats/text.h"
@@ -136,6 +137,48 @@ TEST_CASE("game: every map is written back as it was read") {
         }
     }
     CHECK(same == n);
+}
+
+TEST_CASE("game: the editor's computed layers match every map") {
+    REQUIRE_GAME_DIR(vfs);
+    // What the original editor computes before saving (building quality,
+    // regions and their area records, resources) and on loading (shading).
+    int maps = 0;
+    std::array<int, MapFile::kLayers> bad{};
+    int badAreas = 0;
+    for (const auto& rel : filesWithExt(*vfs, {".wld", ".swd"})) {
+        CAPTURE(rel);
+        const MapFile stored = parseMap(vfs->read(rel));
+        EditMap e(stored);
+        e.computeShading();
+        e.makeMap();
+        ++maps;
+        for (int l : {4, 5, 8, 11, 12, 13})
+            if (e.file().layers[static_cast<std::size_t>(l)] != stored.layers[static_cast<std::size_t>(l)]) {
+                ++bad[static_cast<std::size_t>(l)];
+                std::size_t i = 0;
+                const Bytes& a = e.file().layers[static_cast<std::size_t>(l)];
+                const Bytes& b = stored.layers[static_cast<std::size_t>(l)];
+                while (a[i] == b[i]) ++i;
+                MESSAGE(rel << " layer " << l << " differs at (" << i % static_cast<std::size_t>(stored.width) << ", "
+                            << i / static_cast<std::size_t>(stored.width) << "): " << int(a[i]) << " instead of " << int(b[i]));
+            }
+        bool areasSame = true;
+        for (int i = 0; i < MapFile::kAreas; ++i) {
+            const auto &a = e.file().areas[static_cast<std::size_t>(i)], &b = stored.areas[static_cast<std::size_t>(i)];
+            areasSame &= a.kind == b.kind && a.x == b.x && a.y == b.y && a.size == b.size;
+        }
+        if (!areasSame) {
+            ++badAreas;
+            MESSAGE(rel << " area records differ");
+        }
+    }
+    CHECK(maps == 179);
+    for (int l : {4, 5, 8, 11, 12, 13}) {
+        CAPTURE(l);
+        CHECK(bad[static_cast<std::size_t>(l)] == 0);
+    }
+    CHECK(badAreas == 0);
 }
 
 TEST_CASE("game: text archives") {

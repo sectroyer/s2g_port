@@ -64,9 +64,11 @@ constexpr u8 kRingFlagOrBuilding = 1, kRingObstacle = 2, kRingSouthEastBlocked =
 
 }  // namespace
 
-u32 terrainMaskAround(const World& w, NodePos p) {
+u32 terrainMaskAround(const World& w, NodePos p) { return terrainMaskOf(w.trianglesAround(p)); }
+
+u32 terrainMaskOf(const std::array<u8, 6>& triangles) {
     u32 any = 0, all = 0xFFFFFFFF;
-    for (u8 t : w.trianglesAround(p)) {
+    for (u8 t : triangles) {
         const GroupMasks& m = kGroupMasks[terrainInfo(t).group % kTerrainGroups];
         any |= m.any;
         all &= m.all;
