@@ -12,6 +12,7 @@ add_executable(s2tests
   test_settings.cpp
   test_territory.cpp
   test_cd_music.cpp
+  test_editor.cpp
 )
 target_include_directories(s2tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_link_libraries(s2tests PRIVATE s2sim s2audio)

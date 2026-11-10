@@ -90,3 +90,44 @@ With h the altitude (0..127) of a node and its neighbours W, W of W, W of SW
 and NE: s = 2·h(W) + h(WW) + 3·h(SW−W) − 3·h(NE) − 3·h(node), and the shading
 is 64 − 3·s, clamped to 0..128. Computed when a map is loaded and after each
 height change.
+
+## The tools
+
+Every tool works on the node under the pointer and, with the brush (sizes
+0..3), on the rings around it, again every frame while the mouse button is
+held. Nodes within 5 of the map's edge are never changed.
+
+- **Height**: one step up (Shift: down) per frame, 0..60. A neighbour more
+  than 5 lower or higher follows to a step of 5, and so on outwards.
+  Building quality and shading are recomputed around it.
+- **Terrain**: one of the landscape's 16 terrains, or mixed meadow (one of the
+  three meadows at random for each node). Brush 0 paints the two triangles
+  above the node, 1 the six around it, 2 also the first ring's, 3 the first
+  and third rings'. There are no transitions: only the terrain id changes.
+- **Trees**: on free nodes (Alt: on any); the landscape's species, or mixed
+  forest (pine, birch or oak) and palms (the two palms), fully grown at a
+  random frame. Shift removes the object.
+- **Landscape objects**: granite (size 1..6 at random) or one of the
+  landscape's decorations, picked at random from nine per choice
+  (greenland: dead trees, stones, cacti, pebbles, bushes, shrubs, skeletons,
+  mushrooms; wasteland: stalagmites instead of cacti; winter: five).
+- **Resources**: only on mountains; gold, iron, coal or granite, one more
+  (Shift: one less) per frame up to 7; another kind starts again at 1.
+- **Animals**: rabbit, fox, stag, deer, duck or sheep, on nodes without one
+  (Alt: on any); Shift removes.
+- **Headquarters**: a player's marker (object 0x80, index = player) on a
+  node without an object; the player's earlier marker goes. The player
+  count is 1..7; players beyond it lose theirs.
+- Ctrl with any tool removes the object and the animal (not a headquarters).
+
+A new world is 32..256 nodes wide and high (in steps of 16, not necessarily
+square), every node at height 10, water within 5 nodes of the edge and the
+chosen terrain inside; 3 players.
+
+## The world test
+
+For each player: the headquarters must be placed, on a castle site, and
+less than 10 nodes (|dx| + |dy| on the wrapping map) from no other. Then the
+mountains' resources are summed by kind and shown in percent (or "no
+resources set"), and "World is O.K." when no headquarters failed. Saving
+does not stop on a failed test; it only records it in the header.
