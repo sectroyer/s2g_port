@@ -585,11 +585,35 @@ void EditorScreen::draw(int screenW, int screenH) {
     const SDL_Keymod mod = SDL_GetModState();
     const bool shift = (mod & SDL_KMOD_SHIFT) != 0;
 
-    // On the map, in its zoom: the start positions' flags and the cursor on the brush's nodes.
+    // On the map, in its zoom: the mountains' resources (a picture per unit,
+    // stacked 4 pixels apart: gold, iron, coal, granite), the animals and the
+    // start positions' flags (EDITBOB), and the cursor on the brush's nodes.
     if (bobsPalette_) {
         const float z = view_->zoom();
         ui_->setScale(z);
         const MapFile& m = map_->file();
+        {
+            const SDL_FRect v = view_->viewInNodes(screenW, screenH);
+            char name[16];
+            std::array<std::optional<std::size_t>, 4> resIcon;
+            for (int k = 0; k < 4; ++k) {
+                std::snprintf(name, sizeof name, "iocon_%03d", 340 + k);  // gold, iron, coal, granite
+                resIcon[static_cast<std::size_t>(k)] = assets_.io.find(name);
+            }
+            for (int y = static_cast<int>(v.y) - 2; y < static_cast<int>(v.y + v.h) + 6; ++y)
+                for (int x = static_cast<int>(v.x) - 2; x < static_cast<int>(v.x + v.w) + 3; ++x) {
+                    const NodePos n = map_->wrap(x, y);
+                    const u8 r = map_->at(MapFile::Resources, n), a = map_->at(MapFile::Animals, n);
+                    if ((r & 0xE0) != 0x40 && a == 0) continue;
+                    const SDL_FPoint p = view_->screenOf(n);
+                    if ((r & 0xE0) == 0x40 && (r & 7)) {
+                        const int kind = (r & 0x18) == 0x10 ? 0 : (r & 0x18) == 0x08 ? 1 : (r & 0x18) == 0 ? 2 : 3;
+                        if (auto idx = resIcon[static_cast<std::size_t>(kind)])
+                            for (int k = 0; k < (r & 7); ++k) ui_->sprite(assets_.io, static_cast<int>(*idx), p.x / z, p.y / z - 4.0f * static_cast<float>(k), 128, nullptr);
+                    }
+                    if (a) ui_->sprite(bobs_, a + 18, p.x / z, p.y / z, 128, &*bobsPalette_);
+                }
+        }
         for (int i = 0; i < MapFile::kMaxPlayers; ++i) {
             const auto k = static_cast<std::size_t>(i);
             if (m.hqX[k] == 0xFFFF) continue;

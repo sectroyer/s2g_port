@@ -483,6 +483,16 @@ void loadOptions(App& app);
 void openStartMenu(App& app);
 void openEditor(App& app);
 bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
+// A map by its path: in the game folder, or (the editor's) a file of its own.
+s2::Bytes readMapFile(const App& app, const std::string& path) {
+    const s2::fs::path p(path);
+    if (p.is_absolute()) {
+        std::ifstream in(p, std::ios::binary);
+        if (!in) throw std::runtime_error("cannot read " + path);
+        return s2::Bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
+    return app.vfs->read(path);
+}
 std::string quickSavePath();
 std::string userFile(const char* name);
 std::string ongameText(const struct App& app, std::size_t i);
@@ -567,7 +577,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
             if (fs::exists(sibling("COMPY"))) originalSave->computers = s2::parseOriginalComputers(readFile(sibling("COMPY")), originalSave->control);
             app->map = s2::mapFileOf(*originalSave);
         } else {
-            app->map = s2::parseMap(app->vfs->read(mapPath));
+            app->map = s2::parseMap(readMapFile(*app, mapPath));
         }
         if (opts->fightDemo) {
             // A flat meadow with two headquarters, 28 nodes apart.
@@ -768,6 +778,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->shipList.setShipSprites(app->shipSprites.size() ? &app->shipSprites : nullptr);
     app->mapPath = opts->map;
     app->start = std::make_unique<s2::StartScreens>(app->renderer, *app->vfs);
+    app->start->setOwnWorlds(s2::fs::path(userFile("worlds")));  // the editor's maps
     if (!opts->computerAll && !opts->demo) {
         app->fogPlayer = 0;  // fog of war for the human player
         app->view->setViewer(0);
@@ -972,6 +983,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
     if (opts->editor) {
         openEditor(*app);
+        // --map: a map to edit (in the game folder, or any file).
+        if (opts->map != kDefaultMap) {
+            const s2::fs::path p(opts->map);
+            if (p.is_absolute()) app->editor->load(p);
+            else if (auto r = app->vfs->resolve(opts->map)) app->editor->load(*r);
+        }
         if (!opts->openWindow.empty()) app->editor->showWindow(opts->openWindow);
     }
     *appstate = app.release();
@@ -1090,7 +1107,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     try {
         app.view.reset();
         app.minimap.reset();
-        app.map = s2::parseMap(app.vfs->read(mapPath));
+        app.map = s2::parseMap(readMapFile(app, mapPath));
         // Unlimited play: the leaders' nations (three leaders per nation).
         if (players)
             for (std::size_t p = 0; p < 7; ++p)

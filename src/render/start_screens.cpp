@@ -6,6 +6,8 @@
 #include "render/sprite_cache.h"
 
 #include <algorithm>
+#include <cctype>
+#include <fstream>
 #include <cstdio>
 
 namespace s2 {
@@ -97,15 +99,31 @@ void StartScreens::loadCredits() {
 void StartScreens::loadMaps() {
     // The game's three lists: old maps (DATA/MAPS3), new maps (DATA/MAPS4) and
     // own maps (WORLDS); the world campaign's (DATA/MAPS2) are not offered.
-    for (const char* dir : {"DATA/MAPS3", "DATA/MAPS4", "WORLDS"}) {
-        const int group = std::string(dir) == "DATA/MAPS3" ? 0 : std::string(dir) == "WORLDS" ? 2 : 1;
-        std::vector<std::string> files = vfs_.list(dir);
-        std::sort(files.begin(), files.end());
+    // The editor's own saves (in the user's folder) come with the own maps.
+    std::vector<std::string> saved;
+    std::error_code ec;
+    if (!ownWorlds_.empty())
+        for (const auto& e : fs::directory_iterator(ownWorlds_, ec)) {
+            std::string ext = e.path().extension().string();
+            for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (ext == ".swd") saved.push_back(e.path().string());
+        }
+    std::sort(saved.begin(), saved.end());
+    for (const char* dir : {"DATA/MAPS3", "DATA/MAPS4", "WORLDS", ""}) {
+        const bool own = std::string(dir).empty();
+        const int group = std::string(dir) == "DATA/MAPS3" ? 0 : std::string(dir) == "DATA/MAPS4" ? 1 : 2;
+        std::vector<std::string> files = own ? saved : vfs_.list(dir);
+        if (!own) std::sort(files.begin(), files.end());
         for (const std::string& f : files) {
-            std::string path = std::string(dir) + "/" + f;
+            std::string path = own ? f : std::string(dir) + "/" + f;
             Bytes d;
             try {
-                d = vfs_.read(path);
+                if (own) {
+                    std::ifstream in(fs::path(path), std::ios::binary);
+                    d.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+                } else {
+                    d = vfs_.read(path);
+                }
             } catch (...) {
                 continue;
             }

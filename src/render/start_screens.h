@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "core/fs.h"
 #include "formats/archive.h"
 #include "formats/text.h"
 #include "render/ui.h"
@@ -38,6 +39,8 @@ public:
     };
 
     StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
+    // Where the editor saves maps: listed with the own maps (WORLDS).
+    void setOwnWorlds(fs::path dir) { ownWorlds_ = std::move(dir); }
     ~StartScreens();
     StartScreens(const StartScreens&) = delete;
     StartScreens& operator=(const StartScreens&) = delete;
@@ -124,6 +127,7 @@ private:
     int loadingPicture_ = 801;
     std::string loadingTitle_;  // the map's title, written on the loading picture  // 2000 + n: the world campaign's continent n
     std::vector<MapEntry> maps_;
+    fs::path ownWorlds_;
     int selectedMap_ = 0;
     int mapGroup_ = 0, mapPage_ = 0;  // the tab of the map list and its page
     std::vector<int> mapsShown() const;  // the maps of the tab
