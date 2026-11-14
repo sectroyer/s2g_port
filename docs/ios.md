@@ -144,6 +144,12 @@ tools/ios_install.sh ios/build/src/Release-iphoneos/S2G_Port.app ios/game
 
 - Without `ios/game` it only installs (or updates) the app; the files on the
   device stay.
+- Before every install it copies the app's settings and saved games to the
+  Mac (`~/Library/Application Support/S2G_Port/ios-backup/<UDID>/<date>`), and
+  puts them back when the app on the device has none.
+- `-r` removes the app first (only after that copy worked) and then installs
+  and puts the saves back: with a free Apple ID, iOS refuses to update an app
+  while three such apps are on the device. Give the game folder again then.
 - Copying again replaces files of the same name; saved games and settings are
   kept.
 - With several devices connected, choose one: `-u <UDID>` (list them with
@@ -199,5 +205,10 @@ Connect the iPad, build again (a new profile for 7 days) and press **Run** in
 Xcode (step 8) or run `tools/ios_install.sh` with the app only (section 10);
 the new copy replaces the old one and keeps the files.
 
-The files are lost only if the app is deleted on the iPad, or if it is signed
-with another Apple ID or bundle identifier (that is a different app to iOS).
+## Where the saves are
+
+The app keeps its settings and saved games in its files' folder
+**S2G_Port** (Finder, the iPad, Files, S2G_Port, S2G_Port; or the Files app on
+the iPad), so they can be copied off the device. Deleting the app on the iPad
+deletes them with it: copy them first, or let `tools/ios_install.sh` do it
+(it copies them to the Mac on every install).

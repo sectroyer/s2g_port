@@ -1023,12 +1023,32 @@ void updateTitle(App& app) {
     SDL_SetWindowTitle(app.window, title.c_str());
 }
 
-std::string userFile(const char* name) {
-    char* dir = SDL_GetPrefPath("s2g", "s2g");
-    std::string path = dir ? std::string(dir) + name : name;
-    SDL_free(dir);
-    return path;
+// The user's folder: settings, saved games, the tables, the editor's maps. On
+// iOS it is Documents/S2G_Port, where the Finder and the Files app reach it
+// (and an install script can keep it) - the first time, what an older
+// version kept in Library is copied there.
+std::string userDir() {
+    char* pref = SDL_GetPrefPath("s2g", "s2g");
+    std::string dir = pref ? pref : "";
+    SDL_free(pref);
+#if defined(SDL_PLATFORM_IOS)
+    if (const char* home = SDL_getenv("HOME")) {
+        const s2::fs::path docs = s2::fs::path(home) / "Documents" / "S2G_Port";
+        std::error_code ec;
+        if (!s2::fs::exists(docs, ec)) {
+            s2::fs::create_directories(docs, ec);
+            if (!dir.empty())
+                s2::fs::copy(dir, docs, s2::fs::copy_options::recursive | s2::fs::copy_options::skip_existing, ec);
+            const s2::fs::path oldConfig = s2::fs::path(home) / "Library/Application Support/s2g_port/config.ini";
+            if (s2::fs::exists(oldConfig, ec)) s2::fs::copy_file(oldConfig, docs / "config.ini", s2::fs::copy_options::skip_existing, ec);
+        }
+        return docs.string() + "/";
+    }
+#endif
+    return dir;
 }
+
+std::string userFile(const char* name) { return userDir() + name; }
 
 // Where the CD's music is kept once imported.
 s2::fs::path cdMusicDir() { return s2::fs::path(userFile("music")); }
@@ -1366,12 +1386,7 @@ std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving) {
 }
 
 // The quick save: one file in the user's data folder.
-std::string quickSavePath() {
-    char* dir = SDL_GetPrefPath("s2g", "s2g");
-    std::string path = dir ? std::string(dir) + "quicksave.s2s" : "quicksave.s2s";
-    SDL_free(dir);
-    return path;
-}
+std::string quickSavePath() { return userFile("quicksave.s2s"); }
 
 bool saveGameTo(App& app, const std::string& path) {
     app.savedAt = app.game->currentTick();

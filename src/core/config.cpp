@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/config.h"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 #include "core/vfs.h"
 
 #include <cstdlib>
@@ -35,7 +39,10 @@ GameDirCheck checkGameDir(const fs::path& dir) {
 }
 
 fs::path configFilePath() {
-#if defined(__APPLE__)
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // With the user's other files, where the Files app reaches them.
+    if (const char* home = std::getenv("HOME")) return fs::path(home) / "Documents/S2G_Port/config.ini";
+#elif defined(__APPLE__)
     if (const char* home = std::getenv("HOME"))
         return fs::path(home) / "Library/Application Support/s2g_port/config.ini";
 #elif defined(_WIN32)
