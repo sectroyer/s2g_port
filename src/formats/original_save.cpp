@@ -193,7 +193,8 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
         t.stores.push_back(st);
     }
 
-    readTable(r);  // harbours / expeditions
+    auto anyByte = [](ByteSpan b) { return std::any_of(b.begin(), b.end(), [](u8 v) { return v != 0; }); };
+    t.harbours = keep(readTable(r), anyByte);
     t.events = keep(readTable(r), [](ByteSpan b) { return b[0] != 0xFF; });  // the mission's pending events
     const RawTable military = readTable(r);
     if (military.recordSize != 13) r.fail("saved game: unexpected military records");
@@ -207,13 +208,15 @@ OriginalTransport parseOriginalTransport(ByteSpan data) {
         for (int k = 0; k < 5; ++k) m.ranks[k] = b[7 + k];
         t.military.push_back(m);
     }
-    readTable(r);  // routes
+    t.routes = keep(readTable(r), anyByte);
     const u8 economyCount = r.u8_();
     for (u8 i = 0; i < economyCount; ++i) {
         ByteSpan b = r.bytes(1116);
         t.economy.emplace_back(b.begin(), b.end());
     }
-    readTable(r), readTable(r), readTable(r);  // fights, ships, figures at nodes
+    t.fights = keep(readTable(r), anyByte);
+    t.ships = keep(readTable(r), anyByte);
+    readTable(r);  // figures at nodes
     constexpr std::size_t kPlayerBlock = 10053, kMilitaryAt = 9974;
     for (std::size_t p = 0; p < 8; ++p) {
         ByteSpan b = r.bytes(kPlayerBlock);

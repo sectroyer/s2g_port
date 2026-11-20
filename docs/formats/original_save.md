@@ -247,7 +247,8 @@ u16[30] people aboard, +151 and +152 their totals; +153 its sea; +154
 u16[6] an expedition's harbour sites found by direction; +166 a colony may
 be founded where it is; +168 u16 its number.
 
-*Route* (36 bytes): a ship's way, step by step.
+*Route* (36 bytes): a way, step by step (a ship's, +8): +0 the steps
+sailed, +1 their number, +2.. one direction per step.
 
 *Soldier in an attack or fight* (12 bytes): +0 u16 bits 0–2 the fight state
 (0 free, 1 waiting for its opponent, 2 fighting, 3 walking to its
@@ -358,6 +359,13 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - the game time goes on from the save's clock;
 - the player's letters are in the post again, with their times;
 - the statistics go on from the game's history;
+- harbours keep their records in the save's slots (what their islands wait
+  for and have sent for, the waiting age, an expedition being prepared with
+  what it has gathered; what it lacks is asked for again); the seas are
+  numbered again and the save's sea numbers mapped through the harbours;
+- ships lie or sail where their figures are, with their task, cargo,
+  number, harbour or target and an expedition's ways; a ship under way
+  plans its way to the same place again; the players' ship counts go on;
 - other figures under way (workers out, soldiers in the field, geologists,
   scouts), requests, windows and the computer players' state
   are not carried over yet.

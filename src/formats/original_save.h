@@ -124,6 +124,10 @@ struct OriginalTransport {
     // docs/formats/original_save.md) and the ones being watched (indices into
     // that table, 0xFF none).
     Table events;
+    // Kept as they are, to be read where they are understood: the harbours
+    // and expeditions (259-byte records), the sea routes (36), the fights in
+    // progress (12) and the ships (170). Records of all zero bytes are left out.
+    Table harbours, routes, fights, ships;
     std::array<u8, 40> activeEvents{};
     // Per player: the 1116-byte economy settings block, and the military
     // settings (7 bytes of the player block, the game's order).

@@ -382,6 +382,95 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
     updateBuildQualityAll(world_);
     computeSeas();
 
+    // Harbours (259 bytes, in the save's slots, which ships name): +0 the
+    // building, +2/+64 wares and people waited for, +124/+186 what of them was
+    // sent for, +246 the player, +247 the sea at each node around it, +253 the
+    // waiting age, +254 an expedition being prepared, +256..258 its boards,
+    // stones and builder. The seas are numbered afresh; the save's numbers
+    // are mapped to the port's through the harbours' nodes.
+    std::unordered_map<u8, u8> seaOf;  // the save's sea -> the port's
+    for (const auto& [i, r] : t.harbours.records) {
+        if (r.size() < 259 || word2(r, 0) == 0xFFFF) continue;
+        auto bo = buildingOf.find(word2(r, 0));
+        if (bo == buildingOf.end()) continue;
+        Building& b = buildings_[bo->second];
+        if (!b.used || !b.finished || b.type != 23) continue;
+        if (harbours_.size() <= i) harbours_.resize(i + 1);
+        Harbour& h = harbours_[i];
+        h = Harbour{};
+        h.used = true;
+        h.building = bo->second;
+        h.player = b.player;
+        for (std::size_t k = 0; k < static_cast<std::size_t>(kWareTypes); ++k) h.forwardedW[k] = word2(r, 124 + 2 * k);
+        for (std::size_t k = 0; k < static_cast<std::size_t>(kJobTypes); ++k) h.demandP[k] = word2(r, 64 + 2 * k), h.forwardedP[k] = word2(r, 186 + 2 * k);
+        const NodePos home{b.pos[0], b.pos[1]};
+        for (int k = 0; k < kDirections; ++k) {
+            const NodePos p = world_.neighbour(home, static_cast<Dir>((k + 4) % 6));
+            for (int d = 0; d < kDirections; ++d) {
+                const u8 s = seaAt(world_.neighbour(p, static_cast<Dir>(d)));
+                if (s != 0xFF) h.sea[static_cast<std::size_t>(k)] = s;
+            }
+            const u8 saved = r[247 + static_cast<std::size_t>(k)];
+            if (saved != 0xFF && h.sea[static_cast<std::size_t>(k)] != 0xFF) seaOf[saved] = h.sea[static_cast<std::size_t>(k)];
+        }
+        h.age = r[253];
+        h.expedition = r[254] != 0;
+        if (h.expedition) {
+            h.boards = r[256], h.stones = r[257], h.builder = r[258] != 0;
+            // What it still lacks is asked for again.
+            for (int n = h.boards; n < 4; ++n) addRequest(bo->second, kWareBoards);
+            for (int n = h.stones; n < 6; ++n) addRequest(bo->second, kWareStones);
+            if (!h.builder) personRequests_.push_back({bo->second, static_cast<u8>(kJobBuilder), kNone});
+        }
+        b.harbour = static_cast<u16>(i);
+    }
+    // Ships (170 bytes): +0 bits 0-2 1 unused, 2 sailing, 3 lying still, bits
+    // 3-5 8 trade, 24 expedition, 32 making room; +1 the player; +2 its
+    // figure (where it is); +4 a trade ship's harbour, or with +6 the node an
+    // expedition sails to; +10/+72 its wares and people; +153 its sea;
+    // +154 an expedition's six ways, +166 a colony can be founded; +168 its
+    // number. A ship under way plans its way to the same place again.
+    for (std::size_t p = 0; p < 8; ++p)
+        if (t.playerBlocks[p].size() >= 10053) shipsBuilt_[p] = word2(t.playerBlocks[p], 10051);
+    for (const auto& [i, r] : t.ships.records) {
+        if (r.size() < 170 || (r[0] & 7) == 1 || r[1] >= 8) continue;
+        auto fig = figureOf.find(word2(r, 2));
+        auto at = fig == figureOf.end() ? std::nullopt : nodeOf(fig->second);
+        if (!at) continue;
+        Ship s;
+        s.used = true;
+        s.player = r[1];
+        s.pos = s.from = *at;
+        s.number = word2(r, 168);
+        shipsBuilt_[static_cast<std::size_t>(s.player)] = std::max(shipsBuilt_[static_cast<std::size_t>(s.player)], s.number);
+        if (auto sea = seaOf.find(r[153]); sea != seaOf.end()) s.sea = sea->second;
+        for (int d = -1; d < kDirections && s.sea == 0xFF; ++d) s.sea = seaAt(d < 0 ? s.pos : world_.neighbour(s.pos, static_cast<Dir>((d + 4) % 6)));
+        for (std::size_t k = 0; k < static_cast<std::size_t>(kWareTypes); ++k) s.wares[k] = word2(r, 10 + 2 * k);
+        for (std::size_t k = 0; k < static_cast<std::size_t>(kJobTypes); ++k) s.people[k] = word2(r, 72 + 2 * k);
+        const int mode = r[0] & 0x38;
+        const bool underWay = (r[0] & 7) == 2;
+        if (mode == 24) {
+            s.mode = Ship::Mode::Expedition;
+            if (underWay) {
+                s.target = world_.wrap(word2(r, 4), word2(r, 6));
+                s.sailing = planSea(s, s.target);
+            } else {
+                for (std::size_t k = 0; k < 6; ++k) s.sectors[k] = word2(r, 154 + 2 * k) == 1;
+                s.canFound = word2(r, 166) == 1;
+            }
+        } else {
+            // Trading (a ship making room lies still and trades again).
+            const u16 hi = word2(r, 4);
+            if (mode == 8 && hi < harbours_.size() && harbours_[hi].used && harbours_[hi].player == s.player) {
+                s.harbour = hi;
+                if (underWay)
+                    if (auto l = landing(harbours_[hi], s.sea)) s.sailing = planSea(s, *l);
+            }
+        }
+        if (ships_.size() <= i) ships_.resize(i + 1);
+        ships_[i] = s;
+    }
+
     // The statistics (player block +342: 4 time spans x 40 samples of 60
     // bytes, newest first), the wares made since the last sample, the coins
     // ever had and the enemy soldiers defeated.

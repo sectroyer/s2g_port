@@ -20,6 +20,7 @@
 
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iterator>
 #include <set>
 #include <optional>
@@ -300,6 +301,7 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
 #include "formats/xmidi.h"
 
 #include <fstream>
+#include <iomanip>
 
 #ifdef S2_HAVE_SYNTH
 #include "platform/music.h"
@@ -580,8 +582,10 @@ TEST_CASE("game: the first mission is set up and its first goals are reached") {
 
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iterator>
 #include <fstream>
+#include <iomanip>
 
 TEST_CASE("game: the introduction video decodes") {
     REQUIRE_GAME_DIR(vfs);
@@ -716,6 +720,68 @@ TEST_CASE("game: a shipyard builds a ship, and an expedition founds a colony") {
     for (const Building& b : g.buildings()) harbours += b.used && b.type == 23 && b.finished && b.player == 0;
     MESSAGE("finished harbours " << harbours);
     CHECK(harbours == 2);
+}
+
+TEST_CASE("game: ships and harbours of an original save sail on" * doctest::test_suite("game_tables")) {
+    const char* dir = std::getenv("S2_SEA_SAVES");
+    if (!dir) return;  // folders of an original game's saves on a sea map (sea-early-904, sea-905-1143)
+    auto load = [&](const std::string& folder, const char* slot) {
+        auto read = [&](const char* kind) {
+            std::ifstream f(std::string(dir) + "/" + folder + "/" + kind + slot + ".DAT", std::ios::binary);
+            REQUIRE(f);
+            return s2::Bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        };
+        return s2::parseOriginalSave(read("WORLD"), read("CNTRL"), read("TRANS"));
+    };
+    REQUIRE_GAME_DIR(vfs);
+    const s2::Animations anims = s2::parseAnimations(vfs->read("DATA/ANIMDAT/ROM_ANIM.DAT"));
+    auto run = [&](s2::Game& g, int steps, auto done) {
+        for (int i = 0; i < steps && !done(); ++i) g.tick();
+    };
+    SUBCASE("an expedition at sea") {
+        s2::Game g(load("sea-early-904", "904"), 1);
+        g.setAnimations(&anims);
+        REQUIRE(g.ships().size() == 1);
+        const s2::Ship& s = g.ships()[0];
+        CHECK(s.used);
+        CHECK(s.mode == s2::Ship::Mode::Expedition);
+        CHECK(s.sailing);
+        CHECK(s.wares[s2::kWareBoards] == 4);
+        CHECK(s.wares[s2::kWareStones] == 6);
+        CHECK(s.people[s2::kJobBuilder] == 1);
+        CHECK(s.number == 1);
+        CHECK(s.target == s2::NodePos{14, 100});
+        CHECK(s.sea != 0xFF);
+        REQUIRE(g.harbours().size() == 1);
+        CHECK(g.harbours()[0].used);
+        run(g, 4000, [&] { return !g.ships()[0].sailing; });
+        MESSAGE("expedition at " << g.ships()[0].pos.x << "," << g.ships()[0].pos.y << ", colony possible " << g.ships()[0].canFound);
+        CHECK(!g.ships()[0].sailing);
+        CHECK(g.ships()[0].pos == s2::NodePos{14, 100});
+        CHECK(g.ships()[0].canFound);
+    }
+    SUBCASE("two harbours, two ships") {
+        s2::Game g(load("sea-905-1143", "905"), 1);
+        g.setAnimations(&anims);
+        REQUIRE(g.harbours().size() == 2);
+        CHECK(g.harbours()[0].used);
+        CHECK(g.harbours()[1].used);
+        CHECK(g.harbours()[0].player == 0);
+        REQUIRE(g.ships().size() == 2);
+        CHECK(g.ships()[0].mode == s2::Ship::Mode::Trade);
+        CHECK(!g.ships()[0].sailing);
+        CHECK(g.ships()[0].harbour == 0);
+        CHECK(g.ships()[1].sailing);
+        CHECK(g.ships()[1].harbour == 1);
+        CHECK(g.ships()[1].wares[s2::kWareBoards] == 1);
+        CHECK(g.ships()[1].number == 2);
+        const s2::Building& to = g.buildings()[g.harbours()[1].building];
+        const int boards = to.stock.wares[s2::kWareBoards];
+        run(g, 4000, [&] { return !g.ships()[1].sailing; });
+        CHECK(!g.ships()[1].sailing);
+        CHECK(g.ships()[1].wares[s2::kWareBoards] == 0);
+        MESSAGE("harbour 1 boards " << boards << " -> " << to.stock.wares[s2::kWareBoards]);
+    }
 }
 
 TEST_CASE("game: a game saved by the original game carries on" * doctest::test_suite("game_tables")) {
@@ -1471,6 +1537,49 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         if (pa.inputs[static_cast<std::size_t>(k)] != pb.inputs[static_cast<std::size_t>(k)]) o << "input " << k << ": " << pa.inputs[static_cast<std::size_t>(k)] << " | " << pb.inputs[static_cast<std::size_t>(k)] << " (" << p0.inputs[static_cast<std::size_t>(k)] << ")\n";
     for (int k = 0; k < s2::kJobTypes; ++k)
         if (pa.people[static_cast<std::size_t>(k)] != pb.people[static_cast<std::size_t>(k)]) o << "job " << k << ": " << pa.people[static_cast<std::size_t>(k)] << " | " << pb.people[static_cast<std::size_t>(k)] << " (" << p0.people[static_cast<std::size_t>(k)] << ")\n";
+    }
+    MESSAGE(o.str());
+}
+
+// A save's harbour, sea route, fight and ship records as they are
+// (S2_DUMP_SEA=<WORLDnnn.DAT>), to work out their fields.
+TEST_CASE("game: an original save's sea tables" * doctest::test_suite("dump")) {
+    const char* w = std::getenv("S2_DUMP_SEA");
+    if (!w) return;
+    auto read = [](const std::string& p) {
+        std::ifstream f(p, std::ios::binary);
+        REQUIRE(f);
+        return s2::Bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    std::string world = w;
+    auto sib = [&](const char* kind) { std::string s = world; return s.replace(s.rfind("WORLD"), 5, kind); };
+    const s2::OriginalSave sv = s2::parseOriginalSave(read(world), read(sib("CNTRL")), read(sib("TRANS")));
+    std::ostringstream o;
+    o << "time " << sv.control.time << "\n";
+    auto dump = [&](const char* name, const s2::OriginalTransport::Table& t) {
+        o << name << " (" << t.recordSize << " bytes):\n";
+        for (const auto& [i, r] : t.records) {
+            if (r.size() >= 2 && r[0] == 0xFF && r[1] == 0xFF) continue;  // unused
+            o << "  #" << i << ":";
+            for (std::size_t k = 0; k < r.size(); ++k)
+                if (r[k]) o << " +" << k << "=" << std::hex << int(r[k]) << std::dec;
+            o << "\n";
+        }
+    };
+    dump("harbours", sv.transport.harbours);
+    dump("routes", sv.transport.routes);
+    dump("fights", sv.transport.fights);
+    dump("ships", sv.transport.ships);
+    // The ships' figures (ship +2).
+    for (const auto& [i, r] : sv.transport.ships.records) {
+        if ((r[0] & 7) == 1) continue;
+        const unsigned fig = r[2] | r[3] << 8;
+        for (const auto& [j, f] : sv.transport.figures.records)
+            if (j == fig) {
+                o << "ship " << i << " figure " << fig << ":";
+                for (std::size_t k = 0; k < f.size(); ++k) o << " " << std::hex << int(f[k]) << std::dec;
+                o << "\n";
+            }
     }
     MESSAGE(o.str());
 }
