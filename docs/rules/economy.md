@@ -102,9 +102,13 @@ when a dispatch round finds a donkey road without one.
   military building's (coins) is 40 × its zone instead, or 100 when that
   and the weight together pass 100.
 - **Every 16 steps:** each waiting request gains 1 priority (at most 100).
-  The 20 highest (of equals, the earlier) are tried, each by the cheapest
-  storehouse to reach within 250 that has the ware. A request that cannot
-  be served loses 40 (at least 0), so others get their turn.
+  The 20 highest are chosen: the first 20 fill 20 places, and each later
+  one higher than the lowest (of equals, the first) takes that one's
+  place; they are tried in the order of the places, each by the cheapest
+  storehouse to reach within 250 that has the ware. A ware request that
+  cannot be served loses 40 (at least 0), so others get their turn; a
+  request for a person (a road's carrier too) is tried at priority 40 and
+  is left at 0 when nobody can be sent.
 - Every request (wares and people) is served only from a storehouse within
   a road cost of 250.
 - **People are requested in the same table:** a building without its

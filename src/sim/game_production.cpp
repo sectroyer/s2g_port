@@ -462,13 +462,15 @@ void Game::serveRequests() {
         auto low = std::min_element(top.begin(), top.end(), [&](std::size_t a, std::size_t b) { return requests_[a].priority < requests_[b].priority; });
         if (r.priority > requests_[*low].priority) *low = i;
     }
-    std::sort(top.begin(), top.end());
+    // Served in the order of the 20 places (one replaced takes its place).
     std::vector<bool> served(requests_.size(), false);
     for (std::size_t i : top) {
         WareRequest& r = requests_[i];
+        // A request for a person (a road's carrier too) is tried at
+        // priority 40, which drops to 0 when nobody can be sent.
         if (r.road != kNone) {
             if (serveRoad(r)) served[i] = true;
-            else r.priority = static_cast<u8>(r.priority > 40 ? r.priority - 40 : 0);
+            else r.priority = 0;
             continue;
         }
         Building& b = buildings_[r.building];
@@ -478,7 +480,7 @@ void Game::serveRequests() {
         }
         if (r.person()) {
             if (servePerson(r)) served[i] = true;
-            else r.priority = static_cast<u8>(r.priority > 40 ? r.priority - 40 : 0);
+            else r.priority = 0;
             continue;
         }
         // A harbour's own request for what another island waits for: done
