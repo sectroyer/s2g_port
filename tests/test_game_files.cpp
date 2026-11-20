@@ -1227,6 +1227,28 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         MESSAGE("player " << pl << " port:" << where(ga, pl) << "\n         original:" << where(gb, pl) << "\n         start:" << where(g0, pl)
                           << "\n         military settings start" << mil(g0) << ", port" << mil(ga) << ", original" << mil(gb));
     }
+    {
+        // Gold coins: in storehouses, in military buildings, on their way; buildings with coins stopped.
+        auto coins = [](const s2::Game& g, int p) {
+            const int coin = s2::buildingType(26).input(0);  // a guardhouse's input
+            int store = 0, in = 0, coming = 0, stopped = 0, mil = 0;
+            for (const s2::Building& bl : g.buildings()) {
+                if (!bl.used || bl.player != p) continue;
+                store += bl.stock.wares[static_cast<std::size_t>(coin)];
+                if (!bl.finished || !s2::buildingType(bl.type).military()) continue;
+                ++mil;
+                for (int k = 0; k < 4; ++k)
+                    if (s2::buildingType(bl.type).input(k) == coin) in += bl.inputs[static_cast<std::size_t>(k)], coming += bl.inputsOrdered[static_cast<std::size_t>(k)];
+                stopped += bl.stopped;
+            }
+            std::ostringstream o;
+            o << store << " stored, " << in << " in, " << coming << " coming, " << stopped << " of " << mil << " stopped";
+            return o.str();
+        };
+        std::ostringstream o;
+        for (int p = 0; p < 3; ++p) o << "player " << p << " coins, port " << coins(ga, p) << " | original " << coins(gb, p) << " | start " << coins(g0, p) << "\n";
+        MESSAGE(o.str());
+    }
     if (std::getenv("S2_COMPARE_MIL")) {
         std::ostringstream m;
         for (std::size_t i = 0; i < gb.buildings().size(); ++i) {
@@ -1415,6 +1437,13 @@ TEST_CASE("game: carrying on an original save matches the original's later save"
         };
         for (int sc = 0; sc < 2; ++sc)
             for (int i = 0; i < 2; ++i) MESSAGE("statistics scale " << sc << " sample " << i << ", port:" << sample(ga, sc, i) << " | original:" << sample(gb, sc, i));
+        // Every player's gold (coins ever had) and enemies defeated.
+        const s2::Game g0(sa, 1);
+        std::ostringstream o;
+        for (int p = 0; p < 3; ++p)
+            o << "player " << p << " gold/kills, port " << ga.statistics(p).gold << "/" << ga.statistics(p).kills << " | original " << gb.statistics(p).gold << "/"
+              << gb.statistics(p).kills << " (start " << g0.statistics(p).gold << "/" << g0.statistics(p).kills << ")\n";
+        MESSAGE(o.str());
     }
     if (std::getenv("S2_COMPARE_FARMLAND")) {
         // Each farm of player 0: what lies within 2 (fields, stubble, trees,
