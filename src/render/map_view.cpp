@@ -499,29 +499,56 @@ void MapView::drawShips() {
     }
 }
 
-// A catapult's stone on its way (the game's): after the swing it flies 48
-// steps in a straight line, up to 50 pixels high in the middle.
+// A catapult's stone (the game's): after the swing it flies 48 steps in a
+// straight line from above the catapult (by the way it turns, minus 6) to
+// the target node; its shadow (map picture 3101) on that line, the stone
+// (3100) up to 50 pixels above it in the middle. Where it lands, four steps
+// of dust (3102..3105).
 void MapView::drawShots() {
     if (!shots_ || !sprites_) return;
-    const Sprite* s = sprites_->get(2250 + wareGraphic(kWareStones));
-    if (!s || !s->texture) return;
-    for (const Game::Shot& sh : *shots_) {
-        const float flight = static_cast<float>(Game::kShotFlight);
-        const float left = static_cast<float>(static_cast<double>(sh.lands) - static_cast<double>(step_));
-        if (left > flight) continue;  // still swinging
-        const float t = std::clamp(1.0f - left / flight, 0.0f, 1.0f);
-        SDL_FPoint a = nodePos(sh.from.x, sh.from.y), b = nodePos(sh.target.x, sh.target.y);
-        float dx = b.x - a.x, dy = b.y - a.y;
+    static constexpr int kStartX[6] = {-7, -7, -7, -7, -10, 3}, kStartY[6] = {-37, -36, -36, -37, -37, -37};
+    auto draw = [&](int item, SDL_FPoint at) {
+        const Sprite* s = sprites_->get(item);
+        if (!s || !s->texture) return;
+        const SDL_FPoint p = nearCamera(at);
+        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
+                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
+        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+    };
+    // The way from the catapult to the target, the shorter way round the map.
+    auto way = [&](const Game::Shot& sh, SDL_FPoint& a, float& dx, float& dy) {
+        const int dir = Game::catapultTurn(sh.from, sh.target);
+        a = nodePos(sh.from.x, sh.from.y);
+        a.x += static_cast<float>(kStartX[dir]), a.y += static_cast<float>(kStartY[dir] - 6);
+        const SDL_FPoint b = nodePos(sh.target.x, sh.target.y);
+        dx = b.x - a.x, dy = b.y - a.y;
         const float worldW = static_cast<float>(world_.width() * geom::kTriangleWidth), worldH = static_cast<float>(world_.height() * geom::kTriangleHeight);
         if (dx > worldW / 2) dx -= worldW;
         if (dx < -worldW / 2) dx += worldW;
         if (dy > worldH / 2) dy -= worldH;
         if (dy < -worldH / 2) dy += worldH;
-        const float k = 24.0f - t * flight;
-        SDL_FPoint p = nearCamera({a.x + dx * t, a.y + dy * t - (50.0f - 50.0f * k * k / 576.0f) - 20.0f});
-        SDL_FRect dst{(p.x - static_cast<float>(s->nx) - camX_) * zoom_, (p.y - static_cast<float>(s->ny) - camY_) * zoom_,
-                      static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
-        SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
+    };
+    // Stones that landed since the last picture: their dust.
+    for (const Game::Shot& old : lastShots_)
+        if (old.lands <= step_ && std::none_of(shots_->begin(), shots_->end(), [&](const Game::Shot& n) {
+                return n.lands == old.lands && n.from == old.from && n.target == old.target;
+            }))
+            landed_.push_back(old);
+    lastShots_ = *shots_;
+    std::erase_if(landed_, [&](const Game::Shot& sh) { return step_ >= sh.lands + 4 || step_ < sh.lands; });
+    for (const Game::Shot& sh : landed_) draw(3102 + static_cast<int>(step_ - sh.lands), nodePos(sh.target.x, sh.target.y));
+    for (const Game::Shot& sh : *shots_) {
+        const int flight = Game::kShotFlight;
+        const auto left = static_cast<std::int64_t>(sh.lands) - static_cast<std::int64_t>(step_);
+        if (left > flight || left <= 0) continue;  // still swinging, or down
+        const int t = flight - static_cast<int>(left);  // steps in the air
+        SDL_FPoint a;
+        float dx = 0, dy = 0;
+        way(sh, a, dx, dy);
+        const SDL_FPoint ground{a.x + dx * static_cast<float>(t) / static_cast<float>(flight), a.y + dy * static_cast<float>(t) / static_cast<float>(flight)};
+        const int k = 24 - t;
+        draw(3101, ground);
+        draw(3100, {ground.x, ground.y - static_cast<float>(50 - 50 * k * k / 576)});
     }
 }
 

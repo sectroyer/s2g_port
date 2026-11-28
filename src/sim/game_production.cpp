@@ -777,6 +777,15 @@ void Game::advanceBuildingAnimations() {
     }
 }
 
+// The direction a catapult turns to, the game's rule on the plain node
+// numbers (columns doubled, odd rows half a column on; rows doubled): within
+// the wedge of each of the six directions.
+int Game::catapultTurn(NodePos home, NodePos at) {
+    const int dx = (2 * at.x + (at.y & 1)) - (2 * home.x + (home.y & 1)), dy = 2 * (at.y - home.y);
+    if (dx >= 0) return dx >= dy ? (-dx <= dy ? 0 : 5) : 1;
+    return -dx >= dy ? (dx <= dy ? 3 : 4) : 2;
+}
+
 bool Game::startWork(u16 buildingId) {
     Building& b = buildings_[buildingId];
     const NodePos home{b.pos[0], b.pos[1]};
@@ -1242,13 +1251,7 @@ bool Game::catapultWork(u16 id) {
     --b.inputs[0];
     b.waiting = true;
     b.waitCount = 0;
-    // The direction it turns to, the game's rule on the plain node numbers
-    // (columns doubled, odd rows half a column on; rows doubled): within the
-    // wedge of each of the six directions.
-    const int dx = (2 * at.x + (at.y & 1)) - (2 * home.x + (home.y & 1)), dy = 2 * (at.y - home.y);
-    int dir;
-    if (dx >= 0) dir = dx >= dy ? (-dx <= dy ? 0 : 5) : 1;
-    else dir = -dx >= dy ? (dx <= dy ? 3 : 4) : 2;
+    const int dir = catapultTurn(home, at);
     if (animations_) {
         b.animating = true;
         b.animIndex = static_cast<u16>(3206 + 30 * dir - 1);

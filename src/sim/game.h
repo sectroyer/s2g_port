@@ -763,6 +763,9 @@ private:
     std::vector<Shot> shots_;
 public:
     static constexpr int kShotSwing = 22, kShotFlight = 48;  // steps
+    // The way a catapult at `home` turns to throw at `at` (0..5, the game's
+    // rule on the plain node numbers).
+    static int catapultTurn(NodePos home, NodePos at);
 private:
     bool catapultWork(u16 building);
     void shotLands(const Shot& s);

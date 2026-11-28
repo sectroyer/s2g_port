@@ -117,6 +117,7 @@ private:
     void drawShips();
     void drawShots();
     const std::vector<Game::Shot>* shots_ = nullptr;
+    std::vector<Game::Shot> lastShots_, landed_;  // to play the dust of those that landed
     std::array<std::unique_ptr<SpriteCache>, 6> missionSprites_;
     std::uint64_t step_ = 0;
     SDL_FPoint nearCamera(SDL_FPoint p) const;

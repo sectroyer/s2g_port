@@ -265,7 +265,11 @@ is east if dx ≥ dy and −dx ≤ dy, north-east if dx ≥ dy otherwise, else
 south-east; with dx < 0 west if −dx ≥ dy and dx ≤ dy, north-west if −dx ≥ dy
 otherwise, else south-west.
 
-*In the port*: the stone is drawn as the stones' ware picture.
+Drawing (the game's): in the air the stone's shadow (map picture 3101) on
+a straight line from 43 pixels above the catapult (a few pixels aside by the
+way it turns: x −7, −7, −7, −7, −10, 3; y −37, −36, −36, −37, −37, −37,
+then 6 up) to the target node, and the stone (3100) the height above it;
+where it lands, four steps of dust (3102..3105).
 
 ## The headquarters' reserve
 
