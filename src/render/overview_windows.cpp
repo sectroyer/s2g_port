@@ -288,6 +288,7 @@ void OptionsWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) {
     ui.button(menuAt(f, kMenuMainMenu), kMenuRed);
     centredText(ui, menuAt(f, kMenuMainMenu), gameText(texts, 211), Ui::FontSize::Normal);
     // The port's own: full screen (252) and quit (125).
+    if (!portRow_) return;
     ui.button(menuAt(f, kMenuFullscreen), kBackOptions, fullscreen_);
     centredText(ui, menuAt(f, kMenuFullscreen), gameText(texts, 252));
     ui.button(menuAt(f, kMenuQuit), kMenuRed);
@@ -318,8 +319,8 @@ std::optional<OptionsWindow::Item> OptionsWindow::click(float x, float y, float 
                 return k == 0 ? Item::MusicVolume : Item::EffectsVolume;
             }
     if (hit(menuAt(f, kMenuMainMenu), x, y)) return Item::MainMenu;
-    if (hit(menuAt(f, kMenuFullscreen), x, y)) return Item::Fullscreen;
-    if (hit(menuAt(f, kMenuQuit), x, y)) return Item::Quit;
+    if (portRow_ && hit(menuAt(f, kMenuFullscreen), x, y)) return Item::Fullscreen;
+    if (portRow_ && hit(menuAt(f, kMenuQuit), x, y)) return Item::Quit;
     return std::nullopt;
 }
 

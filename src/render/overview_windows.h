@@ -40,6 +40,9 @@ public:
     void open() { open_ = true; }
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
+    // The port's own row (full screen, quit) under the game's; not on a
+    // touch screen, where the app is always full screen and is not quit.
+    void setPortRow(bool on) { portRow_ = on; }
     void setState(bool effects, bool music, bool fullscreen, int effectsVolume, int musicVolume, int autosave) {
         effects_ = effects, music_ = music, fullscreen_ = fullscreen, effectsVolume_ = effectsVolume, musicVolume_ = musicVolume;
         autosave_ = autosave;
@@ -54,9 +57,12 @@ public:
 private:
     // The game menu (title 155) is 244 x 434; below it the port's own:
     // autosave, full screen and quit.
-    static constexpr float kW = 244, kH = 434 + 30;
-    SDL_FRect frame(float sw, float sh) const { return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - kH) / 2), kW, kH}); }
-    bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false;
+    static constexpr float kW = 244, kH = 434, kPortRow = 30;
+    SDL_FRect frame(float sw, float sh) const {
+        const float h = kH + (portRow_ ? kPortRow : 0);
+        return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
+    }
+    bool open_ = false, effects_ = true, music_ = true, fullscreen_ = false, portRow_ = true;
     int effectsVolume_ = 100, musicVolume_ = 100, clickedVolume_ = 100, autosave_ = 0;
 };
 

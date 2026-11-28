@@ -241,6 +241,7 @@ struct Options {
     std::optional<fs::path> originalSave;  // WORLDNNN.DAT of a game saved by the original game
     float zoom = 0;  // 0 = pick from display density
     std::optional<std::pair<int, int>> center;
+    std::optional<std::pair<int, int>> windowSize;  // the window in points (e.g. an iPad's 1024x768)
     std::optional<std::string> screenshot;
     std::optional<std::string> writeIcon;
     bool touchUi = false;  // the interface as on a touch screen (always so on iOS)
@@ -367,6 +368,11 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         if (a == "--game-dir") o.gameDir = *v;
         else if (a == "--map") o.map = *v;
         else if (a == "--zoom") o.zoom = std::stof(*v);
+        else if (a == "--window-size") {
+            int w = 0, h = 0;
+            if (std::sscanf(v->c_str(), "%dx%d", &w, &h) != 2 || w < 320 || h < 240) return std::nullopt;
+            o.windowSize = std::pair{w, h};
+        }
         else if (a == "--pointer") {  // the pointer for a screenshot, in UI pixels
             float x = 0, y = 0;
             if (std::sscanf(v->c_str(), "%f,%f", &x, &y) == 2) o.pointer = SDL_FPoint{x, y};
@@ -512,7 +518,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
     if (!opts) {
         std::fprintf(stderr,
-                     "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] "
+                     "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] [--window-size WxH] "
                      "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai] [--touch-ui] [--editor]\n");
         return SDL_APP_FAILURE;
     }
@@ -654,7 +660,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     app->baseTitle = title;
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (app->screenshotPath) flags |= SDL_WINDOW_HIDDEN;
-    if (!SDL_CreateWindowAndRenderer(title.c_str(), kDefaultWindowW, kDefaultWindowH, flags, &app->window,
+    const int winW = opts->windowSize ? opts->windowSize->first : kDefaultWindowW;
+    const int winH = opts->windowSize ? opts->windowSize->second : kDefaultWindowH;
+    if (!SDL_CreateWindowAndRenderer(title.c_str(), winW, winH, flags, &app->window,
                                      &app->renderer))
         return fail("window creation failed: %s", SDL_GetError());
     SDL_SetRenderVSync(app->renderer, 1);
@@ -786,6 +794,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->touchUi = 1.5f;
         app->ui->setTouch(true);
         app->menu.setZoom(2 / app->touchUi);
+        app->options.setPortRow(false);
     }
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : app->touchUi * SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);

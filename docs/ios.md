@@ -195,7 +195,10 @@ Apple ID allows a few devices and 3 apps at a time.
   choose the stop button.
 - Windows are drawn half as large again as on a computer and the bar at the
   bottom twice as large; tooltips appear above the button touched.
-- The same layout on a Mac, to try it out: `s2g --touch-ui`.
+- The options window has no full-screen and quit buttons there (the app is
+  always full screen), so it fits above the bar.
+- The same layout on a Mac, to try it out: `s2g --touch-ui`, at an iPad's
+  size with `--window-size 1024x768` (every window was checked so).
 
 ## 11. After 7 days
 
