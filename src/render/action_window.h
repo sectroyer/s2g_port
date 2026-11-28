@@ -38,7 +38,7 @@ public:
 
     // The display options' choices, which the window cannot do itself: the
     // last one clicked (once).
-    enum class Display { None, Observe, Names, Home, BuildRoad, FinishRoad, StopRoad };
+    enum class Display { None, Observe, Names, Home, BuildRoad, BuildWaterWay, FinishRoad, StopRoad };
     Display takeDisplay() { Display d = display_; display_ = Display::None; return d; }
     NodePos node() const { return node_; }
 
@@ -50,12 +50,13 @@ private:
     enum class Size { Hut, House, Castle, Mine };
     struct Choice {
         int type;  // building type; -1 erect the flag, -2 dig up the road, -3 observe, -4 names, -5 home;
-                   // the flag's: -20 build a road, -21 remove it, -22 geologist, -23 scout;
+                   // the flag's: -20 build a road, -21 remove it, -22 geologist, -23 scout, -24 a water way;
                    // building a road: -30 erect a flag at its end, -31 stop
         SDL_FRect r;
     };
     void layout();
     void keepOnScreen();
+    bool shore_ = false;  // water next to the node: a landing flag instead of a flag
     void moveBy(float dx, float dy);
     float movedX_ = 0, movedY_ = 0;  // how much of the title bar's drag is applied
     SDL_FRect tabRect(int i) const { return {frame_.x + 10 + 36 * static_cast<float>(i), frame_.y + 20, 36, 45}; }

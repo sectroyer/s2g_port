@@ -16,6 +16,7 @@
 #include "sim/game.h"
 #include "sim/build_quality.h"
 #include "sim/classic_ai.h"
+#include "sim/road_plan.h"
 #include "sim/roads.h"
 
 #include <cstdlib>
@@ -614,6 +615,61 @@ TEST_CASE("game: the introduction video decodes") {
     }
     CHECK(n == v.frames());
     MESSAGE(n << " frames, " << audio << " audio bytes (" << v.audioRate() << " Hz, " << v.audioChannels() << " ch, " << v.audioBits() << " bit)");
+}
+
+TEST_CASE("game: a water way between two landing flags") {
+    REQUIRE_GAME_DIR(vfs);
+    MapFile m = parseMap(vfs->read("DATA/MAPS/MISS203.WLD"));
+    Game g(m, 5);
+    const World& w = g.world();
+    // A harbour at its site (8,36), on the coast: land by the water.
+    REQUIRE(g.addBuildingForTesting(0, {8, 36}, 23, true));
+    g.tick();
+    // Two shore nodes of the player's land (water next to them, a flag may
+    // stand) that a water way joins, laid out as the app does.
+    auto shoreFlag = [&](NodePos p) {
+        return w.owner(p) == 0 && !w.borderNode(p) && flagAllowed(w, p) && !g.network().flagAt(p) && waterNextTo(w, p);
+    };
+    std::vector<NodePos> shore;
+    int wet = 0, own = 0;
+    for (int y = 0; y < w.height(); ++y)
+        for (int x = 0; x < w.width(); ++x) {
+            wet += waterNextTo(w, {x, y}), own += w.owner({x, y}) == 0;
+            if (shoreFlag({x, y})) shore.push_back({x, y});
+        }
+    MESSAGE(wet << " nodes with water next to them, " << own << " of the player's, " << shore.size() << " shore flag places");
+    REQUIRE(shore.size() >= 2);
+    std::optional<std::pair<NodePos, NodePos>> pair;
+    for (std::size_t i = 0; i < shore.size() && !pair; ++i)
+        for (std::size_t j = 0; j < shore.size() && !pair; ++j) {
+            if (w.distance(shore[i], shore[j]) < 4) continue;
+            auto route = findRoadRoute(w, shore[i], shore[j], RoadType::Sea);
+            if (!route) continue;
+            bool own = true, water = false;
+            NodePos p = shore[i];
+            for (Dir d : *route) {
+                p = w.neighbour(p, d);
+                own &= w.owner(p) == 0 && !w.borderNode(p);
+                water |= (terrainMaskAround(w, p) & terrain_mask::kAllWater) != 0;
+            }
+            if (own && water) pair = std::pair{shore[i], shore[j]};
+        }
+    REQUIRE(pair);
+    g.submit(cmd::PlaceFlag{0, pair->first});
+    g.submit(cmd::PlaceFlag{0, pair->second});
+    g.tick();
+    REQUIRE(g.network().flagAt(pair->first));
+    REQUIRE(g.network().flagAt(pair->second));
+    RoadPlan plan(w, g.network(), 0, pair->first, RoadType::Sea);
+    REQUIRE(plan.extendTo(pair->second));
+    REQUIRE(plan.endsOnFlag());
+    g.submit(cmd::BuildRoad{0, plan.start(), plan.end(), plan.type(), plan.steps()});
+    g.tick();
+    bool sea = false;
+    for (std::size_t r = 0; r < g.network().roadCount(); ++r)
+        if (const Road* rd = g.network().road(static_cast<u16>(r))) sea |= rd->type == RoadType::Sea;
+    MESSAGE("water way from " << pair->first.x << "," << pair->first.y << " to " << pair->second.x << "," << pair->second.y << ", " << plan.steps().size() << " steps");
+    CHECK(sea);
 }
 
 TEST_CASE("game: a ship brings a builder and materials to another island") {

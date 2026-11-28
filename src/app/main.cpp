@@ -32,6 +32,7 @@
 #include "formats/text.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
+#include "sim/build_quality.h"
 #include "sim/game.h"
 #include "sim/road_plan.h"
 #include "sim/ai.h"
@@ -257,6 +258,7 @@ struct Options {
     bool computerAll = false;  // player 0 is played by the computer too
     bool openAction = false;   // open the action window next to the headquarters (for screenshots)
     bool openActionFlag = false;  // ... on the headquarters' flag
+    int openActionShore = 0;      // ... at the player's first node with water next to it (2: a flag put there)
     bool openInfo = false;     // open a building's window (for screenshots)
     bool campaign = false;     // start with the campaign window
     int campaignStart = -1;    // start mission N the way the campaign window does
@@ -350,6 +352,8 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         if (a == "--open-action") {
             o.openAction = true;
             if (i + 1 < argc && std::string(argv[i + 1]) == "flag") o.openActionFlag = true, ++i;
+            else if (i + 1 < argc && std::string(argv[i + 1]) == "shore") o.openActionShore = 1, ++i;
+            else if (i + 1 < argc && std::string(argv[i + 1]) == "shore-flag") o.openActionShore = 2, ++i;
             continue;
         }
         if (a == "--computer") {
@@ -831,6 +835,22 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         const float ax = opts->pointer ? opts->pointer->x : 40, ay = opts->pointer ? opts->pointer->y : 40;
         for (const auto& h : app->game->headquarters())
             if (h.player == 0) hq = h.pos;
+        if (opts->openActionShore) {
+            s2::Game& g = *app->game;
+            const s2::World& w = g.world();
+            for (int y = 0; y < w.height() && !app->action.isOpen(); ++y)
+                for (int x = 0; x < w.width() && !app->action.isOpen(); ++x) {
+                    const s2::NodePos n{x, y};
+                    if (w.owner(n) != 0 || w.borderNode(n) || !s2::flagAllowed(w, n) || g.network().flagAt(n) || !s2::waterNextTo(w, n)) continue;
+                    if (opts->openActionShore == 2) {
+                        g.submit(s2::cmd::PlaceFlag{0, n});
+                        g.tick();
+                        if (!g.network().flagAt(n)) continue;
+                    }
+                    app->action.open(g, 0, n, ax, ay);
+                    app->view->centerScreenOn(static_cast<float>(x), static_cast<float>(y), 1280, 800);
+                }
+        }
         if (opts->openActionFlag)
             for (const s2::Building& b : app->game->buildings())
                 if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters && app->game->network().flag(b.flag))
@@ -2267,6 +2287,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     }
                     case s2::ActionWindow::Display::BuildRoad:
                         app->roadPlan.emplace(app->game->world(), app->game->network(), 0, app->action.node());
+                        break;
+                    case s2::ActionWindow::Display::BuildWaterWay:  // a road over the water, for boats
+                        app->roadPlan.emplace(app->game->world(), app->game->network(), 0, app->action.node(), s2::RoadType::Sea);
                         break;
                     case s2::ActionWindow::Display::FinishRoad:  // a flag at the end: the road is built
                         if (app->roadPlan && !app->roadPlan->empty()) {

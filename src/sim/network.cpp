@@ -194,8 +194,11 @@ RoadError RoadNetwork::buildAlong(u16 startFlag, const std::vector<Dir>& steps, 
         if (std::find(seen.begin(), seen.end(), p) != seen.end()) return RoadError::Invalid;
         seen.push_back(p);
         if (i + 1 == steps.size()) break;
-        // Intermediate nodes: passable, no road, no flag or building.
-        if (!roadMayPass(world_, p)) return RoadError::Invalid;
+        // Intermediate nodes: passable, no road, no flag or building; on a
+        // water way, open water without a road (as its route search).
+        const bool may = type == RoadType::Sea ? (terrainMaskAround(world_, p) & terrain_mask::kAllWater) && world_.roads(p) == 0 && !isFlagOrBuildingAt(world_, p)
+                                               : roadMayPass(world_, p);
+        if (!may) return RoadError::Invalid;
     }
     auto end = flagAt(p);
     if (!end) {

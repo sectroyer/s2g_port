@@ -26,6 +26,9 @@ constexpr u32 kAllPlainLand = 0x100000, kAnyNoShipWater = 0x200000;
 u32 terrainMaskAround(const World& w, NodePos p);
 // The same from the six terrain bytes (in World::trianglesAround's order).
 u32 terrainMaskOf(const std::array<u8, 6>& triangles);
+// Water next to the node (the game's test for landing flags and water
+// ways): two neighbouring triangles around it are both water.
+bool waterNextTo(const World& w, NodePos p);
 
 // Flags and buildings occupy the object layer as 0x8000 | id (class 0x80..0xBF).
 constexpr u16 kObjectFlagOrBuilding = 0x8000;

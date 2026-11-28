@@ -76,6 +76,14 @@ u32 terrainMaskOf(const std::array<u8, 6>& triangles) {
     return any | all;
 }
 
+bool waterNextTo(const World& w, NodePos p) {
+    const std::array<u8, 6> t = w.trianglesAround(p);
+    auto water = [](u8 tri) { return terrainInfo(tri).group == 7; };
+    for (std::size_t i = 0; i < t.size(); ++i)
+        if (water(t[i]) && water(t[(i + 1) % t.size()])) return true;
+    return false;
+}
+
 void updateBuildQuality(World& w, NodePos p) {
     u8 status = static_cast<u8>((w.quality(p) & kQualityPreserved) | 0x78);
     w.setQuality(p, status);

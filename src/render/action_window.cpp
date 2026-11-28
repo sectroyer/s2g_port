@@ -21,6 +21,8 @@ constexpr int kRoadButton = 65, kRemoveFlagButton = 118, kGeologistButton = 20, 
 constexpr int kTipFlagNode = 234, kTipBuildRoad = 246, kTipGeologist = 254, kTipScout = 255;
 // Building a road: erect a flag (io052), stop building the road (io092).
 constexpr int kStopRoadButton = 110, kTipStopRoad = 259;
+// Next to water: a landing flag (io076) instead of a flag, and a flag's water way (io077).
+constexpr int kLandingFlagButton = 94, kTipLandingFlag = 245, kWaterWayButton = 95, kTipWaterWay = 248;
 // The attack: its tab, less, more, strong, weak, the quick counts (204..207), attack.
 constexpr int kTabAttack = 25, kIconLess = 139, kIconMore = 138, kIconStrong = 30, kIconWeak = 31, kIconCount = 204, kIconAttack = 25;
 constexpr int kBackRed = 2, kBackRed2 = 8;  // attack; strong and weak
@@ -80,6 +82,7 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
     if (!sizes_.empty()) tabs_.push_back(Tab::Build);
     // A flag on an empty node, or on a geologist's sign (it gives way, as in the game).
     const u16 here = w.object(node);
+    shore_ = waterNextTo(w, node);
     if (!game.network().flagAt(node) && flagAllowed(w, node) && (here == 0 || (here & 0xFC00) == 0xD800)) tabs_.push_back(Tab::Flag);
     // The player's flag: a road from it; remove it, unless it is the
     // headquarters'; a geologist or a scout, unless at a finished storehouse.
@@ -89,6 +92,7 @@ void ActionWindow::open(const Game& game, int player, NodePos node, float x, flo
         for (const Building& b : game.buildings())
             if (b.used && b.flag == *f) at = &b;
         flagChoices_.push_back(-20);
+        if (waterNextTo(w, node)) flagChoices_.push_back(-24);
         if (!at || at->type != kBuildingHeadquarters) flagChoices_.push_back(-21);
         if (!at || buildingType(at->type).category() != 2 || !at->finished) flagChoices_.push_back(-22), flagChoices_.push_back(-23);
         tabs_.push_back(Tab::FlagNode);
@@ -119,6 +123,7 @@ void ActionWindow::openRoadEnd(const Game& game, int player, NodePos end, float 
     node_ = end, player_ = player;
     flagChoices_.clear();
     const World& w = game.world();
+    shore_ = waterNextTo(w, end);
     if (w.owner(end) == player && flagAllowed(w, end)) flagChoices_.push_back(-30);
     flagChoices_.push_back(-31);
     tabs_ = {Tab::RoadEnd};
@@ -239,8 +244,8 @@ std::optional<Command> ActionWindow::click(float x, float y, bool* inside) {
     close();
     if (type == -1) return Command{cmd::PlaceFlag{player_, node_}};
     if (type == -2) return Command{cmd::RemoveRoad{player_, node_}};
-    if (type == -20) {
-        display_ = Display::BuildRoad;
+    if (type == -20 || type == -24) {
+        display_ = type == -20 ? Display::BuildRoad : Display::BuildWaterWay;
         return std::nullopt;
     }
     if (type == -30 || type == -31) {
@@ -321,9 +326,10 @@ void ActionWindow::draw(Ui& ui, int nation, const TextArchive* names, const Text
             [&](std::size_t i) { return textOf(texts, static_cast<std::size_t>(kSizeTip[static_cast<std::size_t>(sizes_[i])])); });
     for (const Choice& c : choices_) {
         ui.button(c.r, kBackStone);
-        if (c.type == -1) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
+        if (c.type == -1 || c.type == -30)
+            ui.ioIcon(shore_ ? kLandingFlagButton : kFlagButton, c.r), ui.tip(c.r, textOf(texts, shore_ ? kTipLandingFlag : kTipErect));
+        else if (c.type == -24) ui.ioIcon(kWaterWayButton, c.r), ui.tip(c.r, textOf(texts, kTipWaterWay));
         else if (c.type == -2) ui.ioIcon(kCutRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipRoad));
-        else if (c.type == -30) ui.ioIcon(kFlagButton, c.r), ui.tip(c.r, textOf(texts, kTipErect));
         else if (c.type == -31) ui.ioIcon(kStopRoadButton, c.r), ui.tip(c.r, textOf(texts, kTipStopRoad));
         else if (c.type <= -20) {
             static constexpr int kIcon[4] = {kRoadButton, kRemoveFlagButton, kGeologistButton, kScoutButton};
