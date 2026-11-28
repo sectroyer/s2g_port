@@ -148,5 +148,6 @@ along the roads. From there the game's search (kind 4: radius 15, the first
 walks to off-road; every step he sees 4 nodes around him. At each place he
 looks again from the flag; with nothing unseen left in reach he walks back to
 the flag and home. He does not stop at the places: on arriving he walks on
-to the next. *In the port* computer players see everything, so their scouts
-come straight back.
+to the next. The game keeps what is seen only for players 0 and 1; to
+every other player all nodes count as seen, so their scouts (the computer
+players') come straight back, in the port too.
