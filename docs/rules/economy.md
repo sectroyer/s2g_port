@@ -115,8 +115,12 @@ when a dispatch round finds a donkey road without one.
   worker asks for one (priority 50); the request competes with the ware
   requests for the 20 places. It is served by the cheapest storehouse to
   reach that has the worker, or a helper and the job's tool.
-- A new request takes the lowest free place in the table (served ones free
-  theirs), so of equal priorities the one in the lower place is tried first.
+- A new request takes the lowest free place in the table, so of equal
+  priorities the one in the lower place is tried first. The game keeps a
+  request for a person in its place (as served) until he arrives. *In the
+  port* a served request frees its place at once: keeping it until the
+  next round after his arrival put the computer players further from the
+  original's saves.
 - **Roads ask the same way** for a helper to carry (and a donkey road for a
   donkey), priority 70.
 - **Sites ask the same way** for their builder, priority 50 (once per
