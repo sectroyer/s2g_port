@@ -137,6 +137,9 @@ public:
     std::size_t size() const { return letters_.size(); }
     bool unread() const { return unread_; }
     void clear() { letters_.clear(), unread_ = false, at_ = 0; }
+    // All letters, oldest first (kept with a saved game), and put back.
+    const std::vector<Letter>& letters() const { return letters_; }
+    void restore(std::vector<Letter> letters) { letters_ = std::move(letters), unread_ = false, at_ = 0; }
     // `mission`: a campaign mission (the "Mission" button is there).
     void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, int nation, bool mission, float sw, float sh);
     // What a click asks for beyond the window itself.

@@ -71,6 +71,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 
 namespace fs = s2::fs;
@@ -1415,6 +1416,18 @@ bool saveGameTo(App& app, const std::string& path) {
         SDL_WriteIO(m, info.data(), info.size());
         SDL_CloseIO(m);
     }
+    // The letters in the post (the game keeps them with a saved game too):
+    // one a line, kind, player, ship, x, y, building type, time.
+    if (SDL_IOStream* m = SDL_IOFromFile((path + ".post").c_str(), "wb")) {
+        for (const s2::PostWindow::Letter& l : app.post.letters()) {
+            const s2::Game::Notice& n = l.notice;
+            char line[128];
+            const int len = std::snprintf(line, sizeof line, "%d %d %d %d %d %d %llu\n", static_cast<int>(n.kind), n.player, n.ship, n.pos.x, n.pos.y, n.buildingType,
+                                          static_cast<unsigned long long>(l.tick));
+            SDL_WriteIO(m, line, static_cast<std::size_t>(len));
+        }
+        SDL_CloseIO(m);
+    }
     s2::Bytes data = app.game->save();
     SDL_IOStream* f = SDL_IOFromFile(path.c_str(), "wb");
     if (!f) return false;
@@ -1435,6 +1448,19 @@ bool loadGameFrom(App& app, const std::string& path) {
     try {
         app.game->load(s2::ByteSpan(static_cast<const s2::u8*>(data), size));
         app.post.clear();
+        // The letters kept with it (none with saves of older versions).
+        std::size_t postSize = 0;
+        if (void* m = SDL_LoadFile((path + ".post").c_str(), &postSize)) {
+            std::vector<s2::PostWindow::Letter> letters;
+            std::istringstream in(std::string(static_cast<const char*>(m), postSize));
+            SDL_free(m);
+            int kind = 0, player = 0, ship = 0, x = 0, y = 0, type = 0;
+            unsigned long long tick = 0;
+            while (in >> kind >> player >> ship >> x >> y >> type >> tick)
+                if (kind >= 0 && kind <= s2::Game::Notice::UnderAttack && tick <= app.game->currentTick())
+                    letters.push_back({{player, static_cast<s2::Game::Notice::Kind>(kind), ship, {x, y}, type}, tick});
+            app.post.restore(std::move(letters));
+        }
         app.savedAt = app.game->currentTick();
         app.reminded30 = app.reminded60 = false;
     } catch (const std::exception& e) {

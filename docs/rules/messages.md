@@ -45,5 +45,6 @@ The post office window (title 179, 252 × 284; positions from its top-left):
 | go to (a letter about a place) | (189, 240) | io089 | 460 |
 | to save (a save reminder) | (165, 240) | io156 | 485: the save window |
 
-*In the port*: the letters are kept by the app, not in saved games, and
+*In the port*: the letters are kept with a saved game in a file of their
+own next to it (`.post`, see [../formats/savegame.md](../formats/savegame.md)), and
 are also printed to the terminal; all kinds the port has events for are sent.
