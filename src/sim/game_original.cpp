@@ -271,6 +271,20 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             if (auto fl = flagOf.find(word2(r, 0)); fl != flagOf.end()) waitingFor.insert({fl->second, r[5]});
     // The workers the save's requests wait for (kind 2, a building's own
     // worker): asked for again, in the save's order, with their priority.
+    // Builders the save's sites ask for (kind 2, +4 = 2): asked for again in
+    // the same slots.
+    {
+        for (const auto& [i, r] : t.requests.records) {
+            if (r.size() < 12 || r[3] != 2 || r[4] != 2 || r[5] != kJobBuilder) continue;
+            auto fl = flagOf.find(word2(r, 0));
+            if (fl == flagOf.end()) continue;
+            const Flag* f = network_.flag(fl->second);
+            const u16 o = f ? world_.object(world_.neighbour(f->pos, Dir::NorthWest)) : 0;
+            if ((o & 0xC000) != kObjectBuilding || (o & 0x3FFF) >= buildings_.size()) continue;
+            const Building& b = buildings_[o & 0x3FFF];
+            if (b.used && !b.finished && b.builder == kNone && !b.builderPresent) addPersonRequest(static_cast<u16>(o & 0x3FFF), kJobBuilder, r[2], i);
+        }
+    }
     for (const auto& [i, r] : t.requests.records) {
         if (r.size() < 12 || r[3] != 2 || r[4] != 0) continue;
         auto fl = flagOf.find(word2(r, 0));

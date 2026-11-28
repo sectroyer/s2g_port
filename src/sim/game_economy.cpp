@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Wares, carriers and construction. See docs/rules/economy.md.
 #include "sim/game.h"
+#include <cstdlib>
 
 #include "core/exe_tables.h"
 
@@ -428,16 +429,17 @@ void Game::dispatch() {
             if (r->type == RoadType::Donkey && r->donkey == kNone && !r->donkeyOnTheWay && !askedDonkey[i]) addRoadRequest(static_cast<u16>(i), 29);
         }
     }
-    // Sites without a builder get one, in building order, as soon as a
-    // storehouse has one (or a helper and a hammer).
-    // (The game asks for builders in its request table too; served that way,
-    // chapter I's woodcutters came out further from the original's.)
-    for (std::size_t si = 0; si < buildings_.size(); ++si) {
-        Building& site = buildings_[si];
-        if (!site.used || site.finished || site.builder != kNone) continue;
-        WareRequest r{static_cast<u16>(si), 0, 50};
-        r.job = kJobBuilder;
-        serveBuilder(r);
+    // Sites without a builder ask for one in the request table (priority 50,
+    // once), as the game does; the request round sends him from the nearest
+    // storehouse with one (or a helper and a hammer).
+    {
+        std::vector<bool> asked(buildings_.size(), false);
+        for (const WareRequest& r : requests_)
+            if (r.used && r.person() && r.job == kJobBuilder && r.building < asked.size()) asked[r.building] = true;
+        for (std::size_t si = 0; si < buildings_.size(); ++si) {
+            const Building& site = buildings_[si];
+            if (site.used && !site.finished && site.builder == kNone && !site.builderPresent && !asked[si]) addPersonRequest(static_cast<u16>(si), kJobBuilder, 50);
+        }
     }
     requestWorkers();
     requestSoldiers();
