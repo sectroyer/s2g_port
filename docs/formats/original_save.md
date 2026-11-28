@@ -181,7 +181,7 @@ Figure (18 bytes):
 
 | offset | meaning |
 |---|---|
-| +0 | owner (bits 0–2, 7 none: animals), class (bits 3–5; 1 = on the roads), bit 6 walking |
+| +0 | owner (bits 0–2, 7 none: animals), class (bits 3–5: 1 on the roads, 2 on the roads to the building whose request it serves, 3 lost, 4 off-road, 7 stepping into a building), bit 6 walking |
 | +1 | job (0xFF a carrier, 22–26 the soldier ranks) |
 | +2, +4 | the node x, y; or 0xFFFF and the next figure on the same node (the last of a node's figures holds the node) |
 | +12 | its road |
@@ -366,9 +366,14 @@ carries the game on (`s2g --original-save PATH/WORLDNNN.DAT`):
 - ships lie or sail where their figures are, with their task, cargo,
   number, harbour or target and an expedition's ways; a ship under way
   plans its way to the same place again; the players' ship counts go on;
-- other figures under way (workers out, soldiers in the field, geologists,
-  scouts), requests, windows and the computer players' state
-  are not carried over yet.
+- a figure stepping into a building (class 7; the game counts him there
+  only once he is in): a soldier goes into his own occupied military
+  building, anyone else into a storehouse;
+- the requests for workers and soldiers keep their slots; the computer
+  players' plans go on (above);
+- other figures under way (workers out at work, who are home again in
+  their buildings; soldiers in attacks and fights, geologists, scouts) and
+  the windows are not carried over yet.
 
 The port's own saved games are a different format: see
 [savegame.md](savegame.md).

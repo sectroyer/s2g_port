@@ -341,6 +341,26 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
             continue;
         }
+        if (cls == 7) {
+            // Stepping into a building (the game counts him there when he is
+            // in): a soldier into his own occupied military building (a first
+            // one, who would occupy it, is asked for again), anyone else into
+            // a storehouse, as below.
+            if (job >= kJobTypes) continue;
+            if (job >= kJobPrivate && job <= kJobGeneral)
+                if (auto at = nodeOf(&rec)) {
+                    const u16 o = world_.object(*at);
+                    if ((o & 0xC000) == kObjectBuilding && (o & 0x3FFF) < buildings_.size()) {
+                        Building& b = buildings_[o & 0x3FFF];
+                        if (b.used && b.finished && b.occupied && b.player == owner && buildingType(b.type).military()) {
+                            ++b.soldiers[static_cast<std::size_t>(job - kJobPrivate)];
+                            continue;
+                        }
+                    }
+                }
+            if (Building* store = storehouseOf(owner)) ++store->stock.people[static_cast<std::size_t>(job)];
+            continue;
+        }
         if (cls != 1) continue;
         const u16 ware = word2(rec, 14);
         if (ware != 0xFFFF) {
