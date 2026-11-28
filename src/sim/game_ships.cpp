@@ -7,6 +7,7 @@
 #include "sim/roads.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace s2 {
 
@@ -497,31 +498,56 @@ void Game::fillExpeditions() {
     }
 }
 
-// The ways of an expedition ship: the nearest harbour site in each of six
-// sectors (rings 3..129 around the ship; side k of a ring is sector k) that
-// is nobody's and lies at the ship's sea. Per sector the node next to the
-// site the ship sails to.
+// The ways of an expedition ship, as the game walks them: one cursor goes
+// round rings 3..129 around the ship (each started one step north-west of the
+// last), side k of a ring being way k. Each node is looked at before the step
+// along the side. A harbour site that is nobody's, takes a castle and has a
+// node of the ship's sea on its ring 2 (the first found going round, on side
+// m) makes the site's neighbour that way (m + 4) the way's target; a later
+// site on the same side replaces it, and a way with a target is passed over
+// on later rings. After a find the cursor is left one step beside the site
+// (towards m + 4, then m + 3), which shifts what comes after, as in the game.
+// Nodes across the map's edge are not looked at.
 std::array<std::optional<NodePos>, 6> Game::expeditionSites(const Ship& s) const {
     std::array<std::optional<NodePos>, 6> found{};
-    const int maxRing = std::min(129, std::max(world_.width(), world_.height()) / 2);
-    NodePos p = world_.neighbour(world_.neighbour(s.pos, Dir::NorthWest), Dir::NorthWest);
-    for (int r = 3; r <= maxRing; ++r) {
-        p = world_.neighbour(p, Dir::NorthWest);
-        for (int k = 0; k < kDirections; ++k)
-            for (int i = 0; i < r; ++i) {
-                p = world_.neighbour(p, static_cast<Dir>(k));
-                const auto ku = static_cast<std::size_t>(k);
-                if (found[ku] || !harbourSite(p) || world_.owner(p) != 7 || qualityOf(world_.quality(p)) != BuildQuality::Castle) continue;
-                // A node of the ship's sea on ring 2 around the site, on side m:
-                // the ship sails to the site's neighbour that way.
-                NodePos c = world_.neighbour(world_.neighbour(p, Dir::NorthWest), Dir::NorthWest);
-                for (int m = 0; m < kDirections && !found[ku]; ++m)
-                    for (int step = 0; step < 2 && !found[ku]; ++step) {
-                        if (seaAt(c) == s.sea) found[ku] = world_.neighbour(p, static_cast<Dir>((m + 4) % 6));
-                        c = world_.neighbour(c, static_cast<Dir>(m));
-                    }
+    // The game's cursor wraps round the map but notes each crossing of an
+    // edge (x and y apart); while it is across an edge it looks at nothing.
+    NodePos c = s.pos;
+    bool acrossX = false, acrossY = false;
+    auto step = [&](int d) {
+        const NodePos q = world_.neighbour(c, static_cast<Dir>(d % kDirections));
+        if (std::abs(q.x - c.x) > 1) acrossX = !acrossX;
+        if (std::abs(q.y - c.y) > 1) acrossY = !acrossY;
+        c = q;
+    };
+    step(4), step(4);
+    for (int r = 3; r < 130; ++r) {
+        step(4);
+        for (int k = 0; k < kDirections; ++k) {
+            const auto ku = static_cast<std::size_t>(k);
+            if (found[ku]) {
+                for (int i = 0; i < r; ++i) step(k);
+                continue;
             }
-        if (std::all_of(found.begin(), found.end(), [](const auto& f) { return f.has_value(); })) break;
+            for (int i = 0; i < r; ++i) {
+                if (!acrossX && !acrossY && harbourSite(c) && qualityOf(world_.quality(c)) == BuildQuality::Castle && world_.owner(c) == 7) {
+                    step(4), step(4);
+                    int side = -1;
+                    for (int m = 0; m < kDirections; ++m)
+                        for (int n = 0; n < 2; ++n) {
+                            if (side < 0 && seaAt(c) == s.sea) side = m;
+                            step(m);
+                        }
+                    step(1), step(1);
+                    if (side >= 0) {
+                        step(side + 4);
+                        found[ku] = c;
+                        step(side + 3);
+                    }
+                }
+                step(k);
+            }
+        }
     }
     return found;
 }

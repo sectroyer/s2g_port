@@ -91,12 +91,18 @@ window, ships:
   **expedition ship** (text 490). With no harbour site in
   any direction the expedition is called off and its things go back into the
   stock.
-- **Ways**: around the ship, rings 3..129, the side of a ring walked in
-  direction k is sector k (0 north, then clockwise). In each sector the first
-  harbour site that is nobody's, has castle quality and has a node of the
-  ship's sea within its ring 2 is that way's target; the ship sails to the
-  site's neighbour on the sea side. (The game's cursor drifts a little after
-  each find, which shifts later candidates; the port does not copy that.)
+- **Ways**: one cursor goes round the rings 3..129 around the ship (each
+  ring started one step north-west of the last). The cursor wraps round the
+  map, but while it is across an edge (in x or in y) it looks at nothing,
+  so no way leads across the map's edge. The side of
+  a ring walked in direction k is way k. Each node is looked at before the
+  step along the side. A harbour site that is nobody's, has castle quality
+  and has a node of the ship's sea on its ring 2 (the first going round, on
+  side m) gives the way a target: the site's neighbour towards m + 4, where
+  the ship sails. A later site on the same side of the same ring replaces
+  it; on later rings a way with a target is passed over. After a find the
+  cursor is left beside the site (one step towards m + 4, then one towards
+  m + 3), which shifts the nodes looked at after it, as in the game.
 - On arrival players 0 and 1 see 6 nodes around it (text 491) and the ways are
   looked for again. If the ship lies on nobody's land next to a free harbour
   site, a **colony** may be founded: the site and its neighbours become the

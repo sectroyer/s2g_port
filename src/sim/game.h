@@ -484,6 +484,8 @@ public:
     bool harbourSite(NodePos p) const;
     // An expedition ship's options: a harbour site lies that way (0..5).
     std::array<bool, 6> expeditionWays(const Ship& s) const;
+    // The ways' targets as the game's search finds them from where the ship lies.
+    std::array<std::optional<NodePos>, 6> expeditionSites(const Ship& s) const;
     bool expeditionCanFound(const Ship& s) const;
 
     // Job requests (builders, workers, donkeys) are handled every 16 steps.
@@ -740,7 +742,6 @@ private:
     void shipArrived(std::size_t ship);
     void prepareExpedition(const cmd::PrepareExpedition& c);
     void fillExpeditions();
-    std::array<std::optional<NodePos>, 6> expeditionSites(const Ship& s) const;
     bool startExpedition(std::size_t ship);
     void expeditionArrived(std::size_t ship);
     void steerShip(const cmd::ShipCommand& c);

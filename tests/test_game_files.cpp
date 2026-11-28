@@ -760,6 +760,24 @@ TEST_CASE("game: ships and harbours of an original save sail on" * doctest::test
         CHECK(g.ships()[0].pos == s2::NodePos{14, 100});
         CHECK(g.ships()[0].canFound);
     }
+    SUBCASE("an expedition's ways are the game's") {
+        // Expedition ships lying still, waiting for orders: the ways the game
+        // found (saved) and the port's search there.
+        for (auto [folder, slot] : {std::pair{"sea-early-903", "903"}, {"sea-904", "904"}, {"sea-905", "905"}}) {
+            s2::Game g(load(folder, slot), 1);
+            REQUIRE(!g.ships().empty());
+            const s2::Ship& s = g.ships()[0];
+            REQUIRE(s.mode == s2::Ship::Mode::Expedition);
+            REQUIRE(!s.sailing);
+            const auto sites = g.expeditionSites(s);
+            std::ostringstream o;
+            for (std::size_t k = 0; k < 6; ++k) o << s.sectors[k] << sites[k].has_value() << " ";
+            MESSAGE(std::string(folder) << " ways saved/port: " << o.str());
+            for (std::size_t k = 0; k < 6; ++k) CHECK(s.sectors[k] == sites[k].has_value());
+            // From the harbour (903) the expedition sailed to 14,100 (904): one of the ways.
+            if (std::string(slot) == "903") CHECK(std::any_of(sites.begin(), sites.end(), [](const auto& t) { return t && *t == s2::NodePos{14, 100}; }));
+        }
+    }
     SUBCASE("two harbours, two ships") {
         s2::Game g(load("sea-905-1143", "905"), 1);
         g.setAnimations(&anims);
