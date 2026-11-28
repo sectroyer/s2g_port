@@ -872,7 +872,11 @@ bool Game::startWork(u16 buildingId) {
                 if (!animalSpecies(a.species).huntable) continue;
                 animalAt.emplace(a.pos.y * world_.width() + a.pos.x, static_cast<u16>(i));
             }
+        // Only places in the building's land region (the game's search, but
+        // for the fisher's water).
+        const u8 region = sr.work == Work::Fish ? 0xFF : landAt(home);
         std::vector<NodePos> places = spiralSearch(world_, home, sr.radius, sr.maxCount, [&](NodePos p) {
+            if (region != 0xFF && landAt(p) != region) return false;
             if (sr.work == Work::Hunt) return animalAt.count(p.y * world_.width() + p.x) > 0;
             if (sr.work == Work::Fell && !fellable(treeSpecies(world_.object(p)))) return false;
             return workValid(world_, sr.work, p, b.player);
@@ -1103,7 +1107,9 @@ void Game::hunterReady(u16 id, Figure& f, Building& b) {
             return;
         }
         // Where the animal was: one within 2 of him?
-        auto near = spiralSearch(world_, f.pos, 2, 1, [&](NodePos p) { return huntableAt(p) != kNone; });
+        const u8 region = landAt(f.pos);
+        auto inRegion = [&](NodePos p) { return region == 0xFF || landAt(p) == region; };
+        auto near = spiralSearch(world_, f.pos, 2, 1, [&](NodePos p) { return inRegion(p) && huntableAt(p) != kNone; });
         if (!near.empty()) {
             const u16 a = huntableAt(near[0]);
             f.hunter = a;
@@ -1114,7 +1120,7 @@ void Game::hunterReady(u16 id, Figure& f, Building& b) {
         }
         if (f.target > 0) {
             --f.target;
-            auto again = spiralSearch(world_, f.pos, 21, 1, [&](NodePos p) { return huntableAt(p) != kNone; });
+            auto again = spiralSearch(world_, f.pos, 21, 1, [&](NodePos p) { return inRegion(p) && huntableAt(p) != kNone; });
             if (!again.empty())
                 if (auto path = offRoadPath(f.pos, again[0], 60)) {
                     f.workPos = again[0];

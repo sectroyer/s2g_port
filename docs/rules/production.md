@@ -166,7 +166,10 @@ next round.
 
 *Approximations:*
 - Work times (felling 64 steps, falling 4 × 6 steps, planting 48 steps).
-- The same-region check, which is replaced by the path search.
+(The search takes only places in the building's land region, as the
+game's does for all but the fisher, mines and well; geologists and scouts
+in their flag's, hunters in their own. The port's land regions agree with
+the game's region layer on the original's saves.)
 
 The donkey breeder's donkey goes to a road that needs one, or else to the
 storehouse (see above).

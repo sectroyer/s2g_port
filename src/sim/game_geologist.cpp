@@ -46,7 +46,7 @@ void Game::geologistNextSpot(Figure& f) {
             for (int d = 0; d < kDirections && places.size() < 20; ++d)
                 for (int k = 0; k < i && places.size() < 20; ++k) {
                     p = world_.neighbour(p, static_cast<Dir>(d));
-                    if (nodePassable(world_, p) && world_.object(p) == 0) places.push_back(p);
+                    if (landAt(p) == landAt(flag->pos) && nodePassable(world_, p) && world_.object(p) == 0) places.push_back(p);
                 }
         }
     }
@@ -193,7 +193,7 @@ void Game::scoutNextSpot(Figure& f) {
             for (int d = 0; d < kDirections && places.size() < 3; ++d)
                 for (int k = 0; k < i && places.size() < 3; ++k) {
                     p = world_.neighbour(p, static_cast<Dir>(d));
-                    if (!world_.seen(p, f.player)) places.push_back(p);
+                    if (landAt(p) == landAt(flag->pos) && !world_.seen(p, f.player)) places.push_back(p);
                 }
         }
     }
