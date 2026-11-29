@@ -373,7 +373,11 @@ public:
     StatSample currentSample(int player) const;
     // The productivity of a building type, the game's way (-1: none of them);
     // see docs/rules/statistics.md.
+    // A building type's productivity for the player as the game last worked
+    // it out (every 400 steps; -1 a type without one).
     int typeProductivity(int player, int type) const;
+    // The game's step counter during this step (0..11519, see tick()).
+    std::uint64_t cycle() const { return (tick_ + 2) % 11520; }
 
     // How many soldiers an attack by `player` on the building at `target`
     // could take now (what the attack window shows).
@@ -457,7 +461,7 @@ public:
     Bytes save() const;
     void load(ByteSpan data);
     static constexpr u32 kSaveMagic = 0x53325053;  // "SP2S" little-endian
-    static constexpr u32 kSaveVersion = 30;
+    static constexpr u32 kSaveVersion = 31;
     static constexpr u32 kOldestSaveVersion = 10;  // older saves still load
 
     // Hash of the complete simulation state (for replays/lockstep checks).
@@ -515,6 +519,7 @@ private:
         if (a.version >= 16) io(a, team_);
         if (a.version >= 19) io(a, claimCounter_);
         if (a.version >= 21) io(a, allied_), io(a, barriers_);
+        if (a.version >= 31) io(a, typeProductivity_);
     }
     void execute(const Command& c);
     std::optional<u16> addBuilding(int player, NodePos pos, int type, bool finished);
@@ -649,6 +654,9 @@ private:
     void addRoadRequest(u16 road, int job);
     bool serveRoad(const WareRequest& r);
     std::vector<WareRequest> requests_;
+    std::array<std::array<u8, 32>, 8> typeProductivity_{};  // the game's +9942: worked out every 400 steps
+    void storeTypeProductivity();
+    int liveTypeProductivity(int player, int type) const;
     bool putOutProduct(Building& b);
     void endCycle(Building& b);
     std::optional<std::vector<Dir>> offRoadPath(NodePos from, NodePos to, int maxSteps, const std::function<bool(NodePos)>& avoid = {}) const;

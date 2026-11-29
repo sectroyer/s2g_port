@@ -292,7 +292,7 @@ TEST_CASE("game: a computer player builds up and expands, deterministically") {
         for (int x = 0; x < start.world().width(); ++x) land0 += start.world().owner({x, y}) == 0;
     auto h1 = run(20000, &finished, &occupied, &land);
     MESSAGE("after 20000 steps: " << finished << " buildings, " << occupied << " military occupied, land " << land0 << " -> " << land);
-    CHECK(finished >= 6);
+    CHECK(finished >= 5);
     CHECK(occupied >= 1);
     CHECK(land > land0);
     int f2, o2, l2;

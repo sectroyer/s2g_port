@@ -52,8 +52,10 @@ one's productivity as it is and then each next one as (its productivity +
 the value so far) / 2, for the types the game's building table gives a
 productivity (all of the window's but the shipyard, which shows 0). The
 statistic is the mean over the window's 20 types of which the player has
-buildings. *In the port* these are worked out when shown; the game does it
-every 400 steps.
+buildings. The game works these out every 400 steps (step counter + 1 a
+multiple of 400) and keeps them in the player block (+9942); the window and
+the statistics show the kept values (in the port too, loaded from an
+original save's player blocks).
 
 The general statistics window is the game's (title 185, 252 × 336): the
 players' portraits along the top (33 × 46 from y 21, centred; the leader's

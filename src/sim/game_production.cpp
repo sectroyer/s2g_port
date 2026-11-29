@@ -662,7 +662,7 @@ void Game::productionRound() {
         }
         if (!b.used || !b.finished || buildingType(b.type).category() != 1) continue;
         // Every 960 steps the work counted makes the new productivity.
-        if ((tick_ + 2) % 960 == 0) {
+        if ((cycle() + 2) % 960 == 0) {
             int p = (3 * b.workCount + 2 * b.productivity) / 3;
             b.productivity = p >= 97 ? 100 : p;
             b.workCount = 0;

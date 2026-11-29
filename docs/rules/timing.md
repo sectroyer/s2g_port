@@ -38,12 +38,29 @@ is then `speed` updates a frame).
   on or off (sound effect 58; a red "!", `iocon_057`, shows while it is on).
   Then Alt+1 … Alt+6 set the speed to 1, 2, 5, 10, 25 or 100.
 
+## The rounds
+
+Each update first counts up the game's clock (a 32-bit count of steps,
+saved in CNTRL) and its step counter, which runs 0..11519 and starts again
+(it starts at 1 in a new game, so it is always the clock + 1 modulo 11520,
+and is saved at the end of TRANS). The game's periodic rounds go by that
+counter, e.g. the request round when it is a multiple of 16, the building
+round when counter + 2 is a multiple of 48, the harbour round when counter
++ 1 is a multiple of 100, the productivity of each building type when
+counter + 1 is a multiple of 400, the traffic decay at 500. The periods that
+do not divide 11520 (100, 160, 400, 500) shift where the counter starts
+again. The computer players go by the clock: player n when the clock is n
+modulo 10, its planners when the clock & 7 is n.
+
 ## In the port
 
 `StepClock` (in `src/sim/game.h`) reproduces the step calculation exactly. The
 port then runs `steps` single ticks instead of one update with a step count,
 which keeps the simulation independent of frame timing (deterministic for
-replays and multiplayer).
+replays and multiplayer). Its step number (tick, from 0, counted up after
+the step; a loaded original game starts at the save's clock) is two behind
+the game's counter and one behind its clock: the rounds use
+`Game::cycle()` = (tick + 2) mod 11520, the computer players tick + 1.
 
 ## Also observed in the main loop
 

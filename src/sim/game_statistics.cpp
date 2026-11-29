@@ -24,13 +24,27 @@ void Game::countProduced(int player, int ware) {
 // The game folds the player's buildings of the type (all but construction
 // sites, of the types that have a productivity) in the order of its records:
 // the first one's productivity, then (each next one's + the value so far) / 2.
-int Game::typeProductivity(int player, int type) const {
+int Game::liveTypeProductivity(int player, int type) const {
     const BuildingTypeInfo& info = buildingType(type);
     if ((info.raw[25] | info.raw[26]) == 0) return -1;
     int v = -1;
     for (const Building& b : buildings_)
         if (b.used && b.player == player && b.type == type && b.finished) v = v < 0 ? b.productivity : (b.productivity + v) / 2;
     return v;
+}
+
+// Every 400 steps the game keeps each window type's productivity per player
+// (0 without buildings); the productivity window and the statistics show it.
+void Game::storeTypeProductivity() {
+    for (int p = 0; p < 8; ++p)
+        for (u8 t : kProductiveTypes)
+            typeProductivity_[static_cast<std::size_t>(p)][t] = static_cast<u8>(std::max(0, liveTypeProductivity(p, t)));
+}
+
+int Game::typeProductivity(int player, int type) const {
+    const BuildingTypeInfo& info = buildingType(type);
+    if ((info.raw[25] | info.raw[26]) == 0 || player < 0 || player >= 8 || type < 0 || type >= 32) return -1;
+    return typeProductivity_[static_cast<std::size_t>(player)][static_cast<std::size_t>(type)];
 }
 
 StatSample Game::currentSample(int player) const {

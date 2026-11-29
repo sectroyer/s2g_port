@@ -524,6 +524,7 @@ Game::Game(const OriginalSave& save, std::uint32_t seed)
             st.samples[sc] = static_cast<u16>(std::min<std::uint64_t>(kStatSamples, save.control.time / static_cast<std::uint64_t>(kStatPeriod[sc]) + 1));
         }
         for (std::size_t k = 0; k < st.producedSince.size(); ++k) st.producedSince[k] = u16at(9981 + 2 * k);
+        for (std::size_t k = 0; k < 32; ++k) typeProductivity_[p][k] = blk[9942 + k];
         st.gold = u32at(10043);
         st.kills = u32at(10047);
     }

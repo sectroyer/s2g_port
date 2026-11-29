@@ -120,30 +120,35 @@ void Game::tick() {
         pending_.pop_front();
         execute(c);
     }
-    if (tick_ % kDispatchPeriod == 0) {
+    // The game's rounds go by its step counter, which runs 0..11519 and is
+    // two ahead of tick_ (it starts at 1 and counts up before the rounds);
+    // its clock (the computer players') is one ahead.
+    const std::uint64_t c = cycle(), clock = tick_ + 1;
+    if (c % kDispatchPeriod == 0) {
         dispatch();
         serveRequests();
     }
-    if ((tick_ + 1) % 100 == 0) harbourRound();
+    if ((c + 1) % 100 == 0) harbourRound();
     if (!ships_.empty()) shipsStep();
     while (!shots_.empty() && shots_.front().lands <= tick_) {
         const Shot s = shots_.front();
         shots_.erase(shots_.begin());
         shotLands(s);
     }
-    if ((tick_ + 2) % kProductionPeriod == 0) productionRound();
+    if ((c + 2) % kProductionPeriod == 0) productionRound();
     growTrees();
     burnSweep();
-    if ((tick_ + 1) % 2 == 0) advanceBuildingAnimations();
+    if ((c + 1) % 2 == 0) advanceBuildingAnimations();
     buildersStep();
-    if (mission_.active && (tick_ + 6) % 20 == 0) checkMission();
-    if (!over_ && tick_ % 100 == 50) checkObjective();
+    if (mission_.active && (c + 6) % 20 == 0) checkMission();
+    if (!over_ && (c + 1) % 160 == 0) checkObjective();
+    if ((c + 1) % 400 == 0) storeTypeProductivity();
     // The game's computer players: the map view (4 cells a step), each player every 10 steps.
     if (std::any_of(classicAi_.begin(), classicAi_.end(), [](const ClassicAi& a) { return a.active; })) {
         for (int k = 0; k < 4; ++k) classicMapStep(classicMap_, world_);
         for (ClassicAi& a : classicAi_)
-            if (a.active && static_cast<int>(tick_ % 10) == a.player) classicAiTick(*this, a, tick_);
-        if ((tick_ + 7) % 480 == 0)
+            if (a.active && static_cast<int>(clock % 10) == a.player) classicAiTick(*this, a, clock);
+        if ((c + 7) % 480 == 0)
             for (const ClassicAi& a : classicAi_)
                 if (a.active) classicAdjustTools(*this, a.player);
     }
@@ -154,16 +159,16 @@ void Game::tick() {
                 (f.state == FigureState::Attacking || f.state == FigureState::Fighting ||
                  (f.job == static_cast<FigureJob>(27) && f.building == kNone && f.state == FigureState::GoingOut)))
                 reveal(f.pos, 4, f.player);  // soldiers on their way and scouts look around
-    if ((tick_ + 4) % 32 == 0) promoteSoldiers();
+    if ((c + 4) % 32 == 0) promoteSoldiers();
     fieldMeetings();
     if (tick_ % 2 == 0) interceptAttackers();
-    if ((tick_ + 7) % 8 == 0) spawnAnimals();
-    if ((tick_ + 1) % 500 == 0) network_.decayTraffic();
-    if (tick_ % 240 == 0) requestInputs();
-    if ((tick_ + 1) % 240 == 0) recruitRound();
-    if ((tick_ + 3) % 80 == 0) assignDestinations();
+    if ((c + 7) % 8 == 0) spawnAnimals();
+    if ((c + 1) % 500 == 0) network_.decayTraffic();
+    if (c % 240 == 0) requestInputs();
+    if ((c + 1) % 240 == 0) recruitRound();
+    if ((c + 3) % 80 == 0) assignDestinations();
     for (int s = 0; s < kStatScales; ++s)
-        if (tick_ % static_cast<std::uint64_t>(kStatPeriod[static_cast<std::size_t>(s)]) == 0) recordStatistics(s);
+        if (tick_ == 0 || c % static_cast<std::uint64_t>(kStatPeriod[static_cast<std::size_t>(s)]) == 0) recordStatistics(s);
     // Soldiers in the field keep off each other's nodes (the game's rule).
     // Settlers walking off-road keep off nodes where soldiers fight.
     std::unordered_set<int> soldierAt, fightAt;
