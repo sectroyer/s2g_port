@@ -797,9 +797,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
 #endif
     if (opts->touchUi) {
         // Fingers, not a mouse: windows half as large again, the menu bar twice, tooltips above them.
-        app->touchUi = 1.5f;
+        // On a small screen (a phone: 375 points high) less, so that the game's tallest window
+        // (the options, 434 units) still fits above the bar: the scale follows the height,
+        // 0.75..1.5, and the bar is a third larger than the windows, at most twice the game's.
+        int pointsW = 0, pointsH = 0;
+        SDL_GetWindowSize(app->window, &pointsW, &pointsH);
+        app->touchUi = std::clamp(static_cast<float>(std::min(pointsW, pointsH)) / 500.0f, 0.75f, 1.5f);
         app->ui->setTouch(true);
-        app->menu.setZoom(2 / app->touchUi);
+        app->menu.setZoom(std::min(2.0f, app->touchUi * 4 / 3) / app->touchUi);
         app->options.setPortRow(false);
     }
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : app->touchUi * SDL_GetWindowPixelDensity(app->window));

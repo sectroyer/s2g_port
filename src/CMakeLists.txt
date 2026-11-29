@@ -119,17 +119,27 @@ if(S2_BUILD_GAME)
     set(S2_IOS_TEAM "" CACHE STRING "Apple development team id for signing the iOS app")
     set(S2_IOS_BUNDLE_ID "org.s2g.port" CACHE STRING "The iOS app's bundle identifier (must be unique per Apple ID)")
     # The home screen icon, made from the user's own game files by tools/ios_icon.sh (never in the repository).
-    set(S2_IOS_ICON_DIR "" CACHE PATH "Folder with Icon76.png, Icon76@2x.png and Icon83.5@2x.png")
+    set(S2_IOS_ICON_DIR "" CACHE PATH "Folder with Icon76.png, Icon76@2x.png, Icon83.5@2x.png (iPad), Icon60@2x.png and Icon60@3x.png (iPhone)")
     set(S2_IOS_ICON_FILES "")
     set(S2_IOS_ICON_PLIST "")
     if(S2_IOS_ICON_DIR AND EXISTS "${S2_IOS_ICON_DIR}/Icon76@2x.png")
-      foreach(f Icon76.png Icon76@2x.png Icon83.5@2x.png)
+      foreach(f Icon76.png Icon76@2x.png Icon83.5@2x.png Icon60@2x.png Icon60@3x.png)
         if(EXISTS "${S2_IOS_ICON_DIR}/${f}")
           list(APPEND S2_IOS_ICON_FILES "${S2_IOS_ICON_DIR}/${f}")
         endif()
       endforeach()
       set_source_files_properties(${S2_IOS_ICON_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-      set(S2_IOS_ICON_PLIST "<key>CFBundleIcons~ipad</key>
+      set(S2_IOS_ICON_PLIST "<key>CFBundleIcons</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>Icon60</string>
+            </array>
+        </dict>
+    </dict>
+    <key>CFBundleIcons~ipad</key>
     <dict>
         <key>CFBundlePrimaryIcon</key>
         <dict>
@@ -150,7 +160,7 @@ if(S2_BUILD_GAME)
       MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
       MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
       XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${S2_IOS_BUNDLE_ID}"
-      XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "2"
+      XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
       XCODE_ATTRIBUTE_COMBINE_HIDPI_IMAGES "NO"
       XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
       XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${S2_IOS_TEAM}")
