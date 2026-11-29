@@ -1995,6 +1995,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 app->info.close();
                 break;
             }
+            // A mission message (drawn over everything, the bar too) takes the clicks until Continue.
+            if (app->messages.isOpen()) {
+                int ow = 0, oh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
+                const float us = app->ui->scale();
+                app->messages.click(sx / us, sy / us, static_cast<float>(ow) / us, static_cast<float>(oh) / us);
+                break;  // a mission message takes the clicks until Continue
+            }
             {
                 // The menu bar at the bottom.
                 int sw = 0, sh = 0;
@@ -2044,13 +2052,6 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (c == C::GoTo && b.used) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), cw, ch);
                 }
                 if (inside) break;
-            }
-            if (app->messages.isOpen()) {
-                int ow = 0, oh = 0;
-                SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
-                const float us = app->ui->scale();
-                app->messages.click(sx / us, sy / us, static_cast<float>(ow) / us, static_cast<float>(oh) / us);
-                break;  // a mission message takes the clicks until Continue
             }
             {
                 int sw = 0, sh = 0;
