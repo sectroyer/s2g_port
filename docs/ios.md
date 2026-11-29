@@ -195,6 +195,10 @@ Apple ID allows a few devices and 3 apps at a time.
   choose the stop button.
 - Windows are drawn half as large again as on a computer and the bar at the
   bottom twice as large; tooltips appear above the button touched.
+- When the app goes into the background (home button, another app) a game
+  being played is saved into the autosave slot, as iOS may end the app
+  there; after a new start the main menu's "continue last game" carries on
+  from it (or load it from the load window's last slot).
 - The options window has no full-screen and quit buttons there (the app is
   always full screen), so it fits above the bar.
 - The same layout on a Mac, to try it out: `s2g --touch-ui`, at an iPad's

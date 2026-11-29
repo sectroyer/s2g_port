@@ -171,6 +171,7 @@ struct App {
     int continent = -1;                // the world campaign's continent being played
     std::array<bool, s2::StartScreens::kContinents> conquered{};  // kept in world.dat
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
+    bool played = false;               // a game has been played (not just the map behind the menu)
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
     s2::CampaignProgress progress;
@@ -1364,11 +1365,23 @@ void openEditor(App& app) {
     SDL_StartTextInput(app.window);
 }
 
+// "Continue": back to the game being played; on a phone or tablet (which
+// may end the app in the background) also the autosave after a new start.
+bool resumeFromAutosave(const App& app) {
+#if defined(SDL_PLATFORM_IOS)
+    return !app.played && s2::fs::exists(slotPath(10));
+#else
+    (void)app;
+    return false;
+#endif
+}
+bool canContinue(const App& app) { return (app.played && app.game != nullptr) || resumeFromAutosave(app); }
+
 void openStartMenu(App& app) {
     std::array<bool, 10> open{};
     for (std::size_t i = 0; i < open.size(); ++i) open[i] = app.progress.open[i];
     app.start->setChapters(open);
-    app.start->setCanContinue(app.game != nullptr);
+    app.start->setCanContinue(canContinue(app));
     app.start->show(s2::StartScreens::Screen::Main);
 }
 
@@ -1634,6 +1647,16 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     }
     switch (ev->type) {
         case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        case SDL_EVENT_TERMINATING:
+            // A phone or tablet may end the app while it is in the background:
+            // the game goes into the autosave slot (the load window's last).
+            if (app->played && app->game && !app->game->over()) {
+                saveGameTo(*app, slotPath(10));
+                app->lastAutosave = app->game->currentTick();
+                saveOptions(*app);
+            }
+            break;
         case SDL_EVENT_KEY_DOWN:
             if (app->intro) {
                 endIntro(*app);  // any key ends the introduction
@@ -1846,7 +1869,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 switch (a->kind) {
                     case Kind::Quit: return SDL_APP_SUCCESS;
                     case Kind::Intro: startIntro(*app); break;
-                    case Kind::Continue: started = true; break;
+                    case Kind::Continue:
+                        // After a new start on a tablet: the game saved when the app went away.
+                        started = !resumeFromAutosave(*app) || loadGameFrom(*app, slotPath(10));
+                        break;
                     case Kind::Load: app->saveLoad.open(false, saveSlots(*app, false)); break;  // the game's load window
                     case Kind::Fullscreen:
                         SDL_SetWindowFullscreen(app->window, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) == 0);
@@ -2500,6 +2526,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->start->show(s2::StartScreens::Screen::None);
     if (app->start->screen() != s2::StartScreens::Screen::None) {
         // The start screens; the game (if any) waits.
+        app->start->setCanContinue(canContinue(*app));
         app->start->draw(*app->ui, &app->texts, &app->names, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
         app->saveLoad.draw(*app->ui, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
         app->ui->drawTip();
@@ -2523,6 +2550,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     // takes one step a frame.
     if (steps > 0 && app->speed > 5) steps = 1;
     steps *= app->speed;
+    if (steps > 0) app->played = true;
     for (int i = 0; i < steps; ++i) {
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
