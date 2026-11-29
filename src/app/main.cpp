@@ -1452,6 +1452,14 @@ bool saveGameTo(App& app, const std::string& path) {
     // The letters in the post (the game keeps them with a saved game too):
     // "unread 1" first if there are new ones (the pigeon), then one a line,
     // kind, player, ship, x, y, building type, time.
+    // The map's display switches (as the game keeps its window's state with a
+    // save): the construction aid, the houses' names and their status.
+    if (SDL_IOStream* m = SDL_IOFromFile((path + ".view").c_str(), "wb")) {
+        char line[64];
+        const int len = std::snprintf(line, sizeof line, "sites %d\nnames %d\nstatus %d\n", app.showSites ? 1 : 0, app.showNames ? 1 : 0, app.showStatus ? 1 : 0);
+        SDL_WriteIO(m, line, static_cast<std::size_t>(len));
+        SDL_CloseIO(m);
+    }
     if (SDL_IOStream* m = SDL_IOFromFile((path + ".post").c_str(), "wb")) {
         if (app.post.unread()) SDL_WriteIO(m, "unread 1\n", 9);
         for (const s2::PostWindow::Letter& l : app.post.letters()) {
@@ -1485,6 +1493,18 @@ bool loadGameFrom(App& app, const std::string& path) {
         app.post.clear();
         // The letters kept with it (none with saves of older versions).
         std::size_t postSize = 0;
+        std::size_t viewSize = 0;
+        if (void* m = SDL_LoadFile((path + ".view").c_str(), &viewSize)) {
+            std::istringstream in(std::string(static_cast<const char*>(m), viewSize));
+            SDL_free(m);
+            std::string key;
+            int on = 0;
+            while (in >> key >> on) {
+                if (key == "sites") app.showSites = on != 0;
+                else if (key == "names") app.showNames = on != 0;
+                else if (key == "status") app.showStatus = on != 0;
+            }
+        }
         if (void* m = SDL_LoadFile((path + ".post").c_str(), &postSize)) {
             std::vector<s2::PostWindow::Letter> letters;
             std::istringstream in(std::string(static_cast<const char*>(m), postSize));
