@@ -81,8 +81,7 @@ of the nation's archive over the building.
   woodcutter 8, 11). Going in, a settler walks from the flag to the door,
   where the step ends and he is inside; coming out he starts at the door.
   The same point is where a construction site's materials lie.
-- *In the port* every settler on that step opens the door, going in or
-  coming out, and is drawn in front of the building; inside (at the
+- A settler on that step is drawn in front of the building; inside (at the
   node) he is not drawn.
 
 ## Sprites

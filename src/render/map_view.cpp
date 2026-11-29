@@ -680,14 +680,12 @@ void MapView::collectFigures() {
         if (f.used && (f.state == FigureState::GoingOut || f.state == FigureState::Working || f.state == FigureState::Returning || f.state == FigureState::CarryingOut)) workersOut_.insert(f.building);
         if (!f.used || hidden(f.pos.x, f.pos.y)) continue;
         // At its building's node it is inside: not drawn. On the step in from
-        // the flag (north-west), its middle, the door stands open (the game's
-        // walking code, steps 15..239 of 256).
+        // the flag (north-west) the door stands open in its middle (the game's
+        // walking code, steps 15..239 of 256); a step out shuts it.
         if (auto d = atDoor(f)) {
             if (f.distance == 0) continue;
-            // Through the door: it stands open while he is on the step, in or out
-            // (the game's walking code, steps 15..239 of 256); behind the door
-            // line he is inside the building and not drawn.
-            if (f.distance > 14 && f.distance < 240) doorsOpen_.insert(d->y * world_.width() + d->x);
+            const bool goingIn = *d == f.pos;
+            if (goingIn && f.distance > 14 && f.distance < 240) doorsOpen_.insert(d->y * world_.width() + d->x);
         }
         int row = f.pos.y;
         if (f.job == FigureJob::Builder && f.state == FigureState::Building) row = (f.pos.y + 1) % h;  // in front of the site
