@@ -44,7 +44,8 @@ started on, so the menu's "load" can set that map up first.
 The options' save and load open ten slots, `save01.s2s` .. `save10.s2s` in
 the same folder; next to each save `.map` holds the map path and `.info` the
 line the slot shows (the map's title and the game time, about 8 steps a
-second), and `.post` the letters in the post, oldest first, one a line:
+second), and `.post` the letters in the post: first `unread 1` if there
+are letters not read yet (the pigeon on the bar), then oldest first, one a line:
 kind, player, ship (or a find's resource, −1), x, y, building type (−1),
 the step it came (a save without it loads with an empty post). `--save FILE` writes the game after `--ticks`, `--load FILE` starts from
 a saved game.

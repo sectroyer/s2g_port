@@ -1450,8 +1450,10 @@ bool saveGameTo(App& app, const std::string& path) {
         SDL_CloseIO(m);
     }
     // The letters in the post (the game keeps them with a saved game too):
-    // one a line, kind, player, ship, x, y, building type, time.
+    // "unread 1" first if there are new ones (the pigeon), then one a line,
+    // kind, player, ship, x, y, building type, time.
     if (SDL_IOStream* m = SDL_IOFromFile((path + ".post").c_str(), "wb")) {
+        if (app.post.unread()) SDL_WriteIO(m, "unread 1\n", 9);
         for (const s2::PostWindow::Letter& l : app.post.letters()) {
             const s2::Game::Notice& n = l.notice;
             char line[128];
@@ -1487,12 +1489,19 @@ bool loadGameFrom(App& app, const std::string& path) {
             std::vector<s2::PostWindow::Letter> letters;
             std::istringstream in(std::string(static_cast<const char*>(m), postSize));
             SDL_free(m);
-            int kind = 0, player = 0, ship = 0, x = 0, y = 0, type = 0;
-            unsigned long long tick = 0;
-            while (in >> kind >> player >> ship >> x >> y >> type >> tick)
-                if (kind >= 0 && kind <= s2::Game::Notice::UnderAttack && tick <= app.game->currentTick())
+            bool unread = false;
+            for (std::string line; std::getline(in, line);) {
+                if (line.rfind("unread", 0) == 0) {
+                    unread = line != "unread 0";
+                    continue;
+                }
+                int kind = 0, player = 0, ship = 0, x = 0, y = 0, type = 0;
+                unsigned long long tick = 0;
+                if (std::sscanf(line.c_str(), "%d %d %d %d %d %d %llu", &kind, &player, &ship, &x, &y, &type, &tick) == 7 && kind >= 0 &&
+                    kind <= s2::Game::Notice::UnderAttack && tick <= app.game->currentTick())
                     letters.push_back({{player, static_cast<s2::Game::Notice::Kind>(kind), ship, {x, y}, type}, tick});
-            app.post.restore(std::move(letters));
+            }
+            app.post.restore(std::move(letters), unread);
         }
         app.savedAt = app.game->currentTick();
         app.reminded30 = app.reminded60 = false;
@@ -1851,6 +1860,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             }
             float sx = ev->button.x * density, sy = ev->button.y * density;
             if (app->start->screen() != s2::StartScreens::Screen::None) {
+                app->pressed = false;  // a press on the start screens is no click in the game
                 int sw = 0, sh = 0;
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
                 const float us = app->ui->scale();
@@ -1941,6 +1951,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_MOUSE_BUTTON_UP: {
             app->dragging = false;
             app->observeDragging = -1;
+            if (app->start->screen() != s2::StartScreens::Screen::None || app->intro) {
+                app->pressed = false;  // released on the start screens: nothing in the game
+                break;
+            }
             if (app->ui->dragging()) {
                 app->ui->release();
                 app->pressed = false;
