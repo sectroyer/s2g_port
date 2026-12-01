@@ -92,6 +92,8 @@ public:
     bool under(SDL_FRect r) const;
     // A picture centred in `r`, grey on a disabled button.
     void ioIcon(int index, SDL_FRect r, bool disabled = false);
+    // An IO.DAT picture made smaller to fit `r` (the port's small buttons).
+    void ioIconFit(int index, SDL_FRect r);
     void buildingIcon(int nation, int gfx, SDL_FRect r);
     // A picture of any archive centred in `r` (the editor's EDITIO icons).
     void archiveIcon(const ItemArchive& a, int index, SDL_FRect r);

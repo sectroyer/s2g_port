@@ -32,6 +32,7 @@
 #include "formats/text.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
+#include "platform/share.h"
 #include "sim/build_quality.h"
 #include "sim/game.h"
 #include "sim/road_plan.h"
@@ -245,6 +246,8 @@ struct Options {
     float zoom = 0;  // 0 = pick from display density
     std::optional<std::pair<int, int>> center;
     std::optional<std::pair<int, int>> windowSize;  // the window in points (e.g. an iPad's 1024x768)
+    std::optional<int> exportSave;                  // a slot (1..10, 11 the autosave) packed for sharing
+    std::optional<std::string> importSave;          // a shared saved game into a free slot
     std::optional<std::string> screenshot;
     std::optional<std::string> writeIcon;
     bool touchUi = false;  // the interface as on a touch screen (always so on iOS)
@@ -374,6 +377,8 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         if (a == "--game-dir") o.gameDir = *v;
         else if (a == "--map") o.map = *v;
         else if (a == "--zoom") o.zoom = std::stof(*v);
+        else if (a == "--export-save") o.exportSave = std::atoi(v->c_str());
+        else if (a == "--import-save") o.importSave = *v;
         else if (a == "--window-size") {
             int w = 0, h = 0;
             if (std::sscanf(v->c_str(), "%dx%d", &w, &h) != 2 || w < 320 || h < 240) return std::nullopt;
@@ -516,6 +521,8 @@ s2::fs::path cdMusicDir();
 bool loadCdPlayer(App& app);
 bool saveGameTo(App& app, const std::string& path);
 std::string slotPath(int slot);
+std::optional<std::string> packSlot(int slot);
+int unpackIntoFreeSlot(const std::string& file);
 std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving);
 int autosaveChoice(const App& app);
 void showLoading(App& app, bool resume);
@@ -524,7 +531,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
     if (!opts) {
         std::fprintf(stderr,
-                     "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] [--window-size WxH] "
+                     "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] [--window-size WxH] [--export-save SLOT] [--import-save FILE] "
                      "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai] [--touch-ui] [--editor]\n");
         return SDL_APP_FAILURE;
     }
@@ -806,6 +813,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         app->ui->setTouch(true);
         app->menu.setZoom(std::min(2.0f, app->touchUi * 4 / 3) / app->touchUi);
         app->options.setPortRow(false);
+        app->saveLoad.setShare(s2::canShareFiles());
     }
     app->ui->setScale(opts->zoom > 0 ? opts->zoom : app->touchUi * SDL_GetWindowPixelDensity(app->window));
     app->ui->setMapArchive(&app->landscape.objects, &app->landscape.palette);
@@ -901,6 +909,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         for (int t = 0; t < 8000 && !(g.buildings().size() > 2 && g.buildings()[2].soldiers[0] == 3); ++t) g.tick();
         g.submit(s2::cmd::Attack{0, guard, 10});
         for (int t = 0; t < opts->demoTicks; ++t) g.tick();
+    }
+    if (opts->exportSave) {
+        auto path = packSlot(*opts->exportSave - 1);
+        if (path) std::fprintf(stderr, "shared game: %s\n", path->c_str());
+        else std::fprintf(stderr, "slot %d has no game\n", *opts->exportSave);
+    }
+    if (opts->importSave) {
+        const int slot = unpackIntoFreeSlot(*opts->importSave);
+        std::fprintf(stderr, slot >= 0 ? "imported into slot %d\n" : "not imported (no free slot or not a saved game)\n", slot + 1);
     }
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
     if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
@@ -1433,6 +1450,109 @@ std::vector<s2::SaveLoadWindow::Slot> saveSlots(const App& app, bool saving) {
     return slots;
 }
 
+// A saved game to share (another phone or tablet opens it): one file, ".s2gsave",
+// holding the slot's files: "S2GSAVE1", u32 count, then each part as u32 name
+// length, its name (the slot file's suffix: "", ".map", ".info", ".post", ".view"),
+// u32 size and its bytes (little-endian).
+constexpr std::array<const char*, 5> kSaveParts = {"", ".map", ".info", ".post", ".view"};
+constexpr char kShareMagic[8] = {'S', '2', 'G', 'S', 'A', 'V', 'E', '1'};
+
+std::optional<std::string> packSlot(int slot) {
+    s2::Bytes out(kShareMagic, kShareMagic + 8);
+    auto u32 = [&](std::uint32_t v) {
+        for (int k = 0; k < 4; ++k) out.push_back(static_cast<s2::u8>(v >> (8 * k)));
+    };
+    std::vector<std::pair<std::string, s2::Bytes>> parts;
+    for (const char* suffix : kSaveParts) {
+        std::size_t size = 0;
+        void* d = SDL_LoadFile((slotPath(slot) + suffix).c_str(), &size);
+        if (!d) continue;
+        parts.push_back({suffix, s2::Bytes(static_cast<const s2::u8*>(d), static_cast<const s2::u8*>(d) + size)});
+        SDL_free(d);
+    }
+    if (parts.empty() || !parts[0].first.empty()) return std::nullopt;  // no game in the slot
+    u32(static_cast<std::uint32_t>(parts.size()));
+    std::string title;
+    for (const auto& [suffix, data] : parts) {
+        u32(static_cast<std::uint32_t>(suffix.size()));
+        out.insert(out.end(), suffix.begin(), suffix.end());
+        u32(static_cast<std::uint32_t>(data.size()));
+        out.insert(out.end(), data.begin(), data.end());
+        if (suffix == std::string(".info")) title = s2::gameTextToUtf8(std::string(data.begin(), data.end()));
+    }
+    // Named as the slot shows it: 'Europa'-0:01 -> "Europa 0-01.s2gsave".
+    std::string name;
+    for (char c : title) {
+        if (c == '\'') continue;
+        name += c == ':' || c == '/' || c == '\\' ? '-' : c == '-' && !name.empty() && name.back() != ' ' ? ' ' : c;
+    }
+    if (name.empty()) name = "S2G_Port";
+    std::error_code ec;
+    const s2::fs::path dir = s2::fs::temp_directory_path(ec) / "s2g-share";
+    s2::fs::create_directories(dir, ec);
+    const std::string path = (dir / (name + ".s2gsave")).string();
+    SDL_IOStream* f = SDL_IOFromFile(path.c_str(), "wb");
+    if (!f) return std::nullopt;
+    const bool ok = SDL_WriteIO(f, out.data(), out.size()) == out.size();
+    SDL_CloseIO(f);
+    if (!ok) return std::nullopt;
+    return path;
+}
+
+// A shared saved game opened with the app: into the first free slot (never
+// over a game); the slot, or -1.
+int unpackIntoFreeSlot(const std::string& file) {
+    std::size_t size = 0;
+    void* d = SDL_LoadFile(file.c_str(), &size);
+    if (!d) return -1;
+    const s2::Bytes in(static_cast<const s2::u8*>(d), static_cast<const s2::u8*>(d) + size);
+    SDL_free(d);
+    std::size_t at = 0;
+    auto u32 = [&](std::uint32_t& v) {
+        if (at + 4 > in.size()) return false;
+        v = static_cast<std::uint32_t>(in[at] | in[at + 1] << 8 | in[at + 2] << 16 | static_cast<std::uint32_t>(in[at + 3]) << 24);
+        at += 4;
+        return true;
+    };
+    if (in.size() < 12 || !std::equal(kShareMagic, kShareMagic + 8, in.begin())) return -1;
+    at = 8;
+    std::uint32_t count = 0;
+    if (!u32(count) || count == 0 || count > kSaveParts.size()) return -1;
+    std::vector<std::pair<std::string, s2::Bytes>> parts;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        std::uint32_t n = 0, len = 0;
+        if (!u32(n) || at + n > in.size()) return -1;
+        std::string suffix(in.begin() + static_cast<std::ptrdiff_t>(at), in.begin() + static_cast<std::ptrdiff_t>(at + n));
+        at += n;
+        if (std::find_if(kSaveParts.begin(), kSaveParts.end(), [&](const char* s) { return suffix == s; }) == kSaveParts.end()) return -1;
+        if (!u32(len) || at + len > in.size()) return -1;
+        parts.push_back({suffix, s2::Bytes(in.begin() + static_cast<std::ptrdiff_t>(at), in.begin() + static_cast<std::ptrdiff_t>(at + len))});
+        at += len;
+    }
+    if (parts[0].first != "") return -1;
+    std::error_code ec;
+    for (int slot = 0; slot < 10; ++slot) {
+        if (s2::fs::exists(slotPath(slot), ec) || s2::fs::exists(slotPath(slot) + ".info", ec)) continue;
+        for (const auto& [suffix, data] : parts) {
+            SDL_IOStream* f = SDL_IOFromFile((slotPath(slot) + suffix).c_str(), "wb");
+            if (!f) return -1;
+            SDL_WriteIO(f, data.data(), data.size());
+            SDL_CloseIO(f);
+        }
+        return slot;
+    }
+    return -1;
+}
+
+// The share button by a slot in the load window: the system's share sheet.
+void shareSlot(App& app, int slot) {
+    auto path = packSlot(slot);
+    if (!path) return;
+    const SDL_FRect b = app.saveLoad.lastShareButton();
+    const float k = app.ui->scale() / SDL_GetWindowPixelDensity(app.window);  // UI units to the window's points
+    if (!s2::shareFile(app.window, *path, {b.x * k, b.y * k, b.w * k, b.h * k})) std::fprintf(stderr, "saved game for sharing: %s\n", path->c_str());
+}
+
 // The quick save: one file in the user's data folder.
 std::string quickSavePath() { return userFile("quicksave.s2s"); }
 
@@ -1681,6 +1801,17 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
     }
     switch (ev->type) {
         case SDL_EVENT_QUIT: return SDL_APP_SUCCESS;
+        case SDL_EVENT_DROP_FILE: {
+            // A shared saved game opened with the app (AirDrop, Messages, Mail,
+            // Files): into a free slot, and the load window shows it.
+            const std::string file = ev->drop.data ? ev->drop.data : "";
+            if (file.size() > 8 && SDL_strcasecmp(file.c_str() + file.size() - 8, ".s2gsave") == 0) {
+                const int slot = unpackIntoFreeSlot(file);
+                std::fprintf(stderr, slot >= 0 ? "shared game %s into slot %d\n" : "shared game %s: no free slot or not a saved game\n", file.c_str(), slot + 1);
+                app->saveLoad.open(false, saveSlots(*app, false));
+            }
+            break;
+        }
         case SDL_EVENT_WILL_ENTER_BACKGROUND:
         case SDL_EVENT_TERMINATING:
             // A phone or tablet may end the app while it is in the background:
@@ -1892,8 +2023,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 if (app->saveLoad.isOpen()) {
                     // The load window over the menu.
                     bool inside = false;
-                    if (auto slot = app->saveLoad.click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
-                        if (loadGameFrom(*app, slotPath(*slot))) showLoading(*app, false);
+                    if (auto slot = app->saveLoad.click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside)) {
+                        if (*slot >= s2::SaveLoadWindow::kShare) shareSlot(*app, *slot - s2::SaveLoadWindow::kShare);
+                        else if (loadGameFrom(*app, slotPath(*slot))) showLoading(*app, false);
+                    }
                     if (!inside) app->saveLoad.close();
                     break;
                 }
@@ -2143,7 +2276,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 if (app->saveLoad.isOpen()) {
                     if (auto slot = app->saveLoad.click(ux, uy, uw, uh, &inside)) {
-                        if (*slot >= s2::SaveLoadWindow::kAutosave) {
+                        if (*slot >= s2::SaveLoadWindow::kShare) {
+                            shareSlot(*app, *slot - s2::SaveLoadWindow::kShare);
+                        } else if (*slot >= s2::SaveLoadWindow::kAutosave) {
                             // The automatic save's choice: off, 15, 30, 60 or 120 minutes.
                             app->autosaveMinutes = s2::OptionsWindow::kAutosave[static_cast<std::size_t>(*slot - s2::SaveLoadWindow::kAutosave)];
                             app->lastAutosave = app->game ? app->game->currentTick() : 0;

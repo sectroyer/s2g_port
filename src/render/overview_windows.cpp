@@ -449,10 +449,14 @@ void SaveLoadWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) 
     auto centred = [&](SDL_FRect r, const std::string& t) { ui.text(r.x + (r.w - ui.textWidth(t)) / 2, r.y + (r.h - 11) / 2 + 1, t); };
     for (int i = 0; i < static_cast<int>(slots_.size()); ++i) {
         const Slot& s = slots_[static_cast<std::size_t>(i)];
-        const SDL_FRect r = row(f, i);
+        const SDL_FRect r = slotRow(f, i);
         const std::string label = (s.name.empty() ? "" : s.name + " ") + (s.used ? s.label : gameText(texts, 316));
         if (saving_ || s.used) ui.button(r, kBackStone);
         centred(r, label);
+        if (shares(i)) {
+            ui.button(shareButton(f, i), kBackStone);
+            ui.ioIconFit(59, shareButton(f, i));  // the post's pigeon
+        }
     }
     ui.button(cancel(f), kBackStone);
     centred(cancel(f), gameText(texts, 217));
@@ -475,7 +479,12 @@ std::optional<int> SaveLoadWindow::click(float x, float y, float sw, float sh, b
         return std::nullopt;
     }
     for (int i = 0; i < static_cast<int>(slots_.size()); ++i)
-        if (hit(row(f, i), x, y) && (saving_ || slots_[static_cast<std::size_t>(i)].used)) {
+        if (shares(i) && hit(shareButton(f, i), x, y)) {
+            lastShare_ = shareButton(f, i);
+            return kShare + i;
+        }
+    for (int i = 0; i < static_cast<int>(slots_.size()); ++i)
+        if (hit(slotRow(f, i), x, y) && (saving_ || slots_[static_cast<std::size_t>(i)].used)) {
             close();
             return i;
         }

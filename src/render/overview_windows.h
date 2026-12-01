@@ -188,6 +188,11 @@ public:
     // The slot clicked (loading: only a used one), or kAutosave + the
     // automatic save's new choice; `inside` as usual.
     static constexpr int kAutosave = 100;
+    // On phones and tablets: a share button (the post's pigeon) by each used
+    // slot when loading; a click on it gives kShare + the slot.
+    static constexpr int kShare = 200;
+    void setShare(bool on) { share_ = on; }
+    SDL_FRect lastShareButton() const { return lastShare_; }  // where the share was asked from
     std::optional<int> click(float x, float y, float sw, float sh, bool* inside);
 
 private:
@@ -198,11 +203,19 @@ private:
         return moved({std::max(4.0f, (sw - kW) / 2), std::max(4.0f, (sh - h) / 2), kW, h});
     }
     static SDL_FRect row(SDL_FRect f, int i) { return {f.x + 16, f.y + 22 + 22 * static_cast<float>(i), 218, 20}; }
+    bool shares(int i) const { return share_ && !saving_ && i < static_cast<int>(slots_.size()) && slots_[static_cast<std::size_t>(i)].used; }
+    SDL_FRect slotRow(SDL_FRect f, int i) const {
+        SDL_FRect r = row(f, i);
+        if (shares(i)) r.w -= 22;
+        return r;
+    }
+    static SDL_FRect shareButton(SDL_FRect f, int i) { return {f.x + 16 + 218 - 20, f.y + 22 + 22 * static_cast<float>(i), 20, 20}; }
     SDL_FRect cancel(SDL_FRect f) const { return {f.x + 20, f.y + (saving_ ? 255.0f : 275.0f), 210, 20}; }
     static SDL_FRect autosaveButton(SDL_FRect f, int k) { return {f.x + 25 + 40 * static_cast<float>(k), f.y + 300, 40, 20}; }
-    bool open_ = false, saving_ = false;
+    bool open_ = false, saving_ = false, share_ = false;
     int autosave_ = 0;
     std::vector<Slot> slots_;
+    SDL_FRect lastShare_{};
 };
 
 // The end of a game: who won, then go on playing or back to the main menu.

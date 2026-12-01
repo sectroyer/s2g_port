@@ -204,6 +204,15 @@ void Ui::ioIcon(int index, SDL_FRect r, bool disabled) {
     if (t) blit(t, r.x + (r.w - static_cast<float>(t->w)) / 2, r.y + (r.h - static_cast<float>(t->h)) / 2);
 }
 
+void Ui::ioIconFit(int index, SDL_FRect r) {
+    const Tex* t = tex(assets_.io, static_cast<std::size_t>(index), 128, nullptr);
+    if (!t || t->w <= 0 || t->h <= 0) return;
+    const float k = std::min({1.0f, r.w / static_cast<float>(t->w), r.h / static_cast<float>(t->h)});
+    const float w = static_cast<float>(t->w) * k, h = static_cast<float>(t->h) * k;
+    SDL_FRect dst{(r.x + (r.w - w) / 2) * scale_, (r.y + (r.h - h) / 2) * scale_, w * scale_, h * scale_};
+    SDL_RenderTexture(renderer_, t->texture, nullptr, &dst);
+}
+
 void Ui::archiveIcon(const ItemArchive& a, int index, SDL_FRect r) {
     if (index < 0) return;
     const Tex* t = tex(a, static_cast<std::size_t>(index));
