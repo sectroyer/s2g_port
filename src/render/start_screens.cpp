@@ -700,12 +700,13 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         }
         if (bt.id >= kLeaderItem && bt.id < kLeaderItem + 7) label = gameText(names, 250 + leaders_[static_cast<std::size_t>(bt.id - kLeaderItem)]);
         if (bt.id == kObjective) label = gameText(texts, 384) + ": " + gameText(texts, 385 + objective_);
-        const auto fs = screen_ == Screen::Main ? Ui::FontSize::Large : small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
+        // The main menu's buttons too take the game's normal font (font11: their style's).
+        const auto fs = small || bt.id == kObjective ? Ui::FontSize::Small : Ui::FontSize::Normal;
         if (bt.icon >= 0) {
             ui.ioIcon(bt.icon, bt.r);
             continue;
         }
-        const float ty = screen_ == Screen::Main ? (bt.r.h - 14) / 2 : small ? 2 : 5;
+        const float ty = small ? 2 : 5;
         ui.text(bt.r.x + (bt.r.w - ui.textWidth(label, fs)) / 2, bt.r.y + ty, label, fs, bt.enabled ? Ui::kTextYellow : 0x4C);
     }
 }
