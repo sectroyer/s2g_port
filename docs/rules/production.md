@@ -112,7 +112,9 @@ random.
 - **Well:** ground water (`r & 0xE0` = 0x20, `r & 0x18` = 0, amount > 0);
   nothing is used up.
 - **Quarry, fisher, mines and well:** when the search finds nothing, they report it once
-  and stop looking for good.
+  and stop looking for good. (The game shows this only by the letter and the
+  productivity at 0; *in the port* the building's window also says it in red under
+  its productivity, with the letter's words, to tell it from its neighbours.)
 
 The worker leaves through the building's flag and walks off-road to the
 place. That path is found with the same breadth-first search as roads, at

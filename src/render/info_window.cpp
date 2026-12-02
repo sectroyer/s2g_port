@@ -173,6 +173,16 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
             if (fw >= 1) ui.fill({bar.x + 3, bar.y + 3, fw, bar.h - 6}, v < 15 ? 0x89 : v < 50 ? 5 : 45);
             const std::string t = std::to_string(v) + "%";
             ui.text(bar.x + (bar.w - ui.textWidth(t, Ui::FontSize::Small)) / 2, bar.y + 4, t, Ui::FontSize::Small);
+            // (The port's own:) nothing left to find - a mine, well, quarry or fisher that
+            // stopped for good - says so under the bar in red, with its letter's words, so
+            // that it is told from its neighbours.
+            if (b.exhausted) {
+                const int letter = b.type == 30 ? 482 : b.type == 3 ? 488 : b.type == 2 ? 489 : 481;
+                std::string w = gameName(texts, letter);
+                std::replace(w.begin(), w.end(), '@', ' ');  // the letters' line break
+                if (!w.empty() && (w.back() == '!' || w.back() == '.')) w.pop_back();
+                if (!w.empty()) ui.text(px + (pw - ui.textWidth(w, Ui::FontSize::Small)) / 2, bar.y + bar.h + 2, w, Ui::FontSize::Small, Ui::kTextRed);
+            }
         }
     }
     for (const Button& bt : buttons_) {
