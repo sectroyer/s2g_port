@@ -17,7 +17,12 @@ struct EffectSettings {
 
 }  // namespace
 
-SoundPlayer::SoundPlayer(const ItemArchive& sounds) : sounds_(sounds) {
+SoundPlayer::SoundPlayer(const ItemArchive& sounds) : sounds_(sounds) { open(); }
+
+SoundPlayer::~SoundPlayer() { close(); }
+
+void SoundPlayer::open() {
+    if (device_) return;
     SDL_AudioSpec spec{SDL_AUDIO_U8, 1, kSampleRate};
     device_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
     if (!device_) return;
@@ -27,10 +32,11 @@ SoundPlayer::SoundPlayer(const ItemArchive& sounds) : sounds_(sounds) {
     }
 }
 
-SoundPlayer::~SoundPlayer() {
+void SoundPlayer::close() {
     for (auto& v : voices_)
-        if (v) SDL_DestroyAudioStream(v);
+        if (v) SDL_DestroyAudioStream(v), v = nullptr;
     if (device_) SDL_CloseAudioDevice(device_);
+    device_ = 0;
 }
 
 void SoundPlayer::play(int effect) {

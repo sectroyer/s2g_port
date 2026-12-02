@@ -39,6 +39,14 @@ public:
         playing_ = -1;
     }
     int current() const override { return playing_; }
+    void suspend(bool away) override {
+        if (away) {
+            if (stream_) SDL_DestroyAudioStream(stream_);
+            stream_ = nullptr;
+        } else if (playing_ >= 0) {
+            start();
+        }
+    }
     void update() override {}  // the audio thread moves on by itself
     void setVolume(int v) override {
         volume_ = std::clamp(v, 0, 100) / 100.0f;

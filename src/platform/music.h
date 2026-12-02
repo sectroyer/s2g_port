@@ -31,6 +31,10 @@ public:
     virtual void play(std::size_t index) = 0;
     // What plays now (its place in the list), -1 if nothing.
     virtual int current() const { return -1; }
+    // The app away (a phone's other app): its sound device closed (a paused
+    // one still runs, and the system would not let other apps' sound go on),
+    // and later opened again, going on where it was if it was playing.
+    virtual void suspend(bool) {}
 
 protected:
     // The song after `current` of `count`, by the order.

@@ -32,6 +32,7 @@
 #include "formats/text.h"
 #include "render/map_view.h"
 #include "render/minimap.h"
+#include "platform/audio_session.h"
 #include "platform/share.h"
 #include "sim/build_quality.h"
 #include "sim/game.h"
@@ -669,6 +670,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         return fail("failed to load map: %s", e.what());
     }
 
+#if defined(SDL_PLATFORM_IOS)
+    // The game's sound pauses other apps' (music, videos) instead of mixing with
+    // them (the phone's silent switch mutes it, as usual for games).
+    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "AVAudioSessionCategorySoloAmbient");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return fail("SDL_Init failed: %s", SDL_GetError());
     std::string title = "S2G_Port - " + s2::gameTextToUtf8(app->map.title);
     app->baseTitle = title;
@@ -1814,6 +1820,21 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             }
             break;
         }
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+            // Back in front: the game's sound again (other apps' pauses).
+            s2::setAudioSessionActive(true);
+            if (app->sound) app->sound->suspend(false);
+            if (app->midi) app->midi->suspend(false);
+            if (app->cd) app->cd->suspend(false);
+            break;
+        case SDL_EVENT_DID_ENTER_BACKGROUND:
+            // Away: the game's sound devices closed (a paused one still runs) and the
+            // sound let go, so that other apps may go on with theirs.
+            if (app->sound) app->sound->suspend(true);
+            if (app->midi) app->midi->suspend(true);
+            if (app->cd) app->cd->suspend(true);
+            s2::setAudioSessionActive(false);
+            break;
         case SDL_EVENT_WILL_ENTER_BACKGROUND:
         case SDL_EVENT_TERMINATING:
             // A phone or tablet may end the app while it is in the background:

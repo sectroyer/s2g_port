@@ -189,6 +189,14 @@ public:
     }
     void update() override {}  // the audio thread moves on by itself
     int current() const override { return playing_ && !songs_.empty() ? static_cast<int>(song_ % songs_.size()) : -1; }
+    void suspend(bool away) override {
+        if (away) {
+            if (stream_) SDL_DestroyAudioStream(stream_);
+            stream_ = nullptr;
+        } else if (playing_) {
+            start();
+        }
+    }
     void play(std::size_t index) override {
         {
             std::lock_guard<std::mutex> lock(mutex_);

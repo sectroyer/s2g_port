@@ -28,11 +28,17 @@ public:
     void play(int effect);
     // Volume 0..100.
     void setVolume(int v);
+    // The app away (a phone's other app): the device closed, so that the
+    // system may give the sound to others (a paused device still runs);
+    // later opened again.
+    void suspend(bool away) { away ? close() : open(); }
 
     static constexpr int kSampleRate = 11025;
     static constexpr int kVoices = 8;
 
 private:
+    void open();
+    void close();
     const ItemArchive& sounds_;
     SDL_AudioDeviceID device_ = 0;
     std::array<SDL_AudioStream*, kVoices> voices_{};
