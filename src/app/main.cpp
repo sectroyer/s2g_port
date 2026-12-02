@@ -221,6 +221,7 @@ struct App {
     // windows; the menu bar more), and the taps with several fingers that
     // stand in for the keys C and S.
     float touchUi = 1;
+    bool touch = false;  // a touch screen (whatever the scale: a phone's is below 1)
     int fingers = 0, tapFingers = 0;  // down now; the most at once in this touch
     Uint64 tapStart = 0;
     float tapMoved = 0;               // how far the fingers moved (screen fractions)
@@ -811,6 +812,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         SDL_GetWindowSize(app->window, &pointsW, &pointsH);
         app->touchUi = std::clamp(static_cast<float>(std::min(pointsW, pointsH)) / 500.0f, 0.75f, 1.5f);
         app->ui->setTouch(true);
+        app->touch = true;
         app->menu.setZoom(std::min(2.0f, app->touchUi * 4 / 3) / app->touchUi);
         app->options.setPortRow(false);
         app->saveLoad.setShare(s2::canShareFiles());
@@ -2063,7 +2065,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 int w = 0, h = 0;
                 SDL_GetRenderOutputSize(app->renderer, &w, &h);
                 const float us = app->ui->scale(), ux = sx / us, uy = sy / us;
-                const bool touch = app->touchUi > 1;
+                const bool touch = app->touch;
                 const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect(), touch));
                 auto in = [&](SDL_FRect r) { return ux >= r.x && ux < r.x + r.w && uy >= r.y && uy < r.y + r.h; };
                 if (in(f)) {
@@ -2916,7 +2918,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->campaign.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     if (app->showMinimap) {
         const float us = app->ui->scale();
-        const bool touch = app->touchUi > 1;
+        const bool touch = app->touch;
         const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(w) / us, static_cast<float>(h) / us, app->minimap->aspect(), touch));
         const std::string title = app->texts.strings.size() > 157 && app->texts.strings[157] ? *app->texts.strings[157] : "";
         app->ui->window(f, title, &app->mapMove);
