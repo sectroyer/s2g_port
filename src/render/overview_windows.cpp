@@ -450,9 +450,16 @@ void SaveLoadWindow::draw(Ui& ui, const TextArchive* texts, float sw, float sh) 
     for (int i = 0; i < static_cast<int>(slots_.size()); ++i) {
         const Slot& s = slots_[static_cast<std::size_t>(i)];
         const SDL_FRect r = slotRow(f, i);
-        const std::string label = (s.name.empty() ? "" : s.name + " ") + (s.used ? s.label : gameText(texts, 316));
+        std::string label = (s.name.empty() ? "" : s.name + " ") + (s.used ? s.label : gameText(texts, 316));
         if (saving_ || s.used) ui.button(r, kBackStone);
-        centred(r, label);
+        // Too long for its row (the autosave's name and the game's): the small font,
+        // and if that is too long still, "Auto:" for the autosave's name.
+        if (ui.textWidth(label) > r.w - 6) {
+            if (ui.textWidth(label, Ui::FontSize::Small) > r.w - 6 && !s.name.empty()) label = "Auto: " + s.label;
+            ui.text(r.x + (r.w - ui.textWidth(label, Ui::FontSize::Small)) / 2, r.y + (r.h - 9) / 2 + 1, label, Ui::FontSize::Small);
+        } else {
+            centred(r, label);
+        }
         if (shares(i)) {
             ui.button(shareButton(f, i), kBackStone);
             ui.ioIconFit(59, shareButton(f, i));  // the post's pigeon

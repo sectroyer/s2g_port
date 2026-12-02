@@ -1624,6 +1624,13 @@ bool loadGameFrom(App& app, const std::string& path) {
     try {
         app.game->load(s2::ByteSpan(static_cast<const s2::u8*>(data), size));
         app.post.clear();
+        // A chapter's own texts (the diary's), as when it was started.
+        app.missionTexts = {};
+        if (app.game->mission().active && app.game->mission().textFile >= 0) {
+            char textPath[64];
+            std::snprintf(textPath, sizeof textPath, "DATA/TXT/MISS_%03d.ENG", app.game->mission().textFile);
+            if (auto t = app.vfs->tryRead(textPath)) app.missionTexts = s2::parseTextArchive(*t);
+        }
         // The letters kept with it (none with saves of older versions).
         std::size_t postSize = 0;
         std::size_t viewSize = 0;

@@ -933,12 +933,16 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
         if (missionHq_[2] > 0 && doorsOpen_.count(b.pos[1] * world_.width() + b.pos[0])) blit(m->get(missionHq_[2]));
         return;
     }
-    // The mill's sails turn while it works (pictures gfx + 0..7).
     int picture = 250 + 5 * buildingType(b.type).gfx();
-    if (b.type == 10 && b.workerHome && b.waiting) {
-        const int f = (animFrame_ + id) & 7;
-        picture += 5 * f;
-        if (f == 6) ++visible_.mills;
+    // The mill: its own pictures, 460 standing and while it works 460 + 5 * frame
+    // (0..7, the sails turning), whatever its type's graphic.
+    if (b.type == 10) {
+        picture = 460;
+        if (b.workerHome && b.waiting) {
+            const int f = (animFrame_ + id) & 7;
+            picture += 5 * f;
+            if (f == 6) ++visible_.mills;
+        }
     }
     withShadow(picture);
     // (A new building opens its door and keeps it open until its first
