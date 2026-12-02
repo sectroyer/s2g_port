@@ -936,10 +936,11 @@ void MapView::drawBuilding(u16 id, SDL_FPoint p) {
     const int picture = 250 + 5 * buildingType(b.type).gfx();
     withShadow(picture);
     // The mill's sails over it, with their shadow: 460 standing, 460 + 5 * frame
-    // (0..7, turning) while it works.
+    // (0..7, turning) while it works (the game's "working" flag only: they go on
+    // turning while the miller takes a sack out).
     if (b.type == 10) {
         int sails = 460;
-        if (b.workerHome && b.waiting) {
+        if (b.waiting) {
             const int f = (animFrame_ + id) & 7;
             sails += 5 * f;
             if (f == 6) ++visible_.mills;
