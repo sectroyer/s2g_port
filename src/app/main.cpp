@@ -174,6 +174,7 @@ struct App {
     std::array<bool, s2::StartScreens::kContinents> conquered{};  // kept in world.dat
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
     bool played = false;               // a game has been played (not just the map behind the menu)
+    bool away = false;                 // the app sent away (its sound let go); SDL hands these events over twice
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
     s2::CampaignProgress progress;
@@ -1828,21 +1829,29 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         }
         case SDL_EVENT_DID_ENTER_FOREGROUND:
-            // Back in front: the game's sound again (other apps' pauses).
+            // Back in front: the game's sound again (other apps' pauses). Once:
+            // SDL hands the event over twice.
+            if (!app->away) break;
+            app->away = false;
             s2::setAudioSessionActive(true);
             if (app->sound) app->sound->suspend(false);
             if (app->midi) app->midi->suspend(false);
             if (app->cd) app->cd->suspend(false);
             break;
-        case SDL_EVENT_DID_ENTER_BACKGROUND:
-            // Away: the game's sound devices closed (a paused one still runs) and the
-            // sound let go, so that other apps may go on with theirs.
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+            // Once (SDL hands the event over twice; letting go a second time would
+            // take the sound back for a moment and stop the others again).
+            if (app->away) break;
+            app->away = true;
+            // Going away (still in front, the sound still the game's): its sound
+            // devices closed (a paused one still runs) and the sound let go, so
+            // that other apps may go on with theirs. Once in the background it is
+            // too late: iOS stops the game's sound itself and the others stay paused.
             if (app->sound) app->sound->suspend(true);
             if (app->midi) app->midi->suspend(true);
             if (app->cd) app->cd->suspend(true);
             s2::setAudioSessionActive(false);
-            break;
-        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+            [[fallthrough]];
         case SDL_EVENT_TERMINATING:
             // A phone or tablet may end the app while it is in the background:
             // the game goes into the autosave slot (the load window's last).
