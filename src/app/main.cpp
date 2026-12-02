@@ -2186,7 +2186,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         switch (*m) {
                             case s2::MenuBar::Action::Map: app->showMinimap = !app->showMinimap; break;
                             case s2::MenuBar::Action::Quality: app->showSites = !app->showSites; break;
-                            case s2::MenuBar::Action::Menu: app->mainMenu.open(); break;
+                            case s2::MenuBar::Action::Menu:  // a second tap closes it, as the post's and the map's do
+                                if (app->mainMenu.isOpen()) app->mainMenu.close();
+                                else app->mainMenu.open();
+                                break;
                             case s2::MenuBar::Action::Post:
                                 if (app->post.isOpen()) app->post.close();
                                 else app->post.open();
