@@ -2805,13 +2805,12 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     {
         // Sound effects of what is on screen.
         auto events = app->game->takeSoundEvents();
-        if (app->sound) {
-            SDL_FRect v = app->view->viewInNodes(w, h);
-            const int mw = app->game->world().width(), mh = app->game->world().height();
+        if (app->sound && app->effectsOn) {
+            // Only what is drawn on the screen: where the node is drawn, with its
+            // altitude (on a mountain that is well above its row), as the game checks.
             for (const auto& e : events) {
-                float dx = std::fmod(static_cast<float>(e.pos.x) - v.x + 2.0f * static_cast<float>(mw), static_cast<float>(mw));
-                float dy = std::fmod(static_cast<float>(e.pos.y) - v.y + 2.0f * static_cast<float>(mh), static_cast<float>(mh));
-                if (dx < v.w && dy < v.h && app->effectsOn) app->sound->play(e.sound);
+                const SDL_FPoint p = app->view->screenOf(e.pos);
+                if (p.x >= 0 && p.y >= 0 && p.x < static_cast<float>(w) && p.y < static_cast<float>(h)) app->sound->play(e.sound);
             }
         }
     }
