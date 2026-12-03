@@ -607,12 +607,15 @@ void MapView::drawRoadPlan() {
                       static_cast<float>(s->width) * zoom_, static_cast<float>(s->height) * zoom_};
         SDL_RenderTexture(renderer_, s->texture, nullptr, &dst);
     };
-    const SDL_FPoint pe = nodePos(ux, uy);
+    // Moved by whole map sizes to where the camera sees it, as everything else.
+    const SDL_FPoint unwrapped = nodePos(ux, uy), pe = nearCamera(nodePos(end.x, end.y));
+    const float shiftX = pe.x - unwrapped.x, shiftY = pe.y - unwrapped.y;
     const int player = world_.owner(end);
     for (int d = 0; d < kDirections; ++d) {
         const NodePos q = world_.neighbour(end, static_cast<Dir>(d));
         const auto [qx, qy] = unwrap(end, ux, uy, q);
-        const SDL_FPoint pq = nodePos(qx, qy);
+        SDL_FPoint pq = nodePos(qx, qy);
+        pq.x += shiftX, pq.y += shiftY;
         if (q == back) {
             draw(67, pq);
             continue;
