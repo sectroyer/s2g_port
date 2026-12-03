@@ -2558,7 +2558,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 s2::RoadPlan& plan = *app->roadPlan;
                 // A flag is drawn above its node: a click on the picture (the
                 // node above it) counts as a click on the flag.
-                if (!net.flagAt(*node))
+                const auto& planned = plan.nodes();
+                const bool stepBack = planned.size() >= 2 && *node == planned[planned.size() - 2];  // the red arrow
+                if (!net.flagAt(*node) && !stepBack)
                     for (s2::Dir d : {s2::Dir::SouthEast, s2::Dir::SouthWest}) {
                         const s2::NodePos below = game.world().neighbour(*node, d);
                         if (auto f = net.flagAt(below); f && net.flag(*f)->player == kPlayer && !(below == plan.end())) {

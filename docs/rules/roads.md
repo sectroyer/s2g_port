@@ -173,7 +173,8 @@ a harbour site) and 54 (mine).
 
 A player lays out a road from one of their flags, segment by segment. Each
 click adds the route (the search above, at most 20 steps) from the current
-end to the clicked node; a step back over the last one takes it back. The
+end to the clicked node; a click on the node before the end (where the
+game shows its red step-back arrow) takes the last step back. The
 road is built when it reaches another flag. Clicking the current end again
 opens the activity window's road-building buttons (36×36 in its top row):
 erect a flag there (io052, 243; only where a flag may stand), a landing

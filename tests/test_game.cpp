@@ -815,6 +815,27 @@ TEST_CASE("road plan: laid out in segments, undone, built along its steps") {
     CHECK_FALSE(back.extendTo({hqFlag.x - 8, hqFlag.y}));
 }
 
+TEST_CASE("road plan: the node before the end takes one step back") {
+    Game g(flatMap(40, 40), 7);
+    NodePos hqFlag = g.world().neighbour({20, 20}, Dir::SouthEast);
+    RoadPlan plan(g.world(), g.network(), 0, hqFlag);
+    REQUIRE(plan.extendTo({hqFlag.x - 4, hqFlag.y}));
+    const auto before = plan.nodes();
+    REQUIRE(before.size() >= 3);
+    // The red arrow's node: one step back, again and again, to the start.
+    REQUIRE(plan.extendTo(before[before.size() - 2]));
+    CHECK(plan.nodes().size() == before.size() - 1);
+    CHECK(plan.end() == before[before.size() - 2]);
+    while (!plan.empty()) REQUIRE(plan.extendTo(plan.nodes()[plan.nodes().size() - 2]));
+    CHECK(plan.end() == hqFlag);
+    CHECK_FALSE(plan.endsOnFlag());  // back at the start: nothing to build
+    CHECK_FALSE(plan.undo());
+    // and goes on from there as usual
+    REQUIRE(plan.extendTo({hqFlag.x - 3, hqFlag.y}));
+    CHECK(plan.undo());
+    CHECK(plan.empty());
+}
+
 namespace {
 // Full occupation everywhere, privates first.
 void fullOccupation(Game& g, int player) {

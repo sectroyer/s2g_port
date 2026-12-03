@@ -16,6 +16,14 @@ bool RoadPlan::extendTo(NodePos target) {
     target = world_.wrap(target.x, target.y);
     if (target == end()) return false;
     if (endsOnFlag()) return false;  // already finished
+    // The node before the end (the game's red step-back arrow): one step back.
+    if (nodes_.size() >= 2 && target == nodes_[nodes_.size() - 2]) {
+        nodes_.pop_back();
+        steps_.pop_back();
+        while (!segmentEnds_.empty() && segmentEnds_.back() > steps_.size()) segmentEnds_.pop_back();
+        if (!steps_.empty() && (segmentEnds_.empty() || segmentEnds_.back() < steps_.size())) segmentEnds_.push_back(steps_.size());
+        return true;
+    }
     auto route = findRoadRoute(world_, end(), target, type_);
     if (!route) return false;
     if (static_cast<int>(steps_.size() + route->size()) >= kMaxNodes) return false;

@@ -16,6 +16,7 @@ public:
 
     // Adds the route from the current end to `target`; false (and no change)
     // if there is none on the player's land that keeps clear of the plan.
+    // The node before the end (the game's step-back arrow) takes one step back.
     bool extendTo(NodePos target);
     // Takes back the last segment; false if there is none.
     bool undo();
