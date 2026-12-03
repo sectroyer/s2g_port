@@ -181,6 +181,16 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
                 std::string w = gameName(texts, letter);
                 std::replace(w.begin(), w.end(), '@', ' ');  // the letters' line break
                 if (!w.empty() && (w.back() == '!' || w.back() == '.')) w.pop_back();
+                // Too wide for the panel (on a small screen): the first word goes, then
+                // words from the middle, keeping the first and the last
+                // ("Ta kopalnia została wyczerpana" -> "Kopalnia wyczerpana").
+                auto tooWide = [&] { return ui.textWidth(w, Ui::FontSize::Small) > pw - 40; };
+                if (std::size_t sp = w.find(' '); tooWide() && sp != std::string::npos) {
+                    w.erase(0, sp + 1);
+                    if (!w.empty() && w[0] >= 'a' && w[0] <= 'z') w[0] = static_cast<char>(w[0] - 'a' + 'A');
+                }
+                for (std::size_t a, z; tooWide() && (a = w.find(' ')) != std::string::npos && (z = w.find(' ', a + 1)) != std::string::npos;)
+                    w.erase(a, z - a);
                 if (!w.empty()) ui.text(px + (pw - ui.textWidth(w, Ui::FontSize::Small)) / 2, bar.y + bar.h + 2, w, Ui::FontSize::Small, Ui::kTextRed);
             }
         }
