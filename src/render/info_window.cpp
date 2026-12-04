@@ -156,7 +156,14 @@ void InfoWindow::drawOwn(Ui& ui, const Game& game, const Building& b, int nation
         }
         if (info.workerJob() != 0xFF) {
             framed(jobPicture(info.workerJob()), 17, 17);
-            if (!b.workerHome) centred(28, gameName(texts, 544), Ui::kTextRed);
+            // Not occupied: no worker at all. One out at work (in the woods, at the
+            // water, carrying a ware to the flag) still belongs to it.
+            const bool out = !b.workerHome && std::any_of(game.figures().all().begin(), game.figures().all().end(), [&](const Figure& f) {
+                return f.used && f.building == building_ &&
+                       (f.state == FigureState::GoingOut || f.state == FigureState::Working || f.state == FigureState::Returning ||
+                        f.state == FigureState::CarryingOut);
+            });
+            if (!b.workerHome && !out) centred(28, gameName(texts, 544), Ui::kTextRed);
         }
         if (b.type == 8) framed(jobPicture(27), pw - 31, 17);  // the donkey breeder's donkeys
         else
