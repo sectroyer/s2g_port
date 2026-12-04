@@ -162,6 +162,11 @@ struct App {
     int effectsVolume = 100, musicVolume = 100;
     int autosaveMinutes = 0;           // 0 off
     std::uint64_t lastSwipe = 0;       // time of the last trackpad scroll event (ms)
+    // A touch screen: a window's title bar tapped twice closes it (a tap on its close button).
+    const void* titleTapped = nullptr;  // the window whose title bar was tapped last
+    std::uint64_t titleTapAt = 0;
+    float titleTapX = 0, titleTapY = 0;
+    std::optional<SDL_FPoint> closeTap;  // where the close button is, for the release
     bool paused = false;               // P: the game stands still
     // The game's speed: each step runs the game `speed` times. V switches
     // between 1 and 2; with the cheat ("winter" typed) Alt+1..6 choose
@@ -2097,7 +2102,18 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 break;
             }
             // A window's title bar: the window is picked up and moved.
-            if (ev->button.button == SDL_BUTTON_LEFT && app->ui->grab(sx / app->ui->scale(), sy / app->ui->scale())) break;
+            if (ev->button.button == SDL_BUTTON_LEFT && app->ui->grab(sx / app->ui->scale(), sy / app->ui->scale())) {
+                const std::uint64_t now = SDL_GetTicks();
+                if (app->touch && app->ui->grabbed() == app->titleTapped && now - app->titleTapAt < 400 &&
+                    std::abs(sx - app->titleTapX) < 30 * density && std::abs(sy - app->titleTapY) < 30 * density) {
+                    app->closeTap = app->ui->grabbed() ? std::optional<SDL_FPoint>(app->ui->grabbedClose()) : std::nullopt;
+                    app->pressX = sx, app->pressY = sy;
+                    app->titleTapped = nullptr;
+                } else {
+                    app->titleTapped = app->ui->grabbed(), app->titleTapAt = now, app->titleTapX = sx, app->titleTapY = sy;
+                }
+                break;
+            }
             if (app->showMinimap) {
                 int w = 0, h = 0;
                 SDL_GetRenderOutputSize(app->renderer, &w, &h);
@@ -2155,10 +2171,27 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             if (app->ui->dragging()) {
                 app->ui->release();
                 app->pressed = false;
-                break;
+                if (!app->closeTap) break;
             }
             float sx = ev->button.x * density, sy = ev->button.y * density;
             bool click = app->pressed && std::abs(sx - app->pressX) < 6 * density && std::abs(sy - app->pressY) < 6 * density;
+            if (app->closeTap) {
+                // A title bar tapped twice: its close button, as if tapped.
+                const float us = app->ui->scale();
+                sx = app->closeTap->x * us, sy = app->closeTap->y * us;
+                click = true;
+                app->closeTap.reset();
+                if (app->showMinimap) {
+                    int mw = 0, mh = 0;
+                    SDL_GetRenderOutputSize(app->renderer, &mw, &mh);
+                    const SDL_FRect f = app->mapMove.moved(mapWindowFrame(static_cast<float>(mw) / us, static_cast<float>(mh) / us, app->minimap->aspect(), app->touch));
+                    const SDL_FRect c = s2::Ui::closeButton(f);
+                    if (sx / us >= c.x && sx / us < c.x + c.w && sy / us >= c.y && sy / us < c.y + c.h) {
+                        app->showMinimap = false;  // the map's window takes its close button on the press
+                        break;
+                    }
+                }
+            }
             app->pressed = false;
             if (!click) break;
             if (ev->button.button == SDL_BUTTON_RIGHT) {
@@ -2626,6 +2659,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         }
         case SDL_EVENT_MOUSE_MOTION:
             if (app->action.isOpen()) app->action.hover(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
+            // The second tap moving the window: no close.
+            if (app->closeTap && (std::abs(ev->motion.x * density - app->pressX) > 6 * density || std::abs(ev->motion.y * density - app->pressY) > 6 * density))
+                app->closeTap.reset();
             if (app->ui->dragging()) app->ui->dragTo(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
             else if (app->observeDragging >= 0) {
                 s2::ObservationWindow& o = app->observes[static_cast<std::size_t>(app->observeDragging)];

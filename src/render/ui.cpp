@@ -464,6 +464,9 @@ bool Ui::grab(float x, float y) {
         if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
             dragged_ = it->second;
             grabX_ = x - dragged_->dx, grabY_ = y - dragged_->dy;
+            // The handle leaves the close button (and the help button) out of the title bar.
+            const SDL_FRect c = closeButton({r.x - 28, r.y, r.w + 56, kTitleHeight});
+            grabbedClose_ = {c.x + c.w / 2, c.y + c.h / 2};
             return true;
         }
     }

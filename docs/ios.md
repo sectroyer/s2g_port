@@ -186,6 +186,8 @@ Apple ID allows a few devices and 3 apps at a time.
 - Two fingers tapped together (short, without moving): the houses' names on
   or off (the key C); while a road is being laid out, it stops the road
   instead. Three fingers: the houses' status (the key S).
+- A window's title bar: drag it to move the window; tap it twice quickly to
+  close the window (as its close button does).
 - The map window (the globe on the bar) has a second row of buttons on touch
   screens: pause (P), double speed (V), to the headquarters (H) and back to
   the last place (B).

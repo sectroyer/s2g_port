@@ -78,6 +78,9 @@ public:
     bool dragging() const { return dragged_ != nullptr; }
     void dragTo(float x, float y);
     void release() { dragged_ = nullptr; }
+    // The window picked up last, and where its close button is (in UI pixels).
+    const Movable* grabbed() const { return dragged_; }
+    SDL_FPoint grabbedClose() const { return grabbedClose_; }
     // Where the close button is, for a window at `outer`.
     static SDL_FRect closeButton(SDL_FRect outer) { return {outer.x + 10, outer.y + 2, 16, 16}; }
 
@@ -170,6 +173,7 @@ private:
     std::vector<std::pair<SDL_FRect, Movable*>> handles_;
     Movable* dragged_ = nullptr;
     float grabX_ = 0, grabY_ = 0;
+    SDL_FPoint grabbedClose_{};
     float tipX_ = 0, tipY_ = 0;  // in screen pixels (a control may be drawn at its own scale)
     SDL_FRect tipRect_{};        // the control's, in screen pixels
     bool touch_ = false;
