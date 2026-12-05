@@ -1,7 +1,8 @@
-# Installing on an iPad (free Apple ID)
+# Installing on an iPad or iPhone (free Apple ID)
 
 Step by step, as done for an iPad mini 2 with iOS 12.5 and Xcode 16.4 on an
-Apple silicon Mac. No paid developer account is needed. With a free Apple ID
+Apple silicon Mac; iPhones (iOS 16 and newer) take the same steps plus
+Developer Mode (step 6). No paid developer account is needed. With a free Apple ID
 the app runs for 7 days; then it is installed again the same way (step 9).
 
 ## 1. What you need
@@ -9,7 +10,7 @@ the app runs for 7 days; then it is installed again the same way (step 9).
 - A Mac with Xcode (from the App Store) and CMake (`sudo port install cmake`).
 - The port's sources, the SDL3 source (3.4 or newer) and your own copy of
   The Settlers II Gold (the GOG edition works).
-- An Apple ID and a USB cable for the iPad.
+- An Apple ID and a USB cable for the iPad or iPhone.
 
 ## 2. Build SDL3 for iOS
 
@@ -77,6 +78,12 @@ With Finder:
 1. Connect it with the cable, unlock it and tap **Trust** on the iPad.
 2. Xcode, Window, **Devices and Simulators**: the iPad is shown; wait while it
    is "preparing" until it is ready.
+   On iOS 16 and newer the device also needs **Developer Mode**: Settings,
+   Privacy & Security, **Developer Mode** (at the bottom), on; the device
+   restarts; unlock it and confirm **Turn On**. The switch appears only after
+   Xcode has connected to the device: if it is missing, press **Run** once
+   (step 8; it may fail) and look again. Until then Xcode says "Developer Mode
+   disabled" or "Waiting to reconnect".
 3. Xcode, Settings, **Accounts**, **+**, Apple ID: sign in. It is shown as
    "Your Name (Personal Team)".
 
@@ -94,7 +101,8 @@ Xcode makes the certificate and the profile by itself.
 2. Press **Run** (the triangle, or Cmd+R).
 3. The first time the iPad refuses to open it ("Untrusted Developer"). On the
    iPad: Settings, General, **Device Management** (Profiles & Device
-   Management), your Apple ID, **Trust**. Then start it from its icon.
+   Management; on newer iOS **VPN & Device Management**), your Apple ID
+   under Developer App, **Trust**. Then start it from its icon.
 
 ## 9. The game's files
 
@@ -166,7 +174,8 @@ once:
    entry, about 8 GB with the simulator; Xcode also offers it in a dialog
    when Run needs it). Older devices also need the support files of step 5.
 2. Connect the device, unlock it, tap **Trust**; in Xcode's **Devices and
-   Simulators** wait until it is ready.
+   Simulators** wait until it is ready. On iOS 16 and newer turn on
+   Developer Mode (step 6).
 3. In the project, choose the device at the top and press **Run**. This
    registers it and makes a new profile with all your devices.
 4. Build again as above and install with `-u <UDID>`. Check that the device
@@ -176,9 +185,35 @@ once:
 security cms -D -i ios/build/src/Release-iphoneos/S2G_Port.app/embedded.mobileprovision | grep -A5 ProvisionedDevices
 ```
 
-If the install says `ApplicationVerificationFailed`, or Xcode "Unable to
-install" with code -402620395, the device is not in the profile yet. A free
+If the install says `ApplicationVerificationFailed` ("A valid provisioning
+profile for this executable was not found"), or Xcode "Unable to install"
+with code -402620395, the device is not in the profile yet. Building with
+cmake alone keeps the old profile; once the device is ready and in Developer
+Mode, this also registers it without the Run button (delete the built
+`S2G_Port.app` first):
+
+```sh
+xcodebuild -project ios/build/s2g_port.xcodeproj -scheme s2g -configuration Release \
+  -destination "platform=iOS,id=<UDID>" -allowProvisioningUpdates \
+  -allowProvisioningDeviceRegistration build
+```
+
+The profile Xcode makes may list only the new device; build once like this
+for every other device while it is connected to add it back. A free
 Apple ID allows a few devices and 3 apps at a time.
+
+### Updating over Wi-Fi (iOS 17 and newer)
+
+A device paired with Xcode ("Connect via network" in Devices and Simulators)
+takes an update without the cable, keeping the game's files and saves:
+
+```sh
+xcrun devicectl list devices                                  # the device's identifier
+xcrun devicectl device install app --device <ID> ios/build/src/Release-iphoneos/S2G_Port.app
+```
+
+Unlock the device first. This makes no copy of the saves on the Mac (the
+script does); older iPads need the cable and the script.
 
 ## Playing with fingers
 
