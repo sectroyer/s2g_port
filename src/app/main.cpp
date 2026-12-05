@@ -248,6 +248,7 @@ struct App {
 
 struct Options {
     std::optional<fs::path> gameDir;
+    std::optional<fs::path> documents;  // everything the game keeps goes under this folder
     bool saveGameDir = false;
     std::string map = kDefaultMap;
     std::optional<fs::path> originalSave;  // WORLDNNN.DAT of a game saved by the original game
@@ -383,6 +384,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         auto v = next();
         if (!v) return std::nullopt;
         if (a == "--game-dir") o.gameDir = *v;
+        else if (a == "--documents") o.documents = *v;
         else if (a == "--map") o.map = *v;
         else if (a == "--zoom") o.zoom = std::stof(*v);
         else if (a == "--export-save") o.exportSave = std::atoi(v->c_str());
@@ -430,27 +432,34 @@ SDL_AppResult fail(const char* fmt, const std::string& arg) {
     return SDL_APP_FAILURE;
 }
 
+// A Settlers II installation in a documents folder, or up to two folders deep in it.
+std::optional<fs::path> findGameIn(const fs::path& docs) {
+    std::error_code ec;
+    std::vector<fs::path> look{docs};
+    for (const auto& e : fs::directory_iterator(docs, ec))
+        if (e.is_directory(ec)) {
+            look.push_back(e.path());
+            for (const auto& e2 : fs::directory_iterator(e.path(), ec))
+                if (e2.is_directory(ec)) look.push_back(e2.path());
+        }
+    for (const fs::path& p : look)
+        if (s2::checkGameDir(p).ok) return p;
+    return std::nullopt;
+}
+
 // No (good) game folder configured: the system's folder dialog asks for it,
 // again until a Settlers II installation is chosen or the dialog is cancelled.
+// With --documents the game is first looked for in that folder.
 std::optional<fs::path> askGameDir(const std::string& why) {
+    if (s2::documentsDir())
+        if (auto found = findGameIn(*s2::documentsDir())) return found;
 #if defined(SDL_PLATFORM_IOS)
     // iOS has no folder dialog: the game is copied into the app's own files
     // (Finder, the device, Files: S2G_Port), and looked for there, two
     // folders deep.
     (void)why;
-    if (const char* home = std::getenv("HOME")) {
-        const fs::path docs = fs::path(home) / "Documents";
-        std::error_code ec;
-        std::vector<fs::path> look{docs};
-        for (const auto& e : fs::directory_iterator(docs, ec))
-            if (e.is_directory(ec)) {
-                look.push_back(e.path());
-                for (const auto& e2 : fs::directory_iterator(e.path(), ec))
-                    if (e2.is_directory(ec)) look.push_back(e2.path());
-            }
-        for (const fs::path& p : look)
-            if (s2::checkGameDir(p).ok) return p;
-    }
+    if (const char* home = std::getenv("HOME"); home && !s2::documentsDir())
+        if (auto found = findGameIn(fs::path(home) / "Documents")) return found;
     SDL_InitSubSystem(SDL_INIT_VIDEO);
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "S2G_Port",
                              "S2G_Port plays The Settlers II\u2122 Gold Edition with your own copy of the game.\n\n"
@@ -539,9 +548,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     auto opts = parseArgs(argc, argv);
     if (!opts) {
         std::fprintf(stderr,
-                     "usage: s2g [--game-dir DIR] [--save-game-dir] [--map PATH] [--zoom Z] [--center X,Y] [--window-size WxH] [--export-save SLOT] [--import-save FILE] "
+                     "usage: s2g [--game-dir DIR] [--save-game-dir] [--documents DIR] [--map PATH] [--zoom Z] [--center X,Y] [--window-size WxH] [--export-save SLOT] [--import-save FILE] "
                      "[--screenshot OUT.bmp] [--write-icon OUT.bmp] [--demo [--ticks N]] [--computer [--ticks N]] [--build-mode] [--no-music] [--midi-music] [--soft-synth] [--fight-demo] [--load SAVE] [--save SAVE] [--mission N] [--campaign] [--open-settings PAGE] [--open-stats N] [--open WINDOW] [--menu] [--simple-ai] [--touch-ui] [--editor]\n");
         return SDL_APP_FAILURE;
+    }
+    if (opts->documents) {
+        std::error_code ec;
+        s2::setDocumentsDir(fs::absolute(*opts->documents, ec));
     }
     auto dir = s2::findGameDir(opts->gameDir);
     std::string problem;
@@ -1093,8 +1106,15 @@ void updateTitle(App& app) {
 // The user's folder: settings, saved games, the tables, the editor's maps. On
 // iOS it is Documents/S2G_Port, where the Finder and the Files app reach it
 // (and an install script can keep it) - the first time, what an older
-// version kept in Library is copied there.
+// version kept in Library is copied there. With --documents it is
+// <documents>/S2G_Port.
 std::string userDir() {
+    if (const auto& docs = s2::documentsDir()) {
+        const s2::fs::path dir = *docs / "S2G_Port";
+        std::error_code ec;
+        s2::fs::create_directories(dir, ec);
+        return dir.string() + "/";
+    }
     char* pref = SDL_GetPrefPath("s2g", "s2g");
     std::string dir = pref ? pref : "";
     SDL_free(pref);

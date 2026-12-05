@@ -252,6 +252,36 @@ Connect the iPad, build again (a new profile for 7 days) and press **Run** in
 Xcode (step 8) or run `tools/ios_install.sh` with the app only (section 10);
 the new copy replaces the old one and keeps the files.
 
+## As a framework (for embedding in another app)
+
+`-DS2_IOS_FRAMEWORK=ON` (default OFF) builds `S2G_Port.framework` instead of
+the app. It needs SDL3 as a shared framework (the embedding app ships the one
+copy of SDL), and exports only SDL's four main callbacks (`SDL_AppInit`,
+`SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit`), which the embedding app
+calls. The framework is not signed here; the embedding app signs it.
+
+```sh
+cmake -S SDL3-3.4.10 -B sdl-shared-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_FRAMEWORK=ON \
+  -DCMAKE_INSTALL_PREFIX=$PWD/sdl-shared-install
+cmake --build sdl-shared-build --config Release --target install -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+# SDL 3.4.10 installs the framework's CMake config apart from its targets:
+cp sdl-shared-install/SDL3.framework/Versions/A/Resources/CMake/SDL3Config*.cmake \
+   sdl-shared-install/SDL3.framework/Resources/CMake/
+
+cmake -S . -B build-ios-fw -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DS2_BUILD_TESTS=OFF -DS2_BUILD_TOOLS=OFF -DS2_SANITIZE=OFF -DS2_IOS_FRAMEWORK=ON \
+  -DSDL3_DIR=$PWD/sdl-shared-install/SDL3.framework/Resources/CMake
+cmake --build build-ios-fw --config Release --target s2g -- -sdk iphoneos
+nm -gU build-ios-fw/src/Release-iphoneos/S2G_Port.framework/S2G_Port   # the four SDL_App* only
+```
+
+The embedding app passes `--documents <folder>` in `argv` to keep the game's
+files apart from its own (see the README): the game is then looked for in that
+folder, and its settings and saves go to `<folder>/S2G_Port`.
+
 ## Where the saves are
 
 The app keeps its settings and saved games in its files' folder

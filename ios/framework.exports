@@ -1,0 +1,4 @@
+_SDL_AppInit
+_SDL_AppIterate
+_SDL_AppEvent
+_SDL_AppQuit

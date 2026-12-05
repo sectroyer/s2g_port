@@ -84,6 +84,10 @@ signing with a free Apple ID, copying the game with its music prepared by
 `s2dump ios-folder`, renewing after 7 days), is in
 [docs/ios.md](docs/ios.md).
 
+`-DS2_IOS_FRAMEWORK=ON` builds the game as a framework for embedding in
+another app (`S2G_Port.framework`) instead of as an app: see docs/ios.md,
+"As a framework".
+
 ## Pointing the port at your game
 
 Any of (first match wins):
@@ -94,6 +98,13 @@ Any of (first match wins):
 
 The directory is the one containing `DATA/` and `GFX/`. File names are matched
 case-insensitively.
+
+`--documents DIR` keeps everything the port writes under one folder, for a
+portable install or for embedding: settings, saved games and the game's
+tables go to `DIR/S2G_Port/` (also the `config.ini` above), and when no game
+folder is set the game is looked for in `DIR` and up to two folders below it
+before asking. The layout is the same as in the iOS app's files, so such a
+folder can be copied to and from a device as it is.
 
 ### The GOG edition on a Mac
 

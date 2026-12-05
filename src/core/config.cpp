@@ -38,7 +38,18 @@ GameDirCheck checkGameDir(const fs::path& dir) {
     return result;
 }
 
+namespace {
+std::optional<fs::path>& documentsOverride() {
+    static std::optional<fs::path> dir;
+    return dir;
+}
+}  // namespace
+
+void setDocumentsDir(const fs::path& dir) { documentsOverride() = dir; }
+const std::optional<fs::path>& documentsDir() { return documentsOverride(); }
+
 fs::path configFilePath() {
+    if (documentsDir()) return *documentsDir() / "S2G_Port/config.ini";
 #if defined(__APPLE__) && TARGET_OS_IPHONE
     // With the user's other files, where the Files app reaches them.
     if (const char* home = std::getenv("HOME")) return fs::path(home) / "Documents/S2G_Port/config.ini";

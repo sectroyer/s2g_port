@@ -19,7 +19,15 @@ struct GameDirCheck {
 
 GameDirCheck checkGameDir(const s2::fs::path& dir);
 
-// Platform config file location (e.g. ~/Library/Application Support/s2g_port/config.ini).
+// A folder given with --documents: everything the game keeps (settings, saved
+// games, the game's files when looked for) is then under it, laid out as in
+// the iOS app's Documents (S2G_Port/ for the user's files). For a portable
+// install or for embedding in another app.
+void setDocumentsDir(const s2::fs::path& dir);
+const std::optional<s2::fs::path>& documentsDir();
+
+// Platform config file location (e.g. ~/Library/Application Support/s2g_port/config.ini;
+// <documents>/S2G_Port/config.ini with --documents).
 s2::fs::path configFilePath();
 
 // Resolution order: explicit (--game-dir) -> S2_GAME_DIR -> config file.

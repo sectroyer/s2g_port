@@ -78,6 +78,12 @@ target_link_libraries(s2sim PUBLIC s2world PRIVATE s2_warnings)
 
 if(S2_BUILD_GAME)
   find_package(SDL3 REQUIRED CONFIG)
+  # As a framework the game uses the SDL of the app that embeds it (one SDL
+  # per process), so it links the shared library and holds no copy of SDL.
+  set(S2_SDL SDL3::SDL3)
+  if(S2_IOS_FRAMEWORK AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(S2_SDL SDL3::SDL3-shared)
+  endif()
   add_library(s2render STATIC
     render/sprite_cache.cpp
     render/map_view.cpp
@@ -98,7 +104,7 @@ if(S2_BUILD_GAME)
   render/observation_window.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-  target_link_libraries(s2render PUBLIC s2sim SDL3::SDL3 PRIVATE s2_warnings)
+  target_link_libraries(s2render PUBLIC s2sim ${S2_SDL} PRIVATE s2_warnings)
 
   # Music: the system synthesizer where there is one, else the port's own
   # (which Apple builds have too, for --soft-synth).
@@ -112,7 +118,7 @@ if(S2_BUILD_GAME)
     enable_language(OBJCXX)
     add_library(s2platform STATIC platform/music_none.cpp platform/music_synth.cpp platform/music_mp3.cpp platform/app_icon_none.cpp platform/share_ios.mm platform/audio_session_ios.mm)
     set_source_files_properties(platform/share_ios.mm platform/audio_session_ios.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-    target_link_libraries(s2platform PUBLIC s2core SDL3::SDL3 PRIVATE "-framework UIKit" "-framework AVFoundation")
+    target_link_libraries(s2platform PUBLIC s2core ${S2_SDL} PRIVATE "-framework Foundation" "-framework UIKit" "-framework AVFoundation")
   else()
     add_library(s2platform STATIC platform/music_none.cpp platform/music_synth.cpp platform/music_mp3.cpp platform/app_icon_none.cpp platform/share_none.cpp platform/audio_session_none.cpp)
     target_link_libraries(s2platform PUBLIC s2core SDL3::SDL3)
@@ -120,7 +126,25 @@ if(S2_BUILD_GAME)
   target_include_directories(s2platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/third_party/minimp3)
   target_compile_definitions(s2platform PRIVATE MINIMP3_NO_SIMD=1)
 
-  if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  if(S2_IOS_FRAMEWORK AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # iOS, S2_IOS_FRAMEWORK: the game as a framework (S2G_Port.framework) for
+    # embedding in another app. That app provides SDL3 (shared), loads the
+    # framework and calls its SDL main callbacks, the only symbols exported;
+    # it also signs the framework when embedding it.
+    set(S2_IOS_BUNDLE_ID "org.s2g.port" CACHE STRING "The iOS app's bundle identifier (must be unique per Apple ID)")
+    add_library(s2g SHARED app/main.cpp)
+    set_target_properties(s2g PROPERTIES
+      FRAMEWORK TRUE
+      OUTPUT_NAME S2G_Port
+      MACOSX_FRAMEWORK_IDENTIFIER "${S2_IOS_BUNDLE_ID}.framework"
+      MACOSX_FRAMEWORK_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+      MACOSX_FRAMEWORK_BUNDLE_VERSION "${PROJECT_VERSION}"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${S2_IOS_BUNDLE_ID}.framework"
+      XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+      XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
+    target_compile_definitions(s2g PRIVATE SDL_MAIN_NOIMPL)
+    target_link_options(s2g PRIVATE "-Wl,-exported_symbols_list,${PROJECT_SOURCE_DIR}/ios/framework.exports")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # iOS: the app bundle itself (signed by Xcode with S2_IOS_TEAM).
     set(S2_IOS_TEAM "" CACHE STRING "Apple development team id for signing the iOS app")
     set(S2_IOS_BUNDLE_ID "org.s2g.port" CACHE STRING "The iOS app's bundle identifier (must be unique per Apple ID)")
