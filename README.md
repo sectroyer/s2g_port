@@ -56,7 +56,7 @@ Checked with Xcode 16 for iOS 12 and newer (an iPad mini 2). SDL3 is built
 for iOS first, from its source:
 
 ```sh
-cmake -S SDL3-3.4.10 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+cmake -S SDL3-3.4.20 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DSDL_SHARED=OFF -DSDL_STATIC=ON -DCMAKE_INSTALL_PREFIX=$PWD/sdl-install
 cmake --build sdl-build --config Release -- -sdk iphoneos

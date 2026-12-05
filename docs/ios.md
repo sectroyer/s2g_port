@@ -17,7 +17,7 @@ the app runs for 7 days; then it is installed again the same way (step 9).
 In a folder of your own (here `ios/`, next to the SDL3 source):
 
 ```sh
-cmake -S SDL3-3.4.10 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+cmake -S SDL3-3.4.20 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DSDL_SHARED=OFF -DSDL_STATIC=ON -DCMAKE_INSTALL_PREFIX=$PWD/sdl-install
 cmake --build sdl-build --config Release -- -sdk iphoneos
@@ -261,12 +261,12 @@ copy of SDL), and exports only SDL's four main callbacks (`SDL_AppInit`,
 calls. The framework is not signed here; the embedding app signs it.
 
 ```sh
-cmake -S SDL3-3.4.10 -B sdl-shared-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+cmake -S SDL3-3.4.20 -B sdl-shared-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_FRAMEWORK=ON \
   -DCMAKE_INSTALL_PREFIX=$PWD/sdl-shared-install
 cmake --build sdl-shared-build --config Release --target install -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
-# SDL 3.4.10 installs the framework's CMake config apart from its targets:
+# SDL (3.4.10 to 3.4.20 at least) installs the framework's CMake config apart from its targets:
 cp sdl-shared-install/SDL3.framework/Versions/A/Resources/CMake/SDL3Config*.cmake \
    sdl-shared-install/SDL3.framework/Resources/CMake/
 
