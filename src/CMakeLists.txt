@@ -215,6 +215,11 @@ if(S2_BUILD_GAME)
         add_custom_command(TARGET ${app} POST_BUILD
           COMMAND ${CMAKE_SOURCE_DIR}/tools/bundle_sdl.sh $<TARGET_FILE:${app}> $<TARGET_LINKER_FILE:SDL3::SDL3>
           VERBATIM)
+      else()
+        # Signed again as a whole (ad hoc), as the bundling step does.
+        add_custom_command(TARGET ${app} POST_BUILD
+          COMMAND codesign --force -s - $<TARGET_BUNDLE_DIR:${app}>
+          VERBATIM)
       endif()
     endforeach()
     set_target_properties(s2g_app PROPERTIES OUTPUT_NAME S2G_Port MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
