@@ -211,9 +211,11 @@ if(S2_BUILD_GAME)
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
-      add_custom_command(TARGET ${app} POST_BUILD
-        COMMAND ${CMAKE_SOURCE_DIR}/tools/bundle_sdl.sh $<TARGET_FILE:${app}> $<TARGET_LINKER_FILE:SDL3::SDL3>
-        VERBATIM)
+      if(S2_BUNDLE_SDL)
+        add_custom_command(TARGET ${app} POST_BUILD
+          COMMAND ${CMAKE_SOURCE_DIR}/tools/bundle_sdl.sh $<TARGET_FILE:${app}> $<TARGET_LINKER_FILE:SDL3::SDL3>
+          VERBATIM)
+      endif()
     endforeach()
     set_target_properties(s2g_app PROPERTIES OUTPUT_NAME S2G_Port MACOSX_BUNDLE_BUNDLE_NAME "S2G_Port"
       MACOSX_BUNDLE_GUI_IDENTIFIER "org.s2g.port")

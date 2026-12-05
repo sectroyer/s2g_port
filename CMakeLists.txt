@@ -14,6 +14,7 @@ option(S2_SANITIZE "Build with AddressSanitizer and UBSan" ON)
 option(S2_BUILD_TESTS "Build unit tests" ON)
 option(S2_BUILD_TOOLS "Build asset tools" ON)
 option(S2_BUILD_GAME "Build the game executable (needs SDL3)" ON)
+option(S2_BUNDLE_SDL "macOS: copy SDL3 into the .app bundles (self-contained); OFF uses the system's SDL3 where it is installed" ON)
 option(S2_IOS_FRAMEWORK "iOS: build the game as a framework for embedding in another app, instead of as an app (needs a shared SDL3)" OFF)
 
 add_library(s2_warnings INTERFACE)
