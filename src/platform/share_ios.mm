@@ -25,4 +25,22 @@ bool shareFile(SDL_Window* window, const std::string& path, SDL_FRect from) {
     }
 }
 
+namespace {
+std::string launchFile;
+// Before main: the launch options name the file the app was started for.
+__attribute__((constructor)) void watchLaunch() {
+    @autoreleasepool {
+        [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification
+                                                          object:nil
+                                                           queue:nil
+                                                      usingBlock:^(NSNotification* note) {
+                                                          NSURL* url = note.userInfo[UIApplicationLaunchOptionsURLKey];
+                                                          if (url.isFileURL && url.path) launchFile = url.path.UTF8String;
+                                                      }];
+    }
+}
+}  // namespace
+
+std::string launchedWithFile() { return launchFile; }
+
 }  // namespace s2

@@ -141,6 +141,12 @@ Both ways work with no code in the host beyond the following:
   the file): the host starts this game with `--import-save <file>` added to
   `argv`, next to `--documents <dir>`. The game copies it into a free slot
   and starts at the load window instead of the intro.
+- **Started by the file** (standalone app, not running): the game reads
+  the file from the launch options itself, because on iOS 12 SDL loses it.
+  Inside a host this stays empty (the framework is loaded after launch), so
+  the host passes the file with `--import-save`. A host on SDL's app
+  delegate has the same iOS 12 problem itself. A file arriving both at
+  start and as an event is taken in once.
 - AirDrop, Mail and Messages files arrive in the host's own
   `Documents/Inbox`, outside `<documents>`. The game only reads them; the host
   may delete them once the game has started.

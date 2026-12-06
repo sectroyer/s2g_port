@@ -62,6 +62,7 @@
 #include "render/ui.h"
 
 #include <random>
+#include <set>
 #include <atomic>
 #include <thread>
 #include <SDL3/SDL.h>
@@ -179,6 +180,7 @@ struct App {
     std::array<bool, s2::StartScreens::kContinents> conquered{};  // kept in world.dat
     std::uint64_t lastAutosave = 0;    // game step of the last autosave
     bool played = false;               // a game has been played (not just the map behind the menu)
+    std::set<std::string> sharedTaken;  // shared saved games taken in (one can arrive twice: at start and as an event)
     bool away = false;                 // the app sent away (its sound let go); SDL hands these events over twice
     s2::InventoryWindow inventory;
     s2::BuildingsWindow buildingList;
@@ -942,9 +944,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         if (path) std::fprintf(stderr, "shared game: %s\n", path->c_str());
         else std::fprintf(stderr, "slot %d has no game\n", *opts->exportSave);
     }
+    // A shared saved game: given by the embedding app, or the file iOS started
+    // the app for.
+    std::optional<std::string> importFile = opts->importSave;
+    if (!importFile)
+        if (std::string f = s2::launchedWithFile(); f.size() > 8 && SDL_strcasecmp(f.c_str() + f.size() - 8, ".s2gsave") == 0)
+            importFile = f;
     int importedSlot = -1;
-    if (opts->importSave) {
-        importedSlot = unpackIntoFreeSlot(*opts->importSave);
+    if (importFile) {
+        app->sharedTaken.insert(*importFile);
+        importedSlot = unpackIntoFreeSlot(*importFile);
         std::fprintf(stderr, importedSlot >= 0 ? "imported into slot %d\n" : "not imported (no free slot or not a saved game)\n", importedSlot + 1);
     }
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
@@ -1852,7 +1861,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             // A shared saved game opened with the app (AirDrop, Messages, Mail,
             // Files): into a free slot, and the load window shows it.
             const std::string file = ev->drop.data ? ev->drop.data : "";
-            if (file.size() > 8 && SDL_strcasecmp(file.c_str() + file.size() - 8, ".s2gsave") == 0) {
+            if (file.size() > 8 && SDL_strcasecmp(file.c_str() + file.size() - 8, ".s2gsave") == 0 && app->sharedTaken.insert(file).second) {
                 const int slot = unpackIntoFreeSlot(file);
                 std::fprintf(stderr, slot >= 0 ? "shared game %s into slot %d\n" : "shared game %s: no free slot or not a saved game\n", file.c_str(), slot + 1);
                 app->saveLoad.open(false, saveSlots(*app, false));
