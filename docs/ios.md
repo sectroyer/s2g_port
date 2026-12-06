@@ -281,6 +281,8 @@ nm -gU build-ios-fw/src/Release-iphoneos/S2G_Port.framework/S2G_Port   # the fou
 The embedding app passes `--documents <folder>` in `argv` to keep the game's
 files apart from its own (see the README): the game is then looked for in that
 folder, and its settings and saves go to `<folder>/S2G_Port`.
+Everything else such an app needs (the game data, the files to back up, the
+icon, the Info.plist keys, shared saved games) is in `ios/EMBEDDING.md`.
 
 ## Where the saves are
 
