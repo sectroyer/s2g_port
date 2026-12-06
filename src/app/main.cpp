@@ -449,10 +449,7 @@ std::optional<fs::path> findGameIn(const fs::path& docs) {
 
 // No (good) game folder configured: the system's folder dialog asks for it,
 // again until a Settlers II installation is chosen or the dialog is cancelled.
-// With --documents the game is first looked for in that folder.
 std::optional<fs::path> askGameDir(const std::string& why) {
-    if (s2::documentsDir())
-        if (auto found = findGameIn(*s2::documentsDir())) return found;
 #if defined(SDL_PLATFORM_IOS)
     // iOS has no folder dialog: the game is copied into the app's own files
     // (Finder, the device, Files: S2G_Port), and looked for there, two
@@ -561,8 +558,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!dir) problem = "The game folder is not set yet.";
     else if (!s2::checkGameDir(*dir).ok) problem = "The game folder " + dir->string() + " is not a The Settlers II\u2122 installation.";
     if (!problem.empty()) {
-        // Asked for in a dialog (a screenshot run has no one to ask).
-        auto chosen = opts->screenshot || opts->writeIcon ? std::nullopt : askGameDir(problem);
+        // Found in the documents folder, or asked for in a dialog (a
+        // screenshot run has no one to ask).
+        std::optional<fs::path> chosen;
+        if (s2::documentsDir()) chosen = findGameIn(*s2::documentsDir());
+        if (!chosen && !opts->screenshot && !opts->writeIcon) chosen = askGameDir(problem);
         if (!chosen) {
             if (!dir)
                 return fail("The Settlers II\u2122 installation is not configured.\n"
@@ -942,9 +942,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         if (path) std::fprintf(stderr, "shared game: %s\n", path->c_str());
         else std::fprintf(stderr, "slot %d has no game\n", *opts->exportSave);
     }
+    int importedSlot = -1;
     if (opts->importSave) {
-        const int slot = unpackIntoFreeSlot(*opts->importSave);
-        std::fprintf(stderr, slot >= 0 ? "imported into slot %d\n" : "not imported (no free slot or not a saved game)\n", slot + 1);
+        importedSlot = unpackIntoFreeSlot(*opts->importSave);
+        std::fprintf(stderr, importedSlot >= 0 ? "imported into slot %d\n" : "not imported (no free slot or not a saved game)\n", importedSlot + 1);
     }
     if (opts->load && !loadGameFrom(*app, *opts->load)) return fail("could not load %s", opts->load->c_str());
     if (opts->save && !saveGameTo(*app, *opts->save)) return fail("could not save %s", opts->save->c_str());
@@ -954,10 +955,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (app->music && !app->musicOn) app->music->stop();
     if (app->music) app->music->setVolume(app->musicVolume);
     if (app->sound) app->sound->setVolume(app->effectsVolume);
-    if (opts->menu || argc == 1) {
+    // Started without options, the start menu. The documents folder and a
+    // shared saved game to take in don't count: an app embedding the game
+    // passes them, and the player still starts at the menu.
+    const int plainArgc = 1 + (opts->documents ? 2 : 0) + (opts->importSave ? 2 : 0);
+    if (opts->menu || argc == plainArgc) {
         openStartMenu(*app);
         app->start->show(s2::StartScreens::Screen::Title);
-        if (!app->screenshotPath) startIntro(*app);  // the introduction first
+        if (importedSlot >= 0) app->saveLoad.open(false, saveSlots(*app, false));  // the shared game, ready to load
+        else if (!app->screenshotPath) startIntro(*app);                          // the introduction first
     }
     if (opts->startScreen > 0) {
         openStartMenu(*app);
