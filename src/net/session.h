@@ -45,12 +45,13 @@ struct Lobby {
     std::string map;        // the map's path at the host (for the record)
     std::string mapTitle;
     u8 mapPlayers = 0;      // the map's players (rows of the setup)
+    bool saved = false;     // a saved game continued (mapTitle: its title and time)
     std::array<Slot, 7> slots{};
     u8 objective = 0, alliances = 0, startGoods = 2;
     bool exploration = true, randomStart = false;
     template <typename A>
     void serialize(A& a) {
-        io(a, map), io(a, mapTitle), io(a, mapPlayers), io(a, slots), io(a, objective), io(a, alliances), io(a, startGoods), io(a, exploration), io(a, randomStart);
+        io(a, map), io(a, mapTitle), io(a, mapPlayers), io(a, saved), io(a, slots), io(a, objective), io(a, alliances), io(a, startGoods), io(a, exploration), io(a, randomStart);
     }
     std::array<bool, 7> humans() const {
         std::array<bool, 7> h{};
@@ -65,6 +66,8 @@ struct StartInfo {
     u32 seed = 1;       // the game's
     u32 shuffle = 0;    // the start positions' shuffle
     int me = 0;         // this device's player
+    Bytes savedGame;    // a saved game to continue (empty: a new game on the map)
+    std::uint64_t startTick = 0;  // the game's step at the start (a saved game's)
 };
 
 class Session {
@@ -99,7 +102,7 @@ public:
     void kick(int slot);
 
     // The host starts the game: everyone (itself too) gets a StartInfo.
-    void start(const Bytes& mapFile, u32 seed, u32 shuffle);
+    void start(const Bytes& mapFile, u32 seed, u32 shuffle, const Bytes& savedGame = {}, std::uint64_t startTick = 0);
     std::optional<StartInfo> takeStart() { return std::exchange(start_, std::nullopt); }
 
     // While the game runs (after the start).

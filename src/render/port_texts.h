@@ -26,6 +26,7 @@ enum class PortText {
     WaitingFor,      // %s
     Desync,          // %d: the step
     HostLeft,
+    SavedGames,      // the map choice's tab of saved games (network play)
     Count
 };
 

@@ -30,6 +30,7 @@ constexpr std::array<Pair, static_cast<std::size_t>(PortText::Count)> kTexts = {
     {"Waiting for: %s", "Czekam na: %s"},
     {"The games on the devices differ (step %d): the game stops", "Gry na urządzeniach się różnią (krok %d): gra stoi"},
     {"The host left the game", "Gospodarz opuścił grę"},
+    {"Saved", "Zapisane"},
 }};
 
 }  // namespace

@@ -221,6 +221,8 @@ struct App {
     s2::Bytes lastLobby;               // the host's setup as last published
     std::uint64_t waitingSince = 0;    // SDL ticks the game began waiting for others (0: not waiting)
     bool desyncSaved = false;          // the game saved when the devices' games parted ways
+    std::string netSave;               // the host's chosen saved game, as last read
+    std::uint64_t netSaveTick = 0;     // its step
     // Network tests (Options::netHost ...).
     int netTestPlayers = 0, netTestTicks = 0;
     std::string netTestMap, netTestShot;
@@ -318,7 +320,7 @@ struct Options {
     // netHost - 1 devices joined; join a host; stop after netTicks steps (the state hash to stderr, a
     // screenshot to netShot); netFlags: flags near the headquarters now and then, so commands travel.
     int netHost = 0, netTicks = 0;
-    std::string netJoin, netShot;
+    std::string netJoin, netShot, netLoad;  // netLoad: the host continues this saved game
     bool netFlags = false;
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
@@ -450,6 +452,7 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--net-join") o.netJoin = *v;
         else if (a == "--net-ticks") o.netTicks = std::stoi(*v);
         else if (a == "--net-shot") o.netShot = *v;
+        else if (a == "--net-load") o.netLoad = *v;
         else if (a == "--world") o.world = std::stoi(*v);
         else if (a == "--show-building") o.showBuilding = std::stoi(*v);
         else if (a == "--center") {
@@ -564,6 +567,7 @@ void setSpeed(App& app, int speed);
 bool gamePaused(App& app);
 void leaveNetwork(App& app);
 void netAction(App& app, const s2::StartScreens::Action& a);
+bool readSavedPlayers(App& app, const std::string& path, std::array<bool, 7>& inGame, std::array<bool, 7>& people, std::uint64_t& tick);
 // A map by its path: in the game folder, or (the editor's) a file of its own.
 s2::Bytes readMapFile(const App& app, const std::string& path) {
     const s2::fs::path p(path);
@@ -1146,6 +1150,18 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         auto& l = app->net->lobby();
         l.map = app->netTestMap, l.mapTitle = "test", l.mapPlayers = 7;
         for (std::size_t p = 0; p < 7; ++p) l.slots[p] = {p == 0 ? s2::net::Slot::Host : p < static_cast<std::size_t>(app->netTestPlayers) ? s2::net::Slot::Open : s2::net::Slot::Out, p == 0 ? app->netName : std::string(), -1};
+        if (!opts->netLoad.empty()) {
+            // Continuing a saved game: its players (the others than the host's and
+            // the joined ones stay computers), its map, its step.
+            std::array<bool, 7> inGame{}, people{};
+            if (!readSavedPlayers(*app, opts->netLoad, inGame, people, app->netSaveTick)) return fail("could not read %s", opts->netLoad);
+            std::size_t size = 0;
+            if (void* m = SDL_LoadFile((opts->netLoad + ".map").c_str(), &size)) l.map.assign(static_cast<const char*>(m), size), SDL_free(m);
+            l.saved = true;
+            app->netSave = opts->netLoad;
+            for (std::size_t p = static_cast<std::size_t>(app->netTestPlayers); p < 7; ++p)
+                if (inGame[p]) l.slots[p] = {s2::net::Slot::Computer, {}, -1};
+        }
         std::fprintf(stderr, "network test: hosting on port %u\n", app->net->port());
     }
     if (!opts->netJoin.empty()) {
@@ -1554,6 +1570,47 @@ void playAlone(App& app) {
     app.humans = {true};
 }
 
+// The saved games the host may continue (the save slots, the automatic save).
+std::vector<s2::StartScreens::SavedGame> netSavedGames() {
+    std::vector<s2::StartScreens::SavedGame> v;
+    for (int i = 0; i <= 10; ++i) {
+        auto file = [&](const char* ext) {
+            std::size_t size = 0;
+            std::string out;
+            if (void* d = SDL_LoadFile((slotPath(i) + ext).c_str(), &size)) out.assign(static_cast<const char*>(d), size), SDL_free(d);
+            return out;
+        };
+        const std::string title = file(".info"), map = file(".map");
+        if (!title.empty() && !map.empty() && s2::fs::exists(slotPath(i))) v.push_back({slotPath(i), title, map});
+    }
+    return v;
+}
+
+// A saved game read for the host's setup: who plays in it (anyone with a
+// building), who was played by people (no computer player), its step.
+bool readSavedPlayers(App& app, const std::string& path, std::array<bool, 7>& inGame, std::array<bool, 7>& people, std::uint64_t& tick) {
+    try {
+        std::size_t size = 0;
+        std::string mapPath;
+        if (void* m = SDL_LoadFile((path + ".map").c_str(), &size)) mapPath.assign(static_cast<const char*>(m), size), SDL_free(m);
+        void* d = SDL_LoadFile(path.c_str(), &size);
+        if (!d) return false;
+        const s2::Bytes data(static_cast<const s2::u8*>(d), static_cast<const s2::u8*>(d) + size);
+        SDL_free(d);
+        s2::Game g(s2::parseMap(readMapFile(app, mapPath)), 1);
+        g.load(data);
+        inGame = {}, people = {};
+        for (const s2::Building& b : g.buildings())
+            if (b.used && b.player < 7) inGame[static_cast<std::size_t>(b.player)] = true;
+        for (std::size_t p = 0; p < 7; ++p) people[p] = inGame[p] && !g.classicAi(static_cast<int>(p));
+        tick = g.currentTick();
+        return true;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "could not read %s: %s\n", path.c_str(), e.what());
+        return false;
+    }
+}
+
 // The network game starts on this device: the host's map, seed and setup.
 bool startNetworkGame(App& app, const s2::net::StartInfo& info) {
     const s2::net::Lobby& l = info.lobby;
@@ -1568,11 +1625,46 @@ bool startNetworkGame(App& app, const s2::net::StartInfo& info) {
     app.classicAi = true;  // the game's own computer players: part of the game, the same everywhere
     app.speed = 1, app.paused = false;
     app.start->setNetRole(s2::StartScreens::NetRole::None);
-    if (!setupGame(app, l.map, {}, &players, &info.mapFile, info.seed)) {
+    if (!info.savedGame.empty()) {
+        // A saved game continued from its step: its map, then the game itself;
+        // people take over their players, the computer plays the others.
+        if (!setupGame(app, l.map, {}, nullptr, &info.mapFile, info.seed)) {
+            leaveNetwork(app);
+            return false;
+        }
+        try {
+            app.game->load(info.savedGame);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "network game: the saved game: %s\n", e.what());
+            leaveNetwork(app);
+            return false;
+        }
+        app.post.clear();
+        app.savedAt = app.game->currentTick();
+        app.lastAutosave = app.game->currentTick();
+        for (int p = 0; p < 7; ++p) {
+            if (app.humans[static_cast<std::size_t>(p)]) app.game->stopClassicAi(p);
+            else if (players[static_cast<std::size_t>(p)] && !app.game->classicAi(p)) addComputer(app, p);
+        }
+        for (const auto& hq : app.game->headquarters())
+            if (hq.player == app.me) {
+                int w = 0, h = 0;
+                SDL_GetRenderOutputSize(app.renderer, &w, &h);
+                app.view->centerScreenOn(static_cast<float>(hq.pos.x), static_cast<float>(hq.pos.y), w, h);
+            }
+    } else {
+        if (!setupGame(app, l.map, {}, &players, &info.mapFile, info.seed)) {
+            leaveNetwork(app);
+            return false;
+        }
+        app.game->setObjective(static_cast<s2::Game::Objective>(l.objective));
+    }
+    if (app.game->currentTick() != info.startTick) {
+        std::fprintf(stderr, "network game: starts at step %llu, the host's at %llu\n", static_cast<unsigned long long>(app.game->currentTick()),
+                     static_cast<unsigned long long>(info.startTick));
         leaveNetwork(app);
         return false;
     }
-    app.game->setObjective(static_cast<s2::Game::Objective>(l.objective));
     app.net->lockstep()->onLeft = [&app](int p) {
         // A device went away: its player goes on as a computer player, at the same step everywhere.
         app.humans[static_cast<std::size_t>(p)] = false;
@@ -1608,10 +1700,25 @@ void updateNetwork(App& app) {
                 s2::io(w, app.net->lobby());
                 if (w.out != app.lastLobby) app.lastLobby = w.out, app.net->publish();
                 if (joined == app.netTestPlayers - 1) {
-                    app.net->start(readMapFile(app, app.netTestMap), 12345, 0);
+                    if (!app.netSave.empty()) {
+                        std::size_t size = 0;
+                        void* d = SDL_LoadFile(app.netSave.c_str(), &size);
+                        const s2::Bytes saved(static_cast<const s2::u8*>(d), static_cast<const s2::u8*>(d) + size);
+                        SDL_free(d);
+                        app.net->start(readMapFile(app, app.net->lobby().map), 12345, 0, saved, app.netSaveTick);
+                    } else {
+                        app.net->start(readMapFile(app, app.netTestMap), 12345, 0);
+                    }
                     if (auto info = app.net->takeStart()) startNetworkGame(app, *info);
                 }
             } else if (app.net->isHost()) {
+                // A saved game chosen: who plays in it.
+                const std::string chosen = app.start->chosenSave().value_or(std::string());
+                if (chosen != app.netSave) {
+                    app.netSave = chosen;
+                    std::array<bool, 7> inGame{}, people{};
+                    if (!chosen.empty() && readSavedPlayers(app, chosen, inGame, people, app.netSaveTick)) app.start->setSavedPlayers(inGame, people);
+                }
                 // The host's setup screen is the setup: published when it changes.
                 app.start->fillLobby(app.net->lobby(), app.netName);
                 for (int p = 0; p < 7; ++p)
@@ -1660,6 +1767,8 @@ void netAction(App& app, const s2::StartScreens::Action& a) {
                 return;
             }
             app.start->setNetRole(s2::StartScreens::NetRole::Host);
+            app.start->setSavedGames(netSavedGames());
+            app.netSave.clear();
             app.start->show(s2::StartScreens::Screen::FreeGame);
             break;
         }
@@ -2412,10 +2521,19 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         if (a->network && app->net) {
                             // The host starts its network game: everyone gets the map, the seed and the setup.
                             try {
-                                const s2::Bytes data = readMapFile(*app, a->map);
                                 std::mt19937 rng(static_cast<std::uint32_t>(SDL_GetTicks() ^ (SDL_GetTicksNS() << 7)));
                                 const std::uint32_t seed = rng() | 1, shuffle = rng();
-                                app->net->start(data, seed, shuffle);
+                                if (!a->savedGame.empty()) {
+                                    // A saved game: everyone gets it and its map, and goes on from its step.
+                                    std::size_t size = 0;
+                                    void* d = SDL_LoadFile(a->savedGame.c_str(), &size);
+                                    if (!d) throw std::runtime_error("cannot read " + a->savedGame);
+                                    const s2::Bytes saved(static_cast<const s2::u8*>(d), static_cast<const s2::u8*>(d) + size);
+                                    SDL_free(d);
+                                    app->net->start(readMapFile(*app, app->net->lobby().map), seed, shuffle, saved, app->netSaveTick);
+                                } else {
+                                    app->net->start(readMapFile(*app, a->map), seed, shuffle);
+                                }
                                 if (auto info = app->net->takeStart()) startNetworkGame(*app, *info);
                             } catch (const std::exception& e) {
                                 std::fprintf(stderr, "network game: %s\n", e.what());

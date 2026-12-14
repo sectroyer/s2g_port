@@ -43,6 +43,7 @@ public:
         std::string address;             // NetJoin: the host ("address" or "address:port")
         u16 port = 0;                    // NetJoin: 0 for the usual
         int leader = 0;                  // NetLeader
+        std::string savedGame;           // FreeGame (network): the saved game the host continues
     };
 
     StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
@@ -114,6 +115,18 @@ public:
     void setNetLobby(const net::Lobby& l, int mySlot);
     // The host: its setup into the lobby (kinds, leaders, the map, the options).
     void fillLobby(net::Lobby& l, const std::string& hostName) const;
+    // The host may continue a saved game (the map choice's fourth tab):
+    // the saves (path, the slot's title, the map's path), the one chosen,
+    // and who plays in it (the app reads the save: players in game, those
+    // played by people, who start as network players).
+    struct SavedGame {
+        std::string path, title, map;
+    };
+    void setSavedGames(std::vector<SavedGame> s) { saves_ = std::move(s), savePick_ = -1; }
+    std::optional<std::string> chosenSave() const {
+        return savePick_ >= 0 && savePick_ < static_cast<int>(saves_.size()) ? std::optional(saves_[static_cast<std::size_t>(savePick_)].path) : std::nullopt;
+    }
+    void setSavedPlayers(const std::array<bool, 7>& inGame, const std::array<bool, 7>& people);
     // Typing the host's address on the network screen.
     bool typing() const { return typing_ && screen_ == Screen::Network; }
     void typeText(const std::string& utf8);
@@ -191,6 +204,8 @@ private:
     std::string netStatus_, address_;
     bool typing_ = false;
     bool polish_ = false;
+    std::vector<SavedGame> saves_;
+    int savePick_ = -1, saveBefore_ = -1;
     std::string modeLabel(int p, const TextArchive* names) const;
     void drawNetwork(Ui& ui, const TextArchive* texts, float sw, float sh);
     std::optional<Action> clickNetwork(float x, float y);

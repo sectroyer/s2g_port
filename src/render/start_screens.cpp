@@ -25,7 +25,7 @@ enum : int {
     kWorld = 30, kWorldStart = 31,
     kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
     kModeItem = 360, kScenario = 370, kAlliances, kStock, kExploration, kStartPos, kMapOk, kMapBack, kMapUp, kMapDown,
-    kNetwork = 400, kNetHost, kNetJoin, kNetAddress, kNetBack, kNetGame = 420,
+    kNetwork = 400, kNetHost, kNetJoin, kNetAddress, kNetBack, kNetGame = 420, kSaveItem = 800,
 };
 
 std::string gameText(const TextArchive* t, int i) {
@@ -191,11 +191,17 @@ std::vector<StartScreens::Item> StartScreens::freeGameItems() const {
         v.push_back({inMapWin({114, 25, 83, 20}), kMapGroup + 2});  // own maps (575)
         v.push_back({inMapWin({114, 47, 83, 20}), kMapGroup + 0});  // old maps (576)
         v.push_back({inMapWin({114, 69, 83, 20}), kMapGroup + 1});  // new maps (577)
+        if (netRole_ == NetRole::Host) v.push_back({inMapWin({114, 91, 83, 20}), kMapGroup + 3});  // the port's: saved games
         v.push_back({inMapWin({114, 133, 83, 30}), kMapOk});
         v.push_back({inMapWin({114, 165, 83, 30}), kMapBack});
         // The scroll bar beside the list (94, 25), 172 high: its ends.
         v.push_back({inMapWin({94, 25, 16, 16}), kMapUp});
         v.push_back({inMapWin({94, 181, 16, 16}), kMapDown});
+        if (mapGroup_ == 3) {
+            for (int r = 0; r < kMapRows && mapTop_ + r < static_cast<int>(saves_.size()); ++r)
+                v.push_back({inMapWin({16, 25 + kMapRow * static_cast<float>(r), 74, kMapRow}), kSaveItem + mapTop_ + r});
+            return v;
+        }
         const std::vector<int> shown = mapsShown();
         for (int r = 0; r < kMapRows && mapTop_ + r < static_cast<int>(shown.size()); ++r)
             v.push_back({inMapWin({16, 25 + kMapRow * static_cast<float>(r), 74, kMapRow}), kMapItem + shown[static_cast<std::size_t>(mapTop_ + r)]});
@@ -219,6 +225,11 @@ std::vector<StartScreens::Item> StartScreens::freeGameItems() const {
     if (netRole_ != NetRole::Guest) v.push_back({{40, 414, 170, 20}, kStart});  // a joined device waits for the host
     v.push_back({{420, 414, 170, 20}, kBack});
     return v;
+}
+
+void StartScreens::setSavedPlayers(const std::array<bool, 7>& inGame, const std::array<bool, 7>& people) {
+    inGame_ = inGame;
+    for (std::size_t p = 1; p < 7; ++p) netSlots_[p] = people[p];  // people before: on other devices again
 }
 
 std::string StartScreens::modeLabel(int p, const TextArchive* names) const {
@@ -267,6 +278,8 @@ void StartScreens::fillLobby(net::Lobby& l, const std::string& hostName) const {
         else if (s.kind != net::Slot::Joined) s = {net::Slot::Open, {}, leader};
         else if (s.leader < 0) s.leader = leader;
     }
+    l.saved = savePick_ >= 0;
+    if (l.saved) l.mapTitle = saves_[static_cast<std::size_t>(savePick_)].title, l.map = saves_[static_cast<std::size_t>(savePick_)].map;
     l.objective = static_cast<u8>(objective_), l.alliances = static_cast<u8>(alliances_);
     l.startGoods = static_cast<u8>(stockLevel_ == 0 ? 1 : 2 * stockLevel_);
     l.exploration = exploration_, l.randomStart = !inOrder_;
@@ -308,7 +321,10 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
         if (id >= kLeaderItem && id < kLeaderItem + 7) return gameText(names, 250 + leaders_[static_cast<std::size_t>(id - kLeaderItem)]);
         if (id >= kModeItem && id < kModeItem + 7) return modeLabel(id - kModeItem, names);
         switch (id) {
-            case kScenario: return netRole_ == NetRole::Guest ? "'" + netTitle_ + "'" : m ? "'" + m->title + "'" : std::string{};
+            case kScenario:
+                if (netRole_ == NetRole::Guest) return netTitle_.size() && netTitle_[0] == '\'' ? netTitle_ : "'" + netTitle_ + "'";
+                if (savePick_ >= 0) return saves_[static_cast<std::size_t>(savePick_)].title;  // 'title'-H:MM, as the slots show it
+                return m ? "'" + m->title + "'" : std::string{};
             case kAlliances: return gameText(texts, 430 + alliances_);
             case kObjective: return gameText(texts, 385 + objective_);
             case kStock: return gameText(texts, 426 + stockLevel_);
@@ -343,6 +359,12 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
         const std::vector<int> shown = mapsShown();
         for (const Item& it : items) {
             const SDL_FRect r = at(it.r);
+            if (it.id >= kSaveItem && it.id < kMapItem) {
+                const int i = it.id - kSaveItem;
+                if (i == savePick_) ui.fill(r, 0x4C);
+                ui.text(r.x + 2, r.y + 1, saves_[static_cast<std::size_t>(i)].title, Ui::FontSize::Small);
+                continue;
+            }
             if (it.id >= kMapItem) {
                 const int i = it.id - kMapItem;
                 if (i == selectedMap_) ui.fill(r, 0x4C);
@@ -350,10 +372,10 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
                 ui.text(r.x + 2, r.y + 1, t, Ui::FontSize::Small);
                 continue;
             }
-            const bool tab = it.id >= kMapGroup && it.id < kMapGroup + 3;
+            const bool tab = it.id >= kMapGroup && it.id < kMapGroup + 4;
             ui.button(r, kBackStone, tab && it.id - kMapGroup == mapGroup_);
             static constexpr int kTabText[3] = {576, 577, 575};
-            if (tab) centred(it.r, gameText(texts, kTabText[it.id - kMapGroup]));
+            if (tab) centred(it.r, it.id == kMapGroup + 3 ? portText(PortText::SavedGames, polish_) : gameText(texts, kTabText[it.id - kMapGroup]));
             else if (it.id == kMapOk) centred(it.r, gameText(texts, 382));
             else if (it.id == kMapBack) centred(it.r, gameText(texts, 383));
             else ui.ioIcon(it.id == kMapUp ? 38 : 39, r);
@@ -379,13 +401,22 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
         const int id = it.id;
         if (mapWindow_) {
             const int n = static_cast<int>(mapsShown().size());
-            if (id >= kMapItem) pickMap(id - kMapItem);
-            else if (id >= kMapGroup && id < kMapGroup + 3) mapGroup_ = id - kMapGroup, mapTop_ = 0;
+            if (id >= kSaveItem && id < kMapItem) {
+                // A saved game: its map's setup, the players as the app finds them in it.
+                savePick_ = id - kSaveItem;
+                const std::string& mp = saves_[static_cast<std::size_t>(savePick_)].map;
+                for (std::size_t j = 0; j < maps_.size(); ++j)
+                    if (SDL_strcasecmp(maps_[j].path.c_str(), mp.c_str()) == 0) pickMap(static_cast<int>(j));
+            } else if (id >= kMapItem) {
+                pickMap(id - kMapItem);
+                savePick_ = -1;
+            } else if (id >= kMapGroup && id < kMapGroup + 4) mapGroup_ = id - kMapGroup, mapTop_ = 0;
             else if (id == kMapUp) mapTop_ = std::max(0, mapTop_ - 1);
             else if (id == kMapDown) mapTop_ = std::max(0, std::min(mapTop_ + 1, n - kMapRows));
             else if (id == kMapOk) mapWindow_ = false;
             else if (id == kMapBack) {
                 mapWindow_ = false;
+                savePick_ = saveBefore_;
                 if (mapBefore_ != selectedMap_) pickMap(mapBefore_);
                 mapGroup_ = maps_[static_cast<std::size_t>(selectedMap_)].group;
             }
@@ -430,7 +461,7 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
             case kScenario:
                 if (maps_.empty()) return std::nullopt;
                 // The game opens it on the new maps.
-                mapWindow_ = true, mapBefore_ = selectedMap_, mapGroup_ = 1, mapTop_ = 0;
+                mapWindow_ = true, mapBefore_ = selectedMap_, saveBefore_ = savePick_, mapGroup_ = 1, mapTop_ = 0;
                 return std::nullopt;
             case kAlliances: alliances_ = (alliances_ + 1) % 3; return std::nullopt;
             case kObjective: objective_ = (objective_ + 1) % 3; return std::nullopt;
@@ -450,6 +481,7 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
                 a.exploration = exploration_;
                 a.randomStart = !inOrder_;
                 a.network = netRole_ == NetRole::Host;
+                if (a.network && savePick_ >= 0) a.savedGame = saves_[static_cast<std::size_t>(savePick_)].path;
                 return a;
             }
             default: return std::nullopt;

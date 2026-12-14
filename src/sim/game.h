@@ -429,6 +429,8 @@ public:
     // free ones (in building order).
     void assignMilitaryRecords();
     bool classicAi(int player) const { return classicAi_[static_cast<std::size_t>(player & 7)].active; }
+    // A person takes the player over (a saved game continued over the network): its computer player stops.
+    void stopClassicAi(int player) { classicAi_[static_cast<std::size_t>(player & 7)].active = false; }
 
     // A player's economy settings (distribution, transport order, tools).
     const PlayerSettings& settings(int player) const { return settings_[static_cast<std::size_t>(player & 7)]; }

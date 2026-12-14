@@ -40,7 +40,7 @@ struct StartMsg {
     StartInfo s;
     template <typename A>
     void serialize(A& a) {
-        io(a, s.lobby), io(a, s.mapFile), io(a, s.seed), io(a, s.shuffle);
+        io(a, s.lobby), io(a, s.mapFile), io(a, s.seed), io(a, s.shuffle), io(a, s.savedGame), io(a, s.startTick);
         s32 me = s.me;
         io(a, me);
         s.me = me;
@@ -240,12 +240,12 @@ void Session::clientPoll() {
     }
 }
 
-void Session::start(const Bytes& mapFile, u32 seed, u32 shuffle) {
+void Session::start(const Bytes& mapFile, u32 seed, u32 shuffle, const Bytes& savedGame, std::uint64_t startTick) {
     if (!host_ || state_ != State::Lobby) return;
     // Slots nobody joined stay empty.
     for (Slot& s : lobby_.slots)
         if (s.kind == Slot::Open) s.kind = Slot::Out, s.name.clear();
-    StartInfo info{lobby_, mapFile, seed, shuffle, 0};
+    StartInfo info{lobby_, mapFile, seed, shuffle, 0, savedGame, startTick};
     for (std::size_t p = 0; p < 7; ++p)
         if (lobby_.slots[p].kind == Slot::Host) info.me = static_cast<int>(p);
     for (std::size_t p = 0; p < 7; ++p)
@@ -265,7 +265,7 @@ void Session::start(const Bytes& mapFile, u32 seed, u32 shuffle) {
 
 void Session::beginLockstep(const StartInfo& s) {
     LockstepConfig c;
-    c.me = s.me, c.humans = s.lobby.humans(), c.host = host_;
+    c.me = s.me, c.humans = s.lobby.humans(), c.host = host_, c.startTick = s.startTick;
     lockstep_ = std::make_unique<Lockstep>(c);
 }
 
