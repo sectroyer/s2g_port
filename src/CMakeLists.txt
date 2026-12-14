@@ -77,7 +77,7 @@ target_include_directories(s2sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2sim PUBLIC s2world PRIVATE s2_warnings)
 
 # Network play: the lockstep engine (no sockets) and TCP connections.
-add_library(s2net STATIC net/lockstep.cpp net/transport_tcp.cpp)
+add_library(s2net STATIC net/lockstep.cpp net/transport_tcp.cpp net/discovery_udp.cpp net/discovery_bonjour.cpp)
 target_include_directories(s2net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2net PUBLIC s2sim PRIVATE s2_warnings)
 if(WIN32)

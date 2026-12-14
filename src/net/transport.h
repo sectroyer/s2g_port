@@ -48,6 +48,9 @@ std::unique_ptr<Listener> listen(u16 port, std::string* error);
 // Starts connecting to `host` (a numeric address or a name) at `port`.
 std::unique_ptr<Connection> connect(const std::string& host, u16 port);
 
+// Starts the system's networking where it must be (Winsock); harmless elsewhere.
+void startNetwork();
+
 // This device's addresses on its networks (IPv4, not loopback), to show.
 std::vector<std::string> localAddresses();
 

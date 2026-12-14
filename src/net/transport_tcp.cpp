@@ -266,6 +266,8 @@ std::unique_ptr<Connection> connect(const std::string& host, u16 port) {
     return result ? std::move(result) : std::make_unique<TcpConnection>(why);
 }
 
+void startNetwork() { startSockets(); }
+
 std::vector<std::string> localAddresses() {
     std::vector<std::string> out;
 #ifdef _WIN32

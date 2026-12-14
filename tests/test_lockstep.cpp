@@ -262,3 +262,45 @@ TEST_CASE("network: connecting where nobody listens fails without waiting") {
     CHECK_FALSE(c->error().empty());
     CHECK_FALSE(net::connect("no.such.host.invalid", 1)->open());
 }
+
+#include "net/discovery.h"
+
+#include <unistd.h>
+
+TEST_CASE("network: a game announced by UDP is found") {
+    const u16 port = static_cast<u16>(42000 + getpid() % 2000);
+    auto a = net::announceUdp("Test game", 31999, port);
+    REQUIRE(a);
+    auto b = net::browseUdp(port, "127.0.0.1");
+    REQUIRE(b);
+    std::vector<net::FoundGame> found;
+    for (int i = 0; i < 2000 && found.empty(); ++i) {
+        a->poll();
+        found = b->poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].name == "Test game");
+    CHECK(found[0].port == 31999);
+    CHECK(found[0].address == "127.0.0.1");
+}
+
+#ifdef __APPLE__
+TEST_CASE("network: a game announced by Bonjour is found") {
+    const std::string name = "S2G test " + std::to_string(getpid());
+    auto a = net::announceBonjour(name, 31998);
+    REQUIRE(a);
+    auto b = net::browseBonjour();
+    REQUIRE(b);
+    std::optional<net::FoundGame> mine;
+    for (int i = 0; i < 5000 && !mine; ++i) {
+        a->poll();
+        for (const auto& g : b->poll())
+            if (g.name == name) mine = g;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(mine);
+    CHECK(mine->port == 31998);
+    CHECK_FALSE(mine->address.empty());
+}
+#endif

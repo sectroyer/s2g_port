@@ -24,6 +24,12 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <!-- The game folder is copied into the app's files (Finder / iTunes, Files). -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Network play: finding and joining games of other players on the same network.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_s2g._tcp</string>
+    </array>
     <key>UIFileSharingEnabled</key>
     <true/>
     <key>LSSupportsOpeningDocumentsInPlace</key>
