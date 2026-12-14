@@ -13,9 +13,10 @@ add_executable(s2tests
   test_territory.cpp
   test_cd_music.cpp
   test_editor.cpp
+  test_lockstep.cpp
 )
 target_include_directories(s2tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
-target_link_libraries(s2tests PRIVATE s2sim s2audio)
+target_link_libraries(s2tests PRIVATE s2net s2audio)
 if(TARGET s2platform)
   target_link_libraries(s2tests PRIVATE s2platform)
   target_compile_definitions(s2tests PRIVATE S2_HAVE_SYNTH=1)
