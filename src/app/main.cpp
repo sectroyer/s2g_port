@@ -204,6 +204,10 @@ struct App {
     s2::ItemArchive soundArchive;  // SOUNDDAT/SOUND.LST
     std::unique_ptr<s2::SoundPlayer> sound;
     int fogPlayer = -1;
+    // The player played on this device (0 in a game alone; in a network game
+    // the slot the host gave it), and which players are people, not computers.
+    int me = 0;
+    std::array<bool, 7> humans{true};
     std::uint64_t loadingUntil = 0;
     bool continentWon = false;  // the world campaign's continent just won  // the loading picture's end (SDL ticks)
     // Unlimited play's options for the next game set up (see StartScreens::Action).
@@ -1268,12 +1272,13 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
         app.nations = s2::loadNationSprites(*app.vfs, app.map.landscape);
         app.game = std::make_unique<s2::Game>(app.map, 1, players ? app.freeSetup.startGoods : s2::Game::kStartGoodsFactor);
         if (players) {
-            // Alliances: humans against computers (the human player alone here), or by nation.
+            // Alliances: humans against computers (the people together, the computers together), or by nation.
             const int mode = app.freeSetup.alliances;
             for (int a = 0; a < 7; ++a)
                 for (int b = 0; b < 7; ++b) {
                     if (a == b || !(*players)[static_cast<std::size_t>(a)] || !(*players)[static_cast<std::size_t>(b)]) continue;
-                    if ((mode == 1 && a != 0 && b != 0) || (mode == 2 && (app.map.nation[static_cast<std::size_t>(a)] & 3) == (app.map.nation[static_cast<std::size_t>(b)] & 3)))
+                    const auto ua = static_cast<std::size_t>(a), ub = static_cast<std::size_t>(b);
+                    if ((mode == 1 && !app.humans[ua] && !app.humans[ub]) || (mode == 1 && app.humans[ua] && app.humans[ub]) || (mode == 2 && (app.map.nation[static_cast<std::size_t>(a)] & 3) == (app.map.nation[static_cast<std::size_t>(b)] & 3)))
                         app.game->setAlliance(a, b);
                 }
         }
@@ -1311,9 +1316,9 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.view->setHarbourSites([g = app.game.get()](s2::NodePos p) { return g->harbourSite(p); });
     // Without exploration (unlimited play) the whole land is seen.
     const bool fog = !players || app.freeSetup.exploration;
-    app.view->setViewer(fog ? 0 : -1);
+    app.view->setViewer(fog ? app.me : -1);
     app.view->setZoom(zoom);
-    app.fogPlayer = fog ? 0 : -1;
+    app.fogPlayer = fog ? app.me : -1;
     app.minimap = std::make_unique<s2::Minimap>(app.renderer, app.map, app.landscape);
     app.minimap->applyFog(app.game->world(), app.fogPlayer);
     app.ui->setMapArchive(&app.landscape.objects, &app.landscape.palette);
@@ -1321,10 +1326,10 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     app.computers.clear();
     if (!script.empty()) {
         for (int p : app.game->missionComputers())
-            if (p != 0) addComputer(app, p);
+            if (p != app.me) addComputer(app, p);
     } else {
         for (const auto& hq : app.game->headquarters())
-            if (hq.player != 0) addComputer(app, hq.player);
+            if (!app.humans[static_cast<std::size_t>(hq.player)]) addComputer(app, hq.player);
     }
     app.roadPlan.reset();
     app.action.close();
@@ -1338,7 +1343,7 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app.renderer, &w, &h);
     for (const auto& hq : app.game->headquarters())
-        if (hq.player == 0) app.view->centerScreenOn(static_cast<float>(hq.pos.x), static_cast<float>(hq.pos.y), w, h);
+        if (hq.player == app.me) app.view->centerScreenOn(static_cast<float>(hq.pos.x), static_cast<float>(hq.pos.y), w, h);
     return true;
 }
 
@@ -1738,9 +1743,9 @@ void drawHouseLabels(App& app, int w, int h) {
     auto text = [&](std::size_t i) { return i < app.texts.strings.size() && app.texts.strings[i] ? *app.texts.strings[i] : std::string(); };
     constexpr int kWhite = 132, kRed = 137, kYellow = 5, kGreen = 45;
     for (const s2::Building& b : app.game->buildings()) {
-        if (!b.used || b.player != 0) continue;
+        if (!b.used || b.player != app.me) continue;
         const s2::NodePos n{b.pos[0], b.pos[1]};
-        if (!app.game->world().seen(n, 0)) continue;
+        if (!app.game->world().seen(n, app.me)) continue;
         const SDL_FPoint p = app.view->screenOf(n);
         if (p.x < -100 || p.y < -60 || p.x > static_cast<float>(w) + 100 || p.y > static_cast<float>(h) + 60) continue;
         const float x = p.x / s;
@@ -1826,7 +1831,7 @@ void goHome(App& app) {
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app.renderer, &w, &h);
     for (const s2::Building& b : app.game->buildings())
-        if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), w, h);
+        if (b.used && b.player == app.me && b.type == s2::kBuildingHeadquarters) jumpTo(app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), w, h);
 }
 // B: back to where the view was before the last jump.
 void goBack(App& app) {
@@ -2291,7 +2296,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (c == C::Save) app->saveLoad.open(true, saveSlots(*app, true), autosaveChoice(*app));
                 } else if (app->confirm.building() < app->game->buildings().size()) {
                     const s2::Building& b = app->game->buildings()[app->confirm.building()];
-                    if (c == C::DoIt && b.used) app->game->submit(s2::cmd::DestroyBuilding{0, {b.pos[0], b.pos[1]}});
+                    if (c == C::DoIt && b.used) app->game->submit(s2::cmd::DestroyBuilding{app->me, {b.pos[0], b.pos[1]}});
                     if (c == C::GoTo && b.used) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), cw, ch);
                 }
                 if (inside) break;
@@ -2474,14 +2479,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (inside) break;
                 }
                 if (app->shipList.isOpen()) {
-                    if (auto a = app->shipList.click(ux, uy, *app->game, 0, uw, uh, &inside)) {
+                    if (auto a = app->shipList.click(ux, uy, *app->game, app->me, uw, uh, &inside)) {
                         if (a->command) app->game->submit(*a->command);
                         if (a->goTo) jumpTo(*app, static_cast<float>(a->goTo->x), static_cast<float>(a->goTo->y), sw, sh);
                     }
                     if (inside) break;
                 }
                 if (app->attackWin.isOpen()) {
-                    if (auto a = app->attackWin.click(ux, uy, *app->game, 0, uw, uh, &inside)) app->game->submit(*a);
+                    if (auto a = app->attackWin.click(ux, uy, *app->game, app->me, uw, uh, &inside)) app->game->submit(*a);
                     if (inside) break;
                 }
                 if (app->inventory.isOpen()) {
@@ -2506,14 +2511,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
                 float us = app->ui->scale();
                 bool inside = false;
-                for (auto& c : app->settings.click(sx / us, sy / us, *app->game, 0, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
+                for (auto& c : app->settings.click(sx / us, sy / us, *app->game, app->me, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
                     app->game->submit(std::move(c));
                 if (inside) break;
             }
             if (app->info.isOpen()) {
                 bool inside = false;
                 float us = app->ui->scale();
-                if (auto a = app->info.click(sx / us, sy / us, *app->game, 0, &inside)) {
+                if (auto a = app->info.click(sx / us, sy / us, *app->game, app->me, &inside)) {
                     s2::Game& game = *app->game;
                     const s2::Building* b = app->info.building() < game.buildings().size() ? &game.buildings()[app->info.building()] : nullptr;
                     switch (*a) {
@@ -2532,12 +2537,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::ReserveLess:
                         case s2::InfoWindow::Action::ReserveMore: {
                             const s2::Building& hq = app->game->buildings()[app->info.building()];
-                            app->game->submit(s2::cmd::SetReserve{0, {hq.pos[0], hq.pos[1]}, app->info.reserveRank(),
+                            app->game->submit(s2::cmd::SetReserve{app->me, {hq.pos[0], hq.pos[1]}, app->info.reserveRank(),
                                                                   *a == s2::InfoWindow::Action::ReserveMore ? 1 : -1});
                             break;
                         }
                         case s2::InfoWindow::Action::ShipMode:
-                            if (b) game.submit(s2::cmd::SetShipyardMode{0, {b->pos[0], b->pos[1]}, !b->shipMode});
+                            if (b) game.submit(s2::cmd::SetShipyardMode{app->me, {b->pos[0], b->pos[1]}, !b->shipMode});
                             break;
                         case s2::InfoWindow::Action::StoreItem:
                         case s2::InfoWindow::Action::StoreAll:
@@ -2551,7 +2556,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                     if (*a == s2::InfoWindow::Action::StoreItem && i != app->info.storeItem()) continue;
                                     const s2::u8 now = people ? b->storePeople[static_cast<std::size_t>(i)] : b->storeWares[static_cast<std::size_t>(i)];
                                     const bool on = *a == s2::InfoWindow::Action::StoreItem ? !(now & bit) : app->info.storeAllOn();
-                                    game.submit(s2::cmd::SetStorehouse{0, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(on ? now | bit : now & ~bit)});
+                                    game.submit(s2::cmd::SetStorehouse{app->me, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(on ? now | bit : now & ~bit)});
                                 }
                             }
                             break;
@@ -2566,10 +2571,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::StoreNot:
                         case s2::InfoWindow::Action::SelectAll: break;  // handled by the window
                         case s2::InfoWindow::Action::Production:
-                            if (b) game.submit(s2::cmd::SetProduction{0, {b->pos[0], b->pos[1]}, !b->stopped});
+                            if (b) game.submit(s2::cmd::SetProduction{app->me, {b->pos[0], b->pos[1]}, !b->stopped});
                             break;
                         case s2::InfoWindow::Action::Expedition:
-                            if (b) game.submit(s2::cmd::PrepareExpedition{0, {b->pos[0], b->pos[1]}});
+                            if (b) game.submit(s2::cmd::PrepareExpedition{app->me, {b->pos[0], b->pos[1]}});
                             break;
                     }
                 }
@@ -2593,7 +2598,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         int ow = 0, oh = 0;
                         SDL_GetRenderOutputSize(app->renderer, &ow, &oh);
                         for (const s2::Building& b : app->game->buildings())
-                            if (b.used && b.player == 0 && b.type == s2::kBuildingHeadquarters) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), ow, oh);
+                            if (b.used && b.player == app->me && b.type == s2::kBuildingHeadquarters) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), ow, oh);
                         break;
                     }
                     case s2::ActionWindow::Display::BuildRoad:
@@ -2605,7 +2610,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case s2::ActionWindow::Display::FinishRoad:  // a flag at the end: the road is built
                         if (app->roadPlan && !app->roadPlan->empty()) {
                             const s2::RoadPlan& plan = *app->roadPlan;
-                            app->game->submit(s2::cmd::BuildRoad{0, plan.start(), plan.end(), plan.type(), plan.steps()});
+                            app->game->submit(s2::cmd::BuildRoad{app->me, plan.start(), plan.end(), plan.type(), plan.steps()});
                         }
                         app->roadPlan.reset();
                         break;
@@ -2619,7 +2624,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             SDL_GetRenderOutputSize(app->renderer, &w, &h);
             auto node = app->view->nodeAtScreen(sx, sy, w, h);
             if (!node) break;
-            constexpr int kPlayer = 0;
+            const int kPlayer = app->me;
             s2::Game& game = *app->game;
             const s2::RoadNetwork& net = game.network();
             if (app->roadPlan) {
@@ -2888,11 +2893,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
     }
     app->view->setRoadPlan(app->roadPlan ? &app->roadPlan->nodes() : nullptr);
-    app->view->setQualityOverlay(app->buildMode || app->showSites ? 0 : -1);
+    app->view->setQualityOverlay(app->buildMode || app->showSites ? app->me : -1);
     app->view->setStep(app->game->currentTick());
     drawObservation(*app, 0), drawObservation(*app, 1);
     app->view->draw(w, h, SDL_GetTicks());
-    int nation = app->map.nation[0] & 3;
+    int nation = app->map.nation[static_cast<std::size_t>(app->me)] & 3;
     if (app->showNames || app->showStatus) drawHouseLabels(*app, w, h);
     app->ui->screenFrame(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());  // the game's desktop
     {
@@ -2909,7 +2914,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
     app->action.setScreen(static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale() - app->menu.height());
     app->action.draw(*app->ui, nation, &app->names, &app->texts);
-    app->info.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts);
+    app->info.draw(*app->ui, *app->game, app->me, nation, &app->names, &app->texts);
     app->menu.setTexts(&app->texts);
     {
         const float uw = static_cast<float>(w) / app->ui->scale(), uh = static_cast<float>(h) / app->ui->scale();
@@ -2920,9 +2925,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             if (l < 0) l = 3 * (app->map.nation[static_cast<std::size_t>(p)] & 3) + p % 3;
             statLeaders[static_cast<std::size_t>(p)] = l;
         }
-        app->stats.draw(*app->ui, *app->game, 0, &app->texts, statLeaders, uw, uh);
-        app->inventory.draw(*app->ui, *app->game, 0, &app->texts, &app->names, uw, uh);
-        app->buildingList.draw(*app->ui, *app->game, 0, nation, &app->texts, &app->names, uw, uh);
+        app->stats.draw(*app->ui, *app->game, app->me, &app->texts, statLeaders, uw, uh);
+        app->inventory.draw(*app->ui, *app->game, app->me, &app->texts, &app->names, uw, uh);
+        app->buildingList.draw(*app->ui, *app->game, app->me, nation, &app->texts, &app->names, uw, uh);
         app->mainMenu.draw(*app->ui, &app->texts, uw, uh);
         app->options.draw(*app->ui, &app->texts, uw, uh);
         app->textFile.draw(*app->ui, uw, uh);
@@ -2937,8 +2942,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
                                       player && player == app->music ? player->current() : -1);
             app->musicWindow.draw(*app->ui, &app->texts, uw, uh);
         }
-        app->attackWin.draw(*app->ui, *app->game, 0, &app->texts, uw, uh);
-        app->shipList.draw(*app->ui, *app->game, 0, nation, &app->texts, &app->names, uw, uh);
+        app->attackWin.draw(*app->ui, *app->game, app->me, &app->texts, uw, uh);
+        app->shipList.draw(*app->ui, *app->game, app->me, nation, &app->texts, &app->names, uw, uh);
         // Notices (ONGAME.ENG 483 no ship site, 484 ship ready, 490/491 the
         // expedition is ready / has landed).
         // The game's letters go to the post (the pigeon on the bar), with the
@@ -2949,11 +2954,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             using N = s2::Game::Notice;
             const std::uint64_t now = app->game->currentTick();
             if (now < app->savedAt) app->savedAt = now;
-            if (!app->reminded30 && now - app->savedAt >= 30 * 60 * 8) app->reminded30 = true, letters.push_back({0, N::NotSaved30, -1, {0, 0}});
-            if (!app->reminded60 && now - app->savedAt >= 60 * 60 * 8) app->reminded60 = true, letters.push_back({0, N::NotSaved60, -1, {0, 0}});
+            if (!app->reminded30 && now - app->savedAt >= 30 * 60 * 8) app->reminded30 = true, letters.push_back({app->me, N::NotSaved30, -1, {0, 0}});
+            if (!app->reminded60 && now - app->savedAt >= 60 * 60 * 8) app->reminded60 = true, letters.push_back({app->me, N::NotSaved60, -1, {0, 0}});
         }
         for (const s2::Game::Notice& n : letters) {
-            if (n.player != 0) continue;
+            if (n.player != app->me) continue;
             using N = s2::Game::Notice;
             if (!app->post.add(n, app->game->currentTick())) continue;
             {
@@ -3009,7 +3014,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         for (std::size_t i = 0; i < 4 && i < app->nations.size(); ++i) confirmSprites[i] = &app->nations[i];
         app->confirm.draw(*app->ui, *app->game, confirmNations, confirmSprites, &app->landscape.palette, &app->names, &app->texts, uw, uh);
     }
-    app->settings.draw(*app->ui, *app->game, 0, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
+    app->settings.draw(*app->ui, *app->game, app->me, nation, &app->names, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     app->menu.draw(*app->ui, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());
     for (auto& m : app->game->takeMissionMessages()) app->messages.push(m);
     app->messages.draw(*app->ui, app->missionTexts, &app->texts, static_cast<float>(w) / app->ui->scale(), static_cast<float>(h) / app->ui->scale());

@@ -127,6 +127,38 @@ opponents, sound effects and music (XMIDI → MIDI → software synth).
 **M10 — iOS/iPadOS** — Xcode project, touch gestures, Files-app import,
 lifecycle autosave.
 
+**M12 — Multiplayer** — 2 to 7 humans, each on their own device (any mix of
+Mac, PC, iPad, iPhone), the free slots computer players. An addition of the
+port: the original's two-player mode is a split screen on one computer with a
+second mouse. First on the same network; playing over the internet later uses
+the same protocol, so nothing below may assume a local network except
+discovery.
+
+- *Lockstep*: every device runs the whole game; only the players' commands
+  travel. A command is scheduled a few steps ahead (the input delay) and the
+  game takes a step only when it has every player's commands for it. Every
+  so many steps each device sends the state hash; a mismatch stops the game
+  with a message and every device saves (to find the cause).
+- *Host and star*: one device hosts and relays everything (players never
+  talk to each other directly). A relay server for internet play later takes
+  the host's place in the middle without changing the messages.
+- *Layers*: `src/net/` with the lockstep engine (no sockets, tested with a
+  simulated connection that delays and reorders), the protocol (versioned
+  messages over a reliable ordered stream), the transport (TCP now: POSIX
+  sockets and Winsock; a WebSocket one for the browser later) and discovery
+  (Bonjour on Apple systems, needed on iOS 14 and newer, which refuse UDP
+  broadcasts without a special entitlement; UDP broadcast elsewhere; an
+  address typed in always works).
+- *Steps*: (1) the local player is a setting everywhere in the UI, not
+  player 0; (2) determinism across systems: the same game on macOS arm64,
+  Linux x86-64 and Windows gives the same hash after many thousand steps; (3)
+  the lockstep engine with tests; (4) TCP transport and protocol; (5)
+  discovery; (6) the setup screen: host or join, slots (human, computer,
+  closed), the map sent to the joiners, the seed and options; (7) in game:
+  pause and speed by the host for everyone, a player who leaves becomes a
+  computer player, the desync check, saving; (8) tests on devices (iOS:
+  `NSLocalNetworkUsageDescription`, `NSBonjourServices`).
+
 ## Testing
 
 - Unit tests for every parser (synthetic data, always run) and integration tests
