@@ -45,8 +45,8 @@ void Game::updateZone(Building& b) {
         if (!o.used || !o.finished) continue;
         if (buildingType(o.type).military() ? recordOwner(o) == me : o.type != kBuildingHeadquarters || o.player == me) continue;
         if (landAt({o.pos[0], o.pos[1]}) != land) continue;
-        const long dx = o.pos[0] - b.pos[0], dy = o.pos[1] - b.pos[1], n = dx * dx + dy * dy;
-        long d = 0;
+        const std::int64_t dx = o.pos[0] - b.pos[0], dy = o.pos[1] - b.pos[1], n = dx * dx + dy * dy;
+        std::int64_t d = 0;
         while ((d + 1) * (d + 1) <= n) ++d;
         nearest = std::min(nearest, static_cast<int>(d));
     }

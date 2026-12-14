@@ -16,11 +16,14 @@
 #include "formats/iff.h"
 #include "formats/map.h"
 #include "formats/text.h"
+#include "formats/anim.h"
+#include "sim/game.h"
 #include "png.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <cinttypes>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -372,6 +375,24 @@ int cmdIosFolder(const Context& ctx, const fs::path& out) {
     return 0;
 }
 
+// A whole game played by computer players only, its state hash every 1000
+// steps: the same lines on two systems mean the game runs the same on both,
+// as network play needs.
+int cmdSimHash(Context& ctx, const std::string& mapPath, int steps, std::uint32_t seed) {
+    MapFile m = parseMap(ctx.vfs.read(mapPath));
+    Game g(m, seed);
+    if (auto d = ctx.vfs.tryRead("DATA/ANIMDAT/ROM_ANIM.DAT")) {
+        static Animations anims = parseAnimations(*d);
+        g.setAnimations(&anims);
+    }
+    for (const auto& hq : g.headquarters()) g.startClassicAi(hq.player, 0);
+    for (int t = 1; t <= steps; ++t) {
+        g.tick();
+        if (t % 1000 == 0 || t == steps) std::printf("%d %016" PRIx64 "\n", t, g.stateHash());
+    }
+    return 0;
+}
+
 int usage() {
     std::fprintf(stderr,
                  "usage: s2dump [--game-dir DIR] <command>\n"
@@ -381,6 +402,8 @@ int usage() {
                  "  export-all <outdir>            export everything\n"
                  "  ios-folder <outdir>            the game's files and converted CD music, ready\n"
                  "                                 to copy onto an iPad\n"
+                 "  sim-hash <map> <steps> [seed]  play the map with computer players only and\n"
+                 "                                 print the game's state hash every 1000 steps\n"
                  "options: --palette <path>        palette for images without one (default %s)\n",
                  kDefaultPalette);
     return 2;
@@ -428,6 +451,8 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (cmd == "ios-folder" && args.size() == 2) return cmdIosFolder(ctx, args[1]);
+        if (cmd == "sim-hash" && (args.size() == 3 || args.size() == 4))
+            return cmdSimHash(ctx, args[1], std::stoi(args[2]), args.size() == 4 ? static_cast<std::uint32_t>(std::stoul(args[3])) : 1);
         if (cmd == "export-all" && args.size() == 2) {
             int total = 0;
             for (const auto& rel : allGameFiles(ctx.vfs.root())) {

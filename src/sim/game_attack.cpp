@@ -115,9 +115,9 @@ int Game::attackersAvailable(int player, NodePos target) const {
     for (const Building& b : buildings_) {
         if (!b.used || !b.finished || !b.occupied || b.player != player || !buildingType(b.type).military()) continue;
         if (landAt({b.pos[0], b.pos[1]}) != land) continue;
-        const long dx = b.pos[0] - tp.x, dy = b.pos[1] - tp.y, sq = dx * dx + dy * dy;
+        const std::int64_t dx = b.pos[0] - tp.x, dy = b.pos[1] - tp.y, sq = dx * dx + dy * dy;
         int d = 0;
-        while (static_cast<long>(d + 1) * (d + 1) <= sq) ++d;
+        while (static_cast<std::int64_t>(d + 1) * (d + 1) <= sq) ++d;
         if (d > 42) continue;
         int inside = 0;
         for (int k : b.soldiers) inside += k;

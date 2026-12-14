@@ -156,7 +156,10 @@ discovery.
   discovery; (6) the setup screen: host or join, slots (human, computer,
   closed), the map sent to the joiners, the seed and options; (7) in game:
   pause and speed by the host for everyone, a player who leaves becomes a
-  computer player, the desync check, saving; (8) tests on devices (iOS:
+  computer player, the desync check, saving, explored land for every human
+  player (the original keeps it for players 0 and 1 only, its split-screen
+  pair; the others see everything, and the computer players' rules depend on
+  that, so it is kept for those); (8) tests on devices (iOS:
   `NSLocalNetworkUsageDescription`, `NSBonjourServices`).
 
 ## Testing

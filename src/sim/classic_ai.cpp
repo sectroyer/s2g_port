@@ -1101,7 +1101,7 @@ struct ClassicAccess {
         if (m.queued[k] == 0 || m.cooldown[k] != 0) return false;
         if (c != 0 && c != 4 && sitesCount() >= land() / std::max(1, P(38))) return false;
         int best = -1;
-        long bestD = 1L << 40;
+        std::int64_t bestD = std::int64_t{1} << 40;
         for (std::size_t i = 0; i < m.slots.size(); ++i) {
             const auto& s = m.slots[i];
             if (s.cat != c) continue;
@@ -1109,7 +1109,7 @@ struct ClassicAccess {
                 best = static_cast<int>(i), bestD = 0;
                 break;
             }
-            const long dx = s.x - p.x, dy = s.y - p.y, d = dx * dx + dy * dy;
+            const std::int64_t dx = s.x - p.x, dy = s.y - p.y, d = dx * dx + dy * dy;
             if (d < bestD) best = static_cast<int>(i), bestD = d;
         }
         if (best < 0 || bestD > (c == 6 ? 900 : 625)) return false;

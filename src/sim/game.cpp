@@ -387,7 +387,9 @@ std::uint64_t Game::stateHash() const {
             h.byte(world_.owner(p));
             h.byte(world_.influence(p));
             h.byte(world_.resources(p));
-            h.byte(static_cast<u8>(world_.seen(p, 0) | world_.seen(p, 1) << 1));
+            u8 seen = 0;
+            for (int pl = 0; pl < 7; ++pl) seen = static_cast<u8>(seen | world_.seen(p, pl) << pl);
+            h.byte(seen);  // every player's view (network play compares them all)
         }
     for (std::size_t i = 0; i < network_.flagCount(); ++i)
         if (const Flag* f = network_.flag(static_cast<u16>(i))) {
