@@ -87,7 +87,8 @@ public:
     // A raised button filled with background texture `back` (IO back_00..11,
     // in pairs: see button()); lit while the pointer is over it. A disabled
     // one is drawn grey and never lit.
-    void button(SDL_FRect r, int back, bool pressed = false, bool disabled = false);
+    // `held`: being pressed right now (a finger or the mouse button down on it): pushed in and lit.
+    void button(SDL_FRect r, int back, bool pressed = false, bool disabled = false, bool held = false);
     // The pointer in UI pixels, and whether it is over `r`.
     SDL_FPoint pointer() const;
     // A fixed pointer instead of the mouse's (for screenshots).

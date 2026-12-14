@@ -157,12 +157,15 @@ bool Ui::under(SDL_FRect r) const {
     return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
 
-void Ui::button(SDL_FRect r, int back, bool pressed, bool disabled) {
+void Ui::button(SDL_FRect r, int back, bool pressed, bool disabled, bool held) {
     // The backgrounds come in pairs (IO.DAT 0..11): the even one lit, for a
     // button under the pointer, the odd one as usual. A pressed (chosen)
-    // button does not light up.
+    // button does not light up. On a touch screen there is no pointer to
+    // follow (the last touch stays where it was): only a button being held lights up.
     const int lit = back & ~1;
-    tile(tex(assets_.io, static_cast<std::size_t>(!pressed && !disabled && under(r) ? lit : lit + 1), 128, disabled ? &grey_ : nullptr), r);
+    const bool light = held || (!pressed && !disabled && !touch_ && under(r));
+    pressed = pressed || held;
+    tile(tex(assets_.io, static_cast<std::size_t>(light ? lit : lit + 1), 128, disabled ? &grey_ : nullptr), r);
     // Bevel: light top and left, dark bottom and right (swapped when pressed).
     auto line = [&](float x0, float y0, float x1, float y1, bool light) {
         SDL_SetRenderDrawColor(renderer_, light ? 230 : 40, light ? 220 : 35, light ? 180 : 30, 255);
