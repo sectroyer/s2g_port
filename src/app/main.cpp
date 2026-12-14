@@ -221,6 +221,7 @@ struct App {
     s2::Bytes lastLobby;               // the host's setup as last published
     std::uint64_t waitingSince = 0;    // SDL ticks the game began waiting for others (0: not waiting)
     bool desyncSaved = false;          // the game saved when the devices' games parted ways
+    bool startRelease = false;         // a start screen button let go of: its click goes through
     std::string netSave;               // the host's chosen saved game, as last read
     std::uint64_t netSaveTick = 0;     // its step
     // Network tests (Options::netHost ...).
@@ -2500,6 +2501,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (!inside) app->saveLoad.close();
                     break;
                 }
+                // A button acts when let go of over it (see SDL_EVENT_MOUSE_BUTTON_UP).
+                if (!app->startRelease) {
+                    app->start->press(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us);
+                    break;
+                }
+                app->startRelease = false;
                 auto a = app->start->click(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us);
                 if (!a) break;
                 using Kind = s2::StartScreens::Action::Kind;
@@ -2619,6 +2626,18 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
         case SDL_EVENT_MOUSE_BUTTON_UP: {
             app->dragging = false;
             app->observeDragging = -1;
+            if (app->start->screen() != s2::StartScreens::Screen::None && !app->intro && !app->saveLoad.isOpen()) {
+                app->pressed = false;  // released on the start screens: nothing in the game
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                const float us = app->ui->scale(), sx = ev->button.x * density, sy = ev->button.y * density;
+                if (!app->start->release(sx / us, sy / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us)) break;
+                // Let go of on the button it was pressed on: the click, at this point.
+                SDL_Event click = *ev;
+                click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                app->startRelease = true;
+                return SDL_AppEvent(appstate, &click);
+            }
             if (app->start->screen() != s2::StartScreens::Screen::None || app->intro) {
                 app->pressed = false;  // released on the start screens: nothing in the game
                 break;
@@ -3113,6 +3132,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             break;
         }
         case SDL_EVENT_MOUSE_MOTION:
+            if (app->start->screen() != s2::StartScreens::Screen::None) {
+                int sw = 0, sh = 0;
+                SDL_GetRenderOutputSize(app->renderer, &sw, &sh);
+                const float us = app->ui->scale();
+                app->start->drag(ev->motion.x * density / us, ev->motion.y * density / us, static_cast<float>(sw) / us, static_cast<float>(sh) / us);
+            }
             if (app->action.isOpen()) app->action.hover(ev->motion.x * density / app->ui->scale(), ev->motion.y * density / app->ui->scale());
             // The second tap moving the window: no close.
             if (app->closeTap && (std::abs(ev->motion.x * density - app->pressX) > 6 * density || std::abs(ev->motion.y * density - app->pressY) > 6 * density))

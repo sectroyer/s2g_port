@@ -339,7 +339,7 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
     if (!mapWindow_)
         for (const Item& it : items) {
             const int back = it.id == kStart ? kBackGreen : it.id == kBack ? kBackRed : kBackStone;
-            ui.button(at(it.r), back);
+            ui.button(at(it.r), back, isPressed(it.id));
             if (it.id >= kPlayerItem && it.id < kPlayerItem + 7) ui.ioIcon(inGame_[static_cast<std::size_t>(it.id - kPlayerItem)] ? 32 : 40, at(it.r));
             else centred(it.r, label(it.id));
         }
@@ -373,7 +373,7 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
                 continue;
             }
             const bool tab = it.id >= kMapGroup && it.id < kMapGroup + 4;
-            ui.button(r, kBackStone, tab && it.id - kMapGroup == mapGroup_);
+            ui.button(r, kBackStone, (tab && it.id - kMapGroup == mapGroup_) || isPressed(it.id));
             static constexpr int kTabText[3] = {576, 577, 575};
             if (tab) centred(it.r, it.id == kMapGroup + 3 ? portText(PortText::SavedGames, polish_) : gameText(texts, kTabText[it.id - kMapGroup]));
             else if (it.id == kMapOk) centred(it.r, gameText(texts, 382));
@@ -816,7 +816,7 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         const bool green = isMap || (bt.id >= kPlayerItem && bt.id < kLeaderItem + 7) ? bt.selected : bt.enabled;
         // Quitting and going back are red, as in the game.
         const bool red = bt.id == kQuit || bt.id == kBack || bt.id == kChaptersBack || bt.id == kWorldStart;
-        ui.button(bt.r, red ? kBackRed : green ? kBackGreen : kBackStone, bt.selected);
+        ui.button(bt.r, red ? kBackRed : green ? kBackGreen : kBackStone, bt.selected || isPressed(bt.id));
         std::string label = bt.text >= 0 ? gameText(texts, bt.text) : bt.label;
         if (bt.id >= kPlayerItem && bt.id < kPlayerItem + 7) {
             const int p = bt.id - kPlayerItem;
@@ -959,25 +959,25 @@ void StartScreens::drawNetwork(Ui& ui, const TextArchive* texts, float sw, float
     std::string mine;
     for (const std::string& a : netAddresses_) mine += (mine.empty() ? "" : ", ") + a;
     left(40, 52, portText(PortText::ThisDevice, polish_) + " " + mine);
-    ui.button(at(kNetHostButton), kBackGreen);
+    ui.button(at(kNetHostButton), kBackGreen, isPressed(kNetHost));
     centred(kNetHostButton, portText(PortText::HostGame, polish_));
     left(40, 122, portText(PortText::GamesFound, polish_));
     if (netGames_.empty()) left(120, 144, portText(PortText::Searching, polish_));
     for (int i = 0; i < kNetRows && i < static_cast<int>(netGames_.size()); ++i) {
         const net::FoundGame& g = netGames_[static_cast<std::size_t>(i)];
-        ui.button(at(netGameRow(i)), kBackStone);
+        ui.button(at(netGameRow(i)), kBackStone, isPressed(kNetGame + i));
         centred(netGameRow(i), utf8ToGameText(g.name) + "  (" + g.address + ")");
     }
     left(40, 360, portText(PortText::JoinAddress, polish_));
-    ui.button(at(kNetField), kBackStone, typing_);
+    ui.button(at(kNetField), kBackStone, typing_ || isPressed(kNetAddress));
     {
         const SDL_FRect f = at(kNetField);
         ui.text(f.x + 6, f.y + 4, address_ + (typing_ && (SDL_GetTicks() / 500) % 2 ? "_" : ""));
     }
-    ui.button(at(kNetJoinButton), kBackGreen);
+    ui.button(at(kNetJoinButton), kBackGreen, isPressed(kNetJoin));
     centred(kNetJoinButton, portText(PortText::Join, polish_));
     if (!netStatus_.empty()) left(40, 392, netStatus_);
-    ui.button(at(kNetBackButton), kBackRed);
+    ui.button(at(kNetBackButton), kBackRed, isPressed(kNetBack));
     centred(kNetBackButton, gameText(texts, 354));
     ui.setScale(old);
 }
@@ -1026,6 +1026,53 @@ std::optional<StartScreens::Action> StartScreens::typeKey(SDL_Keycode k) {
     if (k == SDLK_RETURN || k == SDLK_KP_ENTER) return joinTyped();
     if (k == SDLK_ESCAPE) typing_ = false;
     return std::nullopt;
+}
+
+int StartScreens::itemAt(float x, float y, float sw, float sh) const {
+    switch (screen_) {
+        case Screen::None: return kNothing;
+        case Screen::Title:
+        case Screen::ChapterEnd:
+        case Screen::Loading:
+        case Screen::Credits: return kAnywhere;
+        default: break;
+    }
+    if (screen_ == Screen::FreeGame || screen_ == Screen::Network) {
+        const float k = std::min(sw / 640.0f, sh / 480.0f);
+        const float px = (x - (sw - 640 * k) / 2) / k, py = (y - (sh - 480 * k) / 2) / k;
+        if (screen_ == Screen::FreeGame) {
+            for (const Item& it : freeGameItems())
+                if (hit(it.r, px, py)) return it.id;
+            return kNothing;
+        }
+        if (hit(kNetHostButton, px, py)) return kNetHost;
+        for (int i = 0; i < kNetRows && i < static_cast<int>(netGames_.size()); ++i)
+            if (hit(netGameRow(i), px, py)) return kNetGame + i;
+        if (hit(kNetField, px, py)) return kNetAddress;
+        if (hit(kNetJoinButton, px, py)) return kNetJoin;
+        if (hit(kNetBackButton, px, py)) return kNetBack;
+        return kNothing;
+    }
+    if (screen_ == Screen::World)
+        if (const int c = continentAt(x, y, sw, sh); c >= 0) return 10000 + c;
+    for (const Button& bt : layout(sw, sh))
+        if (bt.enabled && hit(bt.r, x, y)) return bt.id;
+    return kNothing;
+}
+
+void StartScreens::press(float x, float y, float sw, float sh) {
+    pressed_ = itemAt(x, y, sw, sh);
+    pressedIn_ = pressed_ != kNothing;
+}
+
+void StartScreens::drag(float x, float y, float sw, float sh) {
+    if (pressed_ != kNothing) pressedIn_ = pressed_ == kAnywhere || itemAt(x, y, sw, sh) == pressed_;
+}
+
+bool StartScreens::release(float x, float y, float sw, float sh) {
+    const bool same = pressed_ != kNothing && (pressed_ == kAnywhere || itemAt(x, y, sw, sh) == pressed_);
+    pressed_ = kNothing, pressedIn_ = false;
+    return same;
 }
 
 }  // namespace s2

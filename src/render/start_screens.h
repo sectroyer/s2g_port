@@ -136,6 +136,13 @@ public:
     // `texts`: ONGAME.ENG; `names`: NAMES.ENG (the leaders, 250..261).
     void draw(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh);
     std::optional<Action> click(float x, float y, float sw, float sh);
+    // A button acts when it is let go of, not when pressed: press() marks
+    // the button under the finger or mouse (drawn pressed while the pointer
+    // stays on it), drag() follows the pointer, release() says whether it
+    // was let go of on the same button (then click() at that point).
+    void press(float x, float y, float sw, float sh);
+    void drag(float x, float y, float sw, float sh);
+    bool release(float x, float y, float sw, float sh);
 
 private:
     struct MapEntry {
@@ -204,6 +211,12 @@ private:
     std::string netStatus_, address_;
     bool typing_ = false;
     bool polish_ = false;
+    // The button being pressed (see press()): kAnywhere on screens a click anywhere goes on from.
+    static constexpr int kNothing = -1, kAnywhere = -2;
+    int pressed_ = kNothing;
+    bool pressedIn_ = false;
+    int itemAt(float x, float y, float sw, float sh) const;
+    bool isPressed(int id) const { return pressed_ == id && pressedIn_; }
     std::vector<SavedGame> saves_;
     int savePick_ = -1, saveBefore_ = -1;
     std::string modeLabel(int p, const TextArchive* names) const;
