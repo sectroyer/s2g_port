@@ -26,6 +26,8 @@ public:
     // Sends what is queued and reads what arrived; returns the whole
     // messages received. A broken connection is closed (see open()).
     virtual std::vector<Bytes> poll() = 0;
+    // Sends what is queued, as far as it goes now (reads nothing).
+    virtual void flush() = 0;
     // Connected (a connection being made counts as open until it fails).
     virtual bool open() const = 0;
     // Connected and ready to send.

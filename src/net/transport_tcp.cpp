@@ -100,20 +100,8 @@ public:
     std::vector<Bytes> poll() override {
         std::vector<Bytes> got;
         if (s_ == kNoSocket) return got;
-        if (connecting_ && !finishConnect()) return got;
-        // Out: as much as the socket takes.
-        while (sent_ < out_.size()) {
-            const auto n = ::send(s_, reinterpret_cast<const char*>(out_.data() + sent_), static_cast<int>(out_.size() - sent_), kSendFlags);
-            if (n > 0) {
-                sent_ += static_cast<std::size_t>(n);
-                continue;
-            }
-            if (n < 0 && wouldBlock(lastError())) break;
-            fail("sending: " + errorText(lastError()));
-            return got;
-        }
-        if (sent_ == out_.size()) out_.clear(), sent_ = 0;
-        else if (sent_ > (1u << 20)) out_.erase(out_.begin(), out_.begin() + static_cast<std::ptrdiff_t>(sent_)), sent_ = 0;
+        flush();
+        if (s_ == kNoSocket || connecting_) return got;
         // In: whatever arrived, cut into messages.
         u8 buf[16384];
         for (;;) {
@@ -143,6 +131,23 @@ public:
         }
         in_.erase(in_.begin(), in_.begin() + static_cast<std::ptrdiff_t>(at));
         return got;
+    }
+
+    void flush() override {
+        if (s_ == kNoSocket || (connecting_ && !finishConnect())) return;
+        // Out: as much as the socket takes.
+        while (sent_ < out_.size()) {
+            const auto n = ::send(s_, reinterpret_cast<const char*>(out_.data() + sent_), static_cast<int>(out_.size() - sent_), kSendFlags);
+            if (n > 0) {
+                sent_ += static_cast<std::size_t>(n);
+                continue;
+            }
+            if (n < 0 && wouldBlock(lastError())) break;
+            fail("sending: " + errorText(lastError()));
+            return;
+        }
+        if (sent_ == out_.size()) out_.clear(), sent_ = 0;
+        else if (sent_ > (1u << 20)) out_.erase(out_.begin(), out_.begin() + static_cast<std::ptrdiff_t>(sent_)), sent_ = 0;
     }
 
     bool open() const override { return s_ != kNoSocket; }

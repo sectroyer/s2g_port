@@ -7,6 +7,7 @@
 #include <cstring>
 #include <deque>
 #include <optional>
+#include <string>
 #include <stdexcept>
 #include <type_traits>
 #include <vector>
@@ -72,6 +73,13 @@ void io(A& a, std::vector<T>& v) {
     u32 n = ioSize(a, v.size());
     if constexpr (A::kReading) v.clear(), v.resize(n);  // fresh elements: fields a save lacks keep their defaults
     for (auto& x : v) io(a, x);
+}
+
+template <typename A>
+void io(A& a, std::string& v) {
+    u32 n = ioSize(a, v.size());
+    if constexpr (A::kReading) v.assign(n, '\0');
+    for (char& c : v) a.raw(c);
 }
 
 template <typename A, typename T>

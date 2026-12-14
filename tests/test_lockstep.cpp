@@ -304,3 +304,104 @@ TEST_CASE("network: a game announced by Bonjour is found") {
     CHECK_FALSE(mine->address.empty());
 }
 #endif
+
+#include "net/session.h"
+
+TEST_CASE("network: devices join a hosted game, get the setup and play the same game") {
+    const net::Identity id{"test", 42};
+    std::string error;
+    auto host = net::Session::host("Test host", id, &error);
+    REQUIRE_MESSAGE(host, error);
+    auto& lobby = host->lobby();
+    lobby.slots[0] = {net::Slot::Host, "Anna", 3};
+    lobby.slots[1].kind = net::Slot::Open;
+    lobby.slots[2].kind = net::Slot::Open;
+    lobby.mapTitle = "Three";
+    host->publish();
+    auto a = net::Session::join("127.0.0.1", host->port(), "Bob", id);
+    auto b = net::Session::join("127.0.0.1", host->port(), "Cid", id);
+    auto wrong = net::Session::join("127.0.0.1", host->port(), "Dan", net::Identity{"test", 43});
+    auto pump = [&](int frames) {
+        for (int i = 0; i < frames; ++i) {
+            host->poll(), a->poll(), b->poll(), wrong->poll();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    for (int i = 0; i < 2000 && (a->mySlot() < 0 || b->mySlot() < 0 || wrong->state() != net::Session::State::Closed); ++i) pump(1);
+    CHECK(a->mySlot() + b->mySlot() == 3);  // slots 1 and 2
+    CHECK(wrong->state() == net::Session::State::Closed);
+    CHECK(wrong->error().find("different game files") != std::string::npos);
+    a->chooseLeader(7);
+    pump(200);
+    CHECK(b->lobby().slots[0].name == "Anna");
+    CHECK(b->lobby().slots[static_cast<std::size_t>(a->mySlot())].name == "Bob");
+    CHECK(b->lobby().slots[static_cast<std::size_t>(a->mySlot())].leader == 7);
+    CHECK(b->lobby().mapTitle == "Three");
+
+    const MapFile map = threePlayerMap();
+    host->start(Bytes{1, 2, 3}, 9, 0);
+    for (int i = 0; i < 2000 && (a->state() != net::Session::State::Started || b->state() != net::Session::State::Started); ++i) pump(1);
+    auto sa = a->takeStart(), sb = b->takeStart(), sh = host->takeStart();
+    REQUIRE(sa);
+    REQUIRE(sb);
+    REQUIRE(sh);
+    CHECK(sh->me == 0);
+    CHECK(sa->me == a->mySlot());
+    CHECK(sa->mapFile == Bytes{1, 2, 3});
+    CHECK(sb->seed == 9);
+    CHECK(sb->lobby.humans() == std::array<bool, 7>{true, true, true});
+
+    // The game, with commands from all three, through the sessions.
+    std::array<net::Session*, 3> s{host.get(), a.get(), b.get()};
+    std::array<std::unique_ptr<Game>, 3> g;
+    for (auto& x : g) x = std::make_unique<Game>(map, 9);
+    std::mt19937 rng(3);
+    for (int frame = 0; frame < 20000; ++frame) {
+        bool done = true;
+        for (std::size_t k = 0; k < 3; ++k) {
+            s[k]->poll();
+            const int me = s[k]->lockstep()->config().me;
+            if (g[k]->currentTick() < 300 && rng() % 4 == 0) {
+                const auto& hq = g[k]->headquarters()[static_cast<std::size_t>(me)];
+                s[k]->lockstep()->submit(cmd::PlaceFlag{me, {hq.pos.x + static_cast<int>(rng() % 9) - 4, hq.pos.y + static_cast<int>(rng() % 9) - 4}});
+            }
+            for (int st = 0; st < 3 && g[k]->currentTick() < 400; ++st) {
+                if (!s[k]->lockstep()->beginStep(*g[k])) break;
+                g[k]->tick();
+            }
+            s[k]->poll();
+            if (g[k]->currentTick() < 400) done = false;
+        }
+        if (done) break;
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    REQUIRE(g[0]->currentTick() == 400);
+    CHECK(g[1]->stateHash() == g[0]->stateHash());
+    CHECK(g[2]->stateHash() == g[0]->stateHash());
+    CHECK(g[0]->network().flagCount() > 6);
+
+    // A device leaving: its player becomes a computer player for the others.
+    int left = -1;
+    host->lockstep()->onLeft = [&](int p) { left = p; };
+    b->close();
+    int leftAtA = -1;
+    a->lockstep()->onLeft = [&](int p) { leftAtA = p; };
+    for (int frame = 0; frame < 5000 && (left < 0 || leftAtA < 0); ++frame) {
+        for (std::size_t k = 0; k < 2; ++k) {
+            s[k]->poll();
+            if (s[k]->lockstep()->beginStep(*g[k])) g[k]->tick();
+            s[k]->poll();
+        }
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    CHECK(left == b->mySlot());
+    CHECK(leftAtA == b->mySlot());
+    for (int frame = 0; frame < 5000 && (g[0]->currentTick() < 800 || g[1]->currentTick() < 800); ++frame) {
+        for (std::size_t k = 0; k < 2; ++k) {
+            s[k]->poll();
+            if (g[k]->currentTick() < 800 && s[k]->lockstep()->beginStep(*g[k])) g[k]->tick();
+            s[k]->poll();
+        }
+    }
+    CHECK(g[1]->stateHash() == g[0]->stateHash());
+}
