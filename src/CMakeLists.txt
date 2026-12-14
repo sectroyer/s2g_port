@@ -76,10 +76,13 @@ add_library(s2sim STATIC
 target_include_directories(s2sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2sim PUBLIC s2world PRIVATE s2_warnings)
 
-# Network play: the lockstep engine (no sockets).
-add_library(s2net STATIC net/lockstep.cpp)
+# Network play: the lockstep engine (no sockets) and TCP connections.
+add_library(s2net STATIC net/lockstep.cpp net/transport_tcp.cpp)
 target_include_directories(s2net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(s2net PUBLIC s2sim PRIVATE s2_warnings)
+if(WIN32)
+  target_link_libraries(s2net PRIVATE ws2_32 iphlpapi)
+endif()
 
 if(S2_BUILD_GAME)
   find_package(SDL3 REQUIRED CONFIG)

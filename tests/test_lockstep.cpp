@@ -202,3 +202,63 @@ TEST_CASE("lockstep: the host pauses and resumes everyone at the same step") {
 }
 
 TEST_SUITE_END();
+
+#include "net/transport.h"
+
+#include <chrono>
+#include <thread>
+
+TEST_CASE("network: messages go whole and in order over a TCP connection on this device") {
+    std::string error;
+    auto listener = net::listen(0, &error);
+    REQUIRE_MESSAGE(listener, error);
+    auto client = net::connect("127.0.0.1", listener->port());
+    std::unique_ptr<net::Connection> server;
+    std::vector<Bytes> atServer, atClient;
+    Bytes big(3u << 20);
+    for (std::size_t i = 0; i < big.size(); ++i) big[i] = static_cast<u8>(i * 7);
+    client->send({1, 2, 3});
+    client->send({});
+    client->send(big);
+    for (int i = 0; i < 2000 && (atServer.size() < 3 || atClient.size() < 1); ++i) {
+        if (!server) server = listener->accept();
+        for (auto& m : client->poll()) atClient.push_back(std::move(m));
+        if (server) {
+            for (auto& m : server->poll()) atServer.push_back(std::move(m));
+            if (atServer.size() == 3 && atClient.empty() && i % 50 == 0) server->send({9});
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(server);
+    CHECK(client->connected());
+    REQUIRE(atServer.size() == 3);
+    CHECK(atServer[0] == Bytes{1, 2, 3});
+    CHECK(atServer[1].empty());
+    CHECK(atServer[2] == big);
+    REQUIRE(atClient.size() >= 1);
+    CHECK(atClient[0] == Bytes{9});
+    // The other side going away is noticed.
+    server->close();
+    for (int i = 0; i < 500 && client->open(); ++i) {
+        client->poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_FALSE(client->open());
+    CHECK_FALSE(client->error().empty());
+}
+
+TEST_CASE("network: connecting where nobody listens fails without waiting") {
+    std::string error;
+    auto listener = net::listen(0, &error);
+    REQUIRE(listener);
+    const u16 port = listener->port();
+    listener.reset();  // the port is free again
+    auto c = net::connect("127.0.0.1", port);
+    for (int i = 0; i < 500 && c->open(); ++i) {
+        c->poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_FALSE(c->open());
+    CHECK_FALSE(c->error().empty());
+    CHECK_FALSE(net::connect("no.such.host.invalid", 1)->open());
+}
