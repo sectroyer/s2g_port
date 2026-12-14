@@ -107,6 +107,14 @@ void Session::chooseLeader(int leader) {
     toHost_->send(message(SessionMsg::Leader, l));
 }
 
+void Session::kick(int slot) {
+    if (!host_ || slot < 0 || slot >= 7 || !players_[static_cast<std::size_t>(slot)]) return;
+    players_[static_cast<std::size_t>(slot)]->send(message(SessionMsg::Refuse, std::string("the host took the place away")));
+    players_[static_cast<std::size_t>(slot)]->flush();
+    players_[static_cast<std::size_t>(slot)].reset();
+    if (lobby_.slots[static_cast<std::size_t>(slot)].kind == Slot::Joined) lobby_.slots[static_cast<std::size_t>(slot)] = {Slot::Open, {}, -1};
+}
+
 void Session::hostPoll() {
     if (announcer_ && state_ == State::Lobby) announcer_->poll();
     if (listener_)
@@ -146,7 +154,7 @@ void Session::hostPoll() {
             } else if (lockstep_) {
                 lockstep_->dropPlayer(static_cast<int>(p));
             }
-            notices_.push_back(who + " left");
+            notices_.push_back({false, who});
         }
     }
     if (lockstep_)
@@ -183,7 +191,7 @@ void Session::hostMessage(std::size_t i, Bytes msg) {
     s32 s = static_cast<s32>(slot);
     c->send(message(SessionMsg::Welcome, s));
     players_[slot] = std::move(c);
-    notices_.push_back(lobby_.slots[slot].name + " joined");
+    notices_.push_back({true, lobby_.slots[slot].name});
     sendLobby();
 }
 

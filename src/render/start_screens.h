@@ -4,6 +4,7 @@
 #include "core/fs.h"
 #include "formats/archive.h"
 #include "formats/text.h"
+#include "net/session.h"
 #include "render/ui.h"
 
 #include <SDL3/SDL.h>
@@ -23,9 +24,11 @@ class Vfs;
 // (GFX/PICS/SETUP*.LBM) with its texts (ONGAME.ENG 340..409).
 class StartScreens {
 public:
-    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options, Loading, Chapters };
+    enum class Screen { None, Title, Main, Campaign, FreeGame, Credits, World, ChapterEnd, Options, Loading, Chapters, Network };
     struct Action {
-        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World, Fullscreen };
+        // Network play: NetHost (set up a game for others), NetJoin (`address`),
+        // NetLeave (out of the network setup), NetLeader (a joined device's `leader`).
+        enum class Kind { Campaign, Continue, Load, FreeGame, Quit, Intro, World, Fullscreen, NetHost, NetJoin, NetLeave, NetLeader };
         Kind kind = Kind::Quit;
         int mission = 0;                 // Campaign: the chapter; World: the continent
         std::string map;                 // FreeGame: the map file
@@ -36,6 +39,10 @@ public:
         int startGoods = 2;              // FreeGame: the headquarters' stock factor (small 1, normal 2, large 4)
         bool exploration = true;         // FreeGame: fog of war
         bool randomStart = false;        // FreeGame: the start positions shuffled
+        bool network = false;            // FreeGame: the host starts its network game
+        std::string address;             // NetJoin: the host ("address" or "address:port")
+        u16 port = 0;                    // NetJoin: 0 for the usual
+        int leader = 0;                  // NetLeader
     };
 
     StartScreens(SDL_Renderer* renderer, const Vfs& vfs);
@@ -89,6 +96,28 @@ public:
     void setCanContinue(bool c) { canContinue_ = c; }
     // The options screen's resolution line: whether the game runs in full screen.
     void setFullscreen(bool f) { fullscreen_ = f; }
+
+    // Network play. The setup screen serves the host (every player in game
+    // may be a computer or a network player; devices that joined show with
+    // their names) and the joined devices (the host's setup, shown; only
+    // their own leader can be chosen).
+    enum class NetRole { None, Host, Guest };
+    void setNetRole(NetRole r) { netRole_ = r, typing_ = false; }
+    NetRole netRole() const { return netRole_; }
+    // The network screen: the games found, this device's addresses, a status line (game letters).
+    void setNetGames(std::vector<net::FoundGame> games, std::vector<std::string> addresses) {
+        netGames_ = std::move(games), netAddresses_ = std::move(addresses);
+    }
+    void setNetStatus(std::string s) { netStatus_ = std::move(s); }
+    // The setup as the host has it: a joined device shows it, the host takes
+    // the names and leaders of the devices that joined.
+    void setNetLobby(const net::Lobby& l, int mySlot);
+    // The host: its setup into the lobby (kinds, leaders, the map, the options).
+    void fillLobby(net::Lobby& l, const std::string& hostName) const;
+    // Typing the host's address on the network screen.
+    bool typing() const { return typing_ && screen_ == Screen::Network; }
+    void typeText(const std::string& utf8);
+    std::optional<Action> typeKey(SDL_Keycode k);
 
     // Screen size in UI pixels.
     // `texts`: ONGAME.ENG; `names`: NAMES.ENG (the leaders, 250..261).
@@ -149,6 +178,23 @@ private:
         int id;
     };
     std::vector<Item> freeGameItems() const;
+    // Network play.
+    NetRole netRole_ = NetRole::None;
+    std::array<bool, 7> netSlots_{};       // host: the player is played on another device
+    std::array<std::string, 7> netNames_;  // the setup's names (game letters), empty for computers
+    std::array<u8, 7> netKinds_{};         // the setup's kinds (net::Slot::Kind)
+    int netMe_ = -1;                        // a joined device's slot
+    std::string netTitle_;                  // a joined device: the map's title
+    int netPlayers_ = 0;                    // a joined device: the map's players
+    std::vector<net::FoundGame> netGames_;
+    std::vector<std::string> netAddresses_;
+    std::string netStatus_, address_;
+    bool typing_ = false;
+    bool polish_ = false;
+    std::string modeLabel(int p, const TextArchive* names) const;
+    void drawNetwork(Ui& ui, const TextArchive* texts, float sw, float sh);
+    std::optional<Action> clickNetwork(float x, float y);
+    std::optional<Action> joinTyped();
     void drawFreeGame(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh);
     std::optional<Action> clickFreeGame(float x, float y);
     std::unordered_map<int, SDL_Texture*> pictures_;

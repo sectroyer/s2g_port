@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/start_screens.h"
 
+#include "core/text_encoding.h"
+#include "render/port_texts.h"
+
 #include "core/vfs.h"
 #include "formats/iff.h"
 #include "render/sprite_cache.h"
@@ -22,6 +25,7 @@ enum : int {
     kWorld = 30, kWorldStart = 31,
     kChapter = 100, kMapItem = 1000, kPlayerItem = 300, kLeaderItem = 320, kMapGroup = 340, kMapPrev = 350, kMapNext = 351,
     kModeItem = 360, kScenario = 370, kAlliances, kStock, kExploration, kStartPos, kMapOk, kMapBack, kMapUp, kMapDown,
+    kNetwork = 400, kNetHost, kNetJoin, kNetAddress, kNetBack, kNetGame = 420,
 };
 
 std::string gameText(const TextArchive* t, int i) {
@@ -197,13 +201,14 @@ std::vector<StartScreens::Item> StartScreens::freeGameItems() const {
             v.push_back({inMapWin({16, 25 + kMapRow * static_cast<float>(r), 74, kMapRow}), kMapItem + shown[static_cast<std::size_t>(mapTop_ + r)]});
         return v;
     }
-    const int players = maps_.empty() ? 0 : maps_[static_cast<std::size_t>(selectedMap_)].players;
+    const int players = netRole_ == NetRole::Guest ? netPlayers_ : maps_.empty() ? 0 : maps_[static_cast<std::size_t>(selectedMap_)].players;
     for (int p = 0; p < std::min(players, 7); ++p) {
         const float y = 90 + 30.0f * static_cast<float>(p);
         v.push_back({{155, y, 40, 20}, kPlayerItem + p});
         if (!inGame_[static_cast<std::size_t>(p)]) continue;
         v.push_back({{230, y, 130, 20}, kLeaderItem + p});
-        if (p < 2) v.push_back({{440, y, 100, 20}, kModeItem + p});
+        // The game: a button for the first two; network play: for everyone.
+        if (p < 2 || netRole_ != NetRole::None) v.push_back({{440, y, 100, 20}, kModeItem + p});
     }
     v.push_back({{40, 340, 170, 20}, kScenario});
     v.push_back({{40, 380, 170, 20}, kAlliances});
@@ -211,9 +216,60 @@ std::vector<StartScreens::Item> StartScreens::freeGameItems() const {
     v.push_back({{230, 380, 170, 20}, kStock});
     v.push_back({{420, 340, 170, 20}, kExploration});
     v.push_back({{420, 380, 170, 20}, kStartPos});
-    v.push_back({{40, 414, 170, 20}, kStart});
+    if (netRole_ != NetRole::Guest) v.push_back({{40, 414, 170, 20}, kStart});  // a joined device waits for the host
     v.push_back({{420, 414, 170, 20}, kBack});
     return v;
+}
+
+std::string StartScreens::modeLabel(int p, const TextArchive* names) const {
+    const auto i = static_cast<std::size_t>(p);
+    if (netRole_ == NetRole::None) return gameText(names, 170 + modes_[i]);
+    switch (netKinds_[i]) {
+        case net::Slot::Host:
+        case net::Slot::Joined: return netNames_[i].empty() ? gameText(names, 170) : netNames_[i];
+        case net::Slot::Open: return portText(PortText::NetworkPlayer, polish_);
+        default: return gameText(names, 172);
+    }
+}
+
+void StartScreens::setNetLobby(const net::Lobby& l, int mySlot) {
+    netMe_ = mySlot;
+    for (std::size_t p = 0; p < 7; ++p) {
+        const net::Slot& s = l.slots[p];
+        netKinds_[p] = s.kind;
+        netNames_[p] = utf8ToGameText(s.name);
+        if (netRole_ == NetRole::Guest) {
+            inGame_[p] = s.kind != net::Slot::Out;
+            if (s.leader >= 0 && s.leader < 12) leaders_[p] = s.leader;
+        } else if (s.kind == net::Slot::Joined) {
+            netSlots_[p] = true;
+            if (s.leader >= 0 && s.leader < 12) leaders_[p] = s.leader;  // chosen on that device
+        }
+    }
+    if (netRole_ == NetRole::Guest) {
+        netTitle_ = l.mapTitle, netPlayers_ = l.mapPlayers;
+        objective_ = l.objective, alliances_ = l.alliances;
+        stockLevel_ = l.startGoods <= 1 ? 0 : l.startGoods / 2;
+        exploration_ = l.exploration, inOrder_ = !l.randomStart;
+    }
+}
+
+void StartScreens::fillLobby(net::Lobby& l, const std::string& hostName) const {
+    if (maps_.empty()) return;
+    const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
+    l.map = m.path, l.mapTitle = m.title, l.mapPlayers = static_cast<u8>(std::min(m.players, 7));
+    for (std::size_t p = 0; p < 7; ++p) {
+        net::Slot& s = l.slots[p];
+        const auto leader = static_cast<s8>(leaders_[p]);
+        if (!inGame_[p] || static_cast<int>(p) >= m.players) s = {net::Slot::Out, {}, -1};
+        else if (p == 0) s = {net::Slot::Host, hostName, leader};  // the host plays the first player, as the game's human does
+        else if (!netSlots_[p]) s = {net::Slot::Computer, {}, leader};
+        else if (s.kind != net::Slot::Joined) s = {net::Slot::Open, {}, leader};
+        else if (s.leader < 0) s.leader = leader;
+    }
+    l.objective = static_cast<u8>(objective_), l.alliances = static_cast<u8>(alliances_);
+    l.startGoods = static_cast<u8>(stockLevel_ == 0 ? 1 : 2 * stockLevel_);
+    l.exploration = exploration_, l.randomStart = !inOrder_;
 }
 
 void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
@@ -230,8 +286,9 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
     centred({100, 70, 150, 20}, gameText(texts, 350));
     centred({230, 70, 130, 20}, gameText(texts, 351));
     centred({440, 70, 100, 20}, gameText(texts, 352));
-    const MapEntry* m = maps_.empty() ? nullptr : &maps_[static_cast<std::size_t>(selectedMap_)];
-    for (int p = 0; m && p < std::min(m->players, 7); ++p) {
+    const MapEntry* m = maps_.empty() || netRole_ == NetRole::Guest ? nullptr : &maps_[static_cast<std::size_t>(selectedMap_)];
+    const int rows = netRole_ == NetRole::Guest ? netPlayers_ : m ? m->players : 0;
+    for (int p = 0; p < std::min(rows, 7); ++p) {
         const float y = 90 + 30.0f * static_cast<float>(p);
         // The player's colour from the picture's own palette (129 + 4 p).
         if (auto pal = palettes_.find(15); pal != palettes_.end()) {
@@ -244,14 +301,14 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
         if (!inGame_[static_cast<std::size_t>(p)]) continue;
         const int l = leaders_[static_cast<std::size_t>(p)];
         if (l >= 0 && l < 12) ui.ioIcon(233 + kPortrait[l], at({375 + 10.0f * static_cast<float>(p & 1), y - 14, 36, 47}));
-        if (p >= 2) centred({440, y, 100, 20}, gameText(names, 170 + modes_[static_cast<std::size_t>(p)]));
+        if (p >= 2 && netRole_ == NetRole::None) centred({440, y, 100, 20}, gameText(names, 170 + modes_[static_cast<std::size_t>(p)]));
     }
     auto label = [&](int id) -> std::string {
         if (id >= kPlayerItem && id < kPlayerItem + 7) return {};
         if (id >= kLeaderItem && id < kLeaderItem + 7) return gameText(names, 250 + leaders_[static_cast<std::size_t>(id - kLeaderItem)]);
-        if (id >= kModeItem && id < kModeItem + 7) return gameText(names, 170 + modes_[static_cast<std::size_t>(id - kModeItem)]);
+        if (id >= kModeItem && id < kModeItem + 7) return modeLabel(id - kModeItem, names);
         switch (id) {
-            case kScenario: return m ? "'" + m->title + "'" : std::string{};
+            case kScenario: return netRole_ == NetRole::Guest ? "'" + netTitle_ + "'" : m ? "'" + m->title + "'" : std::string{};
             case kAlliances: return gameText(texts, 430 + alliances_);
             case kObjective: return gameText(texts, 385 + objective_);
             case kStock: return gameText(texts, 426 + stockLevel_);
@@ -275,6 +332,8 @@ void StartScreens::drawFreeGame(Ui& ui, const TextArchive* texts, const TextArch
                                                                              {{230, 320, 170, 20}, 384}, {{230, 360, 170, 20}, 425},
                                                                              {{420, 320, 170, 20}, 423}, {{420, 360, 170, 20}, 424}}};
         for (const auto& [r, t] : kLabels) centred(r, gameText(texts, t));
+        if (netRole_ == NetRole::Guest) centred({40, 414, 170, 20}, portText(PortText::HostStarts, polish_));
+        if (netRole_ != NetRole::None && !netStatus_.empty()) centred({70, 440, 500, 20}, netStatus_);
     } else {
         // The map choice: the list of the tab's maps on the left with its
         // scroll buttons, the tabs, Ok and back on the right, the chosen
@@ -332,6 +391,27 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
             }
             return std::nullopt;
         }
+        if (netRole_ == NetRole::Guest) {
+            // A joined device: its own leader, and leaving.
+            if (id == kLeaderItem + netMe_) {
+                auto& l = leaders_[static_cast<std::size_t>(netMe_)];
+                l = (l + 1) % 12;
+                Action a = actionOf(Action::Kind::NetLeader);
+                a.leader = l;
+                return a;
+            }
+            if (id == kBack) return actionOf(Action::Kind::NetLeave);
+            return std::nullopt;
+        }
+        if (netRole_ == NetRole::Host && id >= kModeItem && id < kModeItem + 7) {
+            // Computer or a player on another device (one who joined stays until the place is taken away).
+            const auto p = static_cast<std::size_t>(id - kModeItem);
+            if (p != 0) netSlots_[p] = !netSlots_[p];
+            return std::nullopt;
+        }
+        if (netRole_ == NetRole::Host && ((id >= kLeaderItem && id < kLeaderItem + 7 && netKinds_[static_cast<std::size_t>(id - kLeaderItem)] == net::Slot::Joined)))
+            return std::nullopt;  // chosen on the device that joined
+        if (netRole_ == NetRole::Host && id == kBack) return actionOf(Action::Kind::NetLeave);
         if (id >= kPlayerItem && id < kPlayerItem + 7) {
             const int p = id - kPlayerItem;
             const MapEntry& m = maps_[static_cast<std::size_t>(selectedMap_)];
@@ -369,6 +449,7 @@ std::optional<StartScreens::Action> StartScreens::clickFreeGame(float x, float y
                 a.startGoods = stockLevel_ == 0 ? 1 : 2 * stockLevel_;
                 a.exploration = exploration_;
                 a.randomStart = !inOrder_;
+                a.network = netRole_ == NetRole::Host;
                 return a;
             }
             default: return std::nullopt;
@@ -524,6 +605,8 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
                 b.push_back(bt);
                 y += 30;
             }
+            // The port's: network play, below the game's own.
+            b.push_back({onPicture({60, y, 200, 20}, sw, sh), -1, portText(PortText::NetworkGame, polish_), kNetwork});
             break;
         }
         case Screen::Options:
@@ -558,12 +641,14 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
             break;
         }
         case Screen::FreeGame: break;  // drawFreeGame
+        case Screen::Network: break;   // drawNetwork
     }
     return b;
 }
 
 void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* names, float sw, float sh) {
     if (screen_ == Screen::None) return;
+    polish_ = polishEdition(names);
     // The picture: the title, the menu, the campaign's gate, the map choice.
     int pic = 10;
     switch (screen_) {
@@ -657,7 +742,11 @@ void StartScreens::draw(Ui& ui, const TextArchive* texts, const TextArchive* nam
         drawFreeGame(ui, texts, names, sw, sh);
         return;
     }
-    const int titles[] = {0, 340, 394, 348, 0, 0, 0, 390, 0, 398};  // (the world campaign has none)
+    if (screen_ == Screen::Network) {
+        drawNetwork(ui, texts, sw, sh);
+        return;
+    }
+    const int titles[] = {0, 340, 394, 348, 0, 0, 0, 390, 0, 398, 0};  // (the world campaign has none)
     const int titleText = titles[static_cast<int>(screen_) - 1];
     std::string title = gameText(texts, titleText);
     if (screen_ == Screen::Main) {
@@ -724,10 +813,11 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
         if (++creditPage_ >= static_cast<int>(creditPages_.size())) screen_ = Screen::Main;
         return std::nullopt;
     }
-    if (screen_ == Screen::FreeGame) {
+    if (screen_ == Screen::FreeGame || screen_ == Screen::Network) {
         // In the picture's pixels.
         const float k = std::min(sw / 640.0f, sh / 480.0f);
-        return clickFreeGame((x - (sw - 640 * k) / 2) / k, (y - (sh - 480 * k) / 2) / k);
+        const float px = (x - (sw - 640 * k) / 2) / k, py = (y - (sh - 480 * k) / 2) / k;
+        return screen_ == Screen::Network ? clickNetwork(px, py) : clickFreeGame(px, py);
     }
     if (screen_ == Screen::World) {
         // A continent on the map: chosen when it is open.
@@ -743,6 +833,7 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             case kContinue: return actionOf(Action::Kind::Continue);
             case kLoad: return actionOf(Action::Kind::Load);
             case kFreeGame: show(Screen::FreeGame); return std::nullopt;
+            case kNetwork: show(Screen::Network); return std::nullopt;
             case kCredits: show(Screen::Credits); return std::nullopt;
             case kOptions: screen_ = Screen::Options; return std::nullopt;
             case kResolution: return actionOf(Action::Kind::Fullscreen);
@@ -806,6 +897,99 @@ std::optional<StartScreens::Action> StartScreens::click(float x, float y, float 
             return std::nullopt;
         }
     }
+    return std::nullopt;
+}
+
+namespace {
+// The network screen, in the picture's 640 x 480 pixels: this device's
+// addresses (40, 52), host a game (220, 76), the games found from (120, 140)
+// 24 apart (eight at most), joining by address (the field at (230, 356),
+// join at (440, 356)), a status line (40, 392) and back (220, 440).
+constexpr int kNetRows = 8;
+SDL_FRect netGameRow(int i) { return {120, 140 + 24.0f * static_cast<float>(i), 400, 20}; }
+constexpr SDL_FRect kNetHostButton{220, 76, 200, 20}, kNetField{230, 356, 200, 20}, kNetJoinButton{440, 356, 100, 20}, kNetBackButton{220, 440, 200, 20};
+}  // namespace
+
+void StartScreens::drawNetwork(Ui& ui, const TextArchive* texts, float sw, float sh) {
+    const float k = std::min(sw / 640.0f, sh / 480.0f), ox = (sw - 640 * k) / 2 / k, oy = (sh - 480 * k) / 2 / k;
+    const float old = ui.scale();
+    ui.setScale(old * k);
+    auto at = [&](SDL_FRect r) { return SDL_FRect{ox + r.x, oy + r.y, r.w, r.h}; };
+    auto centred = [&](SDL_FRect r, const std::string& t, Ui::FontSize f = Ui::FontSize::Normal) {
+        const SDL_FRect a = at(r);
+        ui.text(a.x + (a.w - ui.textWidth(t, f)) / 2, a.y + (a.h - (f == Ui::FontSize::Large ? 14.0f : 11.0f)) / 2, t, f);
+    };
+    auto left = [&](float x, float y, const std::string& t) { ui.text(ox + x, oy + y, t); };
+    centred({70, 20, 500, 20}, portText(PortText::NetworkGame, polish_), Ui::FontSize::Large);
+    std::string mine;
+    for (const std::string& a : netAddresses_) mine += (mine.empty() ? "" : ", ") + a;
+    left(40, 52, portText(PortText::ThisDevice, polish_) + " " + mine);
+    ui.button(at(kNetHostButton), kBackGreen);
+    centred(kNetHostButton, portText(PortText::HostGame, polish_));
+    left(40, 122, portText(PortText::GamesFound, polish_));
+    if (netGames_.empty()) left(120, 144, portText(PortText::Searching, polish_));
+    for (int i = 0; i < kNetRows && i < static_cast<int>(netGames_.size()); ++i) {
+        const net::FoundGame& g = netGames_[static_cast<std::size_t>(i)];
+        ui.button(at(netGameRow(i)), kBackStone);
+        centred(netGameRow(i), utf8ToGameText(g.name) + "  (" + g.address + ")");
+    }
+    left(40, 360, portText(PortText::JoinAddress, polish_));
+    ui.button(at(kNetField), kBackStone, typing_);
+    {
+        const SDL_FRect f = at(kNetField);
+        ui.text(f.x + 6, f.y + 4, address_ + (typing_ && (SDL_GetTicks() / 500) % 2 ? "_" : ""));
+    }
+    ui.button(at(kNetJoinButton), kBackGreen);
+    centred(kNetJoinButton, portText(PortText::Join, polish_));
+    if (!netStatus_.empty()) left(40, 392, netStatus_);
+    ui.button(at(kNetBackButton), kBackRed);
+    centred(kNetBackButton, gameText(texts, 354));
+    ui.setScale(old);
+}
+
+std::optional<StartScreens::Action> StartScreens::clickNetwork(float x, float y) {
+    typing_ = false;
+    if (hit(kNetHostButton, x, y)) return actionOf(Action::Kind::NetHost);
+    for (int i = 0; i < kNetRows && i < static_cast<int>(netGames_.size()); ++i)
+        if (hit(netGameRow(i), x, y)) {
+            Action a = actionOf(Action::Kind::NetJoin);
+            a.address = netGames_[static_cast<std::size_t>(i)].address;
+            a.port = netGames_[static_cast<std::size_t>(i)].port;
+            return a;
+        }
+    if (hit(kNetField, x, y)) {
+        typing_ = true;
+        return std::nullopt;
+    }
+    if (hit(kNetJoinButton, x, y)) return joinTyped();
+    if (hit(kNetBackButton, x, y)) show(Screen::Main);
+    return std::nullopt;
+}
+
+std::optional<StartScreens::Action> StartScreens::joinTyped() {
+    if (address_.empty()) return std::nullopt;
+    Action a = actionOf(Action::Kind::NetJoin);
+    a.address = address_;
+    // "address:port" (an IPv6 address has more than one colon: no port then).
+    if (auto c = address_.rfind(':'); c != std::string::npos && address_.find(':') == c) {
+        a.address = address_.substr(0, c);
+        a.port = static_cast<u16>(std::atoi(address_.c_str() + c + 1));
+    }
+    typing_ = false;
+    return a;
+}
+
+void StartScreens::typeText(const std::string& utf8) {
+    if (!typing()) return;
+    for (char c : utf8)
+        if (address_.size() < 60 && (std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == ':' || c == '-')) address_ += c;
+}
+
+std::optional<StartScreens::Action> StartScreens::typeKey(SDL_Keycode k) {
+    if (!typing()) return std::nullopt;
+    if (k == SDLK_BACKSPACE && !address_.empty()) address_.pop_back();
+    if (k == SDLK_RETURN || k == SDLK_KP_ENTER) return joinTyped();
+    if (k == SDLK_ESCAPE) typing_ = false;
     return std::nullopt;
 }
 

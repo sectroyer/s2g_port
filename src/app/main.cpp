@@ -49,6 +49,10 @@
 #include "world/terrain.h"
 #include "render/overview_windows.h"
 #include "render/start_screens.h"
+#include "render/port_texts.h"
+#include "net/session.h"
+#include "core/exe_tables.h"
+#include "build_id.h"
 #include "render/editor_screen.h"
 #include "render/intro_player.h"
 #include "formats/rtx.h"
@@ -208,12 +212,27 @@ struct App {
     // the slot the host gave it), and which players are people, not computers.
     int me = 0;
     std::array<bool, 7> humans{true};
+    // Network play: the session (hosting or joined), the search for games on
+    // the network screen, this device's addresses and name.
+    std::unique_ptr<s2::net::Session> net;
+    std::unique_ptr<s2::net::Browser> browser;
+    std::vector<std::string> addresses;
+    std::string netName;
+    s2::Bytes lastLobby;               // the host's setup as last published
+    std::uint64_t waitingSince = 0;    // SDL ticks the game began waiting for others (0: not waiting)
+    bool desyncSaved = false;          // the game saved when the devices' games parted ways
+    // Network tests (Options::netHost ...).
+    int netTestPlayers = 0, netTestTicks = 0;
+    std::string netTestMap, netTestShot;
+    bool netTestFlags = false;
+    std::uint64_t netTestDoneAt = 0;
     std::uint64_t loadingUntil = 0;
     bool continentWon = false;  // the world campaign's continent just won  // the loading picture's end (SDL ticks)
     // Unlimited play's options for the next game set up (see StartScreens::Action).
     struct FreeSetup {
         int alliances = 0, startGoods = 2;
         bool exploration = true, randomStart = false;
+        std::uint32_t shuffle = 0;  // the start positions' shuffle (the same on every device of a network game)
     } freeSetup;
     std::uint64_t frame = 0;
     bool buildMode = false;                // B: quality icons shown, clicks place `buildType`
@@ -295,6 +314,12 @@ struct Options {
     bool menu = false;       // start with the title and main menu (also without any options)
     bool classicAi = true;  // the game's own computer player (--simple-ai: the port's)
     std::string freeGame;    // start an unlimited play game on this map, as the setup screen does
+    // Network play tests on one computer (not in the usage text): host the --free-game map and start once
+    // netHost - 1 devices joined; join a host; stop after netTicks steps (the state hash to stderr, a
+    // screenshot to netShot); netFlags: flags near the headquarters now and then, so commands travel.
+    int netHost = 0, netTicks = 0;
+    std::string netJoin, netShot;
+    bool netFlags = false;
     bool planRoad = false;   // a road being laid out from the headquarters' flag (for screenshots)
     int showBuilding = -1;   // a finished building of this type next to the headquarters (for screenshots)
     int startScreen = -1;    // show start screen N (1 title .. 4 unlimited play, 5 credits, 6 the world campaign, 7 a chapter's end, 8 unlimited play's map choice, 9 the options, 10 the loading picture, 11 the chapter selection, 12 a continent won; for screenshots)
@@ -387,6 +412,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
             o.demo = true;
             continue;
         }
+        if (a == "--net-flags") {
+            o.netFlags = true;
+            continue;
+        }
         auto v = next();
         if (!v) return std::nullopt;
         if (a == "--game-dir") o.gameDir = *v;
@@ -417,6 +446,10 @@ std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--open") o.openWindow = *v;
         else if (a == "--start-screen") o.startScreen = std::stoi(*v);
         else if (a == "--free-game") o.freeGame = *v;
+        else if (a == "--net-host") o.netHost = std::stoi(*v);
+        else if (a == "--net-join") o.netJoin = *v;
+        else if (a == "--net-ticks") o.netTicks = std::stoi(*v);
+        else if (a == "--net-shot") o.netShot = *v;
         else if (a == "--world") o.world = std::stoi(*v);
         else if (a == "--show-building") o.showBuilding = std::stoi(*v);
         else if (a == "--center") {
@@ -523,7 +556,14 @@ void saveOptions(const App& app);
 void loadOptions(App& app);
 void openStartMenu(App& app);
 void openEditor(App& app);
-bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players);
+bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players,
+               const s2::Bytes* mapData = nullptr, std::uint32_t seed = 1);
+void submitCommand(App& app, s2::Command c);
+void togglePause(App& app);
+void setSpeed(App& app, int speed);
+bool gamePaused(App& app);
+void leaveNetwork(App& app);
+void netAction(App& app, const s2::StartScreens::Action& a);
 // A map by its path: in the game folder, or (the editor's) a file of its own.
 s2::Bytes readMapFile(const App& app, const std::string& path) {
     const s2::fs::path p(path);
@@ -1094,6 +1134,26 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         all.fill(true);
         if (!setupGame(*app, opts->freeGame, {}, &all)) return fail("could not start %s", opts->freeGame);
     }
+    app->netTestTicks = opts->netTicks, app->netTestShot = opts->netShot, app->netTestFlags = opts->netFlags;
+    if (opts->netHost > 1) {
+        app->netTestPlayers = std::min(opts->netHost, 7);
+        app->netTestMap = opts->freeGame.empty() ? std::string(kDefaultMap) : opts->freeGame;
+        s2::StartScreens::Action a;
+        a.kind = s2::StartScreens::Action::Kind::NetHost;
+        netAction(*app, a);
+        if (!app->net) return fail("could not host: %s", app->netTestMap);
+        auto& l = app->net->lobby();
+        l.map = app->netTestMap, l.mapTitle = "test", l.mapPlayers = 7;
+        for (std::size_t p = 0; p < 7; ++p) l.slots[p] = {p == 0 ? s2::net::Slot::Host : p < static_cast<std::size_t>(app->netTestPlayers) ? s2::net::Slot::Open : s2::net::Slot::Out, p == 0 ? app->netName : std::string(), -1};
+        std::fprintf(stderr, "network test: hosting on port %u\n", app->net->port());
+    }
+    if (!opts->netJoin.empty()) {
+        s2::StartScreens::Action a;
+        a.kind = s2::StartScreens::Action::Kind::NetJoin;
+        a.address = opts->netJoin;
+        if (auto c = a.address.rfind(':'); c != std::string::npos) a.port = static_cast<s2::u16>(std::stoi(a.address.substr(c + 1))), a.address.resize(c);
+        netAction(*app, a);
+    }
     if (opts->world >= 0 && !startContinent(*app, opts->world % s2::StartScreens::kContinents)) return fail("could not start continent %s", std::to_string(opts->world));
     if (opts->campaignStart >= 0 && !loadMission(*app, opts->campaignStart)) return fail("could not start mission %s", std::to_string(opts->campaignStart));
     if (opts->editor) {
@@ -1243,13 +1303,14 @@ void fillCampaign(App& app) {
 // script if given), a new view and minimap. `players`, if given, says which
 // of the map's players take part; the others are left out. Every player but
 // player 0 is a computer player (in a mission, those it names).
-bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players) {
+bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCommand>& script, const std::array<bool, 7>* players,
+               const s2::Bytes* mapData, std::uint32_t seed) {
     app.continent = -1;  // the world campaign sets it again
     app.continentWon = false;
     try {
         app.view.reset();
         app.minimap.reset();
-        app.map = s2::parseMap(readMapFile(app, mapPath));
+        app.map = s2::parseMap(mapData ? *mapData : readMapFile(app, mapPath));
         // Unlimited play: the leaders' nations (three leaders per nation).
         if (players)
             for (std::size_t p = 0; p < 7; ++p)
@@ -1264,13 +1325,13 @@ bool setupGame(App& app, const std::string& mapPath, const std::vector<s2::RtxCo
                 std::vector<std::size_t> at;
                 for (std::size_t i = 0; i < type.size(); ++i)
                     if (type[i] == 0x80 && idx[i] < 7) at.push_back(i);
-                std::mt19937 rng(static_cast<std::uint32_t>(SDL_GetTicks()));
+                std::mt19937 rng(app.freeSetup.shuffle);
                 for (int n = 0; n < 100 && at.size() > 1; ++n) std::swap(idx[at[rng() % at.size()]], idx[at[rng() % at.size()]]);
             }
         }
         app.landscape = s2::loadLandscape(*app.vfs, app.map.landscape);
         app.nations = s2::loadNationSprites(*app.vfs, app.map.landscape);
-        app.game = std::make_unique<s2::Game>(app.map, 1, players ? app.freeSetup.startGoods : s2::Game::kStartGoodsFactor);
+        app.game = std::make_unique<s2::Game>(app.map, seed, players ? app.freeSetup.startGoods : s2::Game::kStartGoodsFactor);
         if (players) {
             // Alliances: humans against computers (the people together, the computers together), or by nation.
             const int mode = app.freeSetup.alliances;
@@ -1410,6 +1471,211 @@ void addComputer(App& app, int player) {
     if (leader < 0 && player < 7) leader = app.leaders[static_cast<std::size_t>(player)];
     if (app.classicAi) app.game->startClassicAi(player, s2::leaderDifficulty(leader));
     else app.computers.emplace_back(player);
+}
+
+// ---- Network play (PLAN.md M12) ----
+
+s2::net::Lockstep* lockstepOf(App& app) {
+    return app.net && app.net->state() == s2::net::Session::State::Started && app.game ? app.net->lockstep() : nullptr;
+}
+
+// A command of this device's player: over the network in a network game.
+void submitCommand(App& app, s2::Command c) {
+    if (s2::net::Lockstep* l = lockstepOf(app)) l->submit(std::move(c));
+    else app.game->submit(std::move(c));
+}
+
+bool gamePaused(App& app) {
+    if (s2::net::Lockstep* l = lockstepOf(app)) return l->paused();
+    return app.paused;
+}
+
+// Pausing and the speed: in a network game the host's, for everyone.
+void togglePause(App& app) {
+    if (s2::net::Lockstep* l = lockstepOf(app)) {
+        if (!app.net->isHost()) return;
+        if (l->paused()) l->resume();
+        else l->pause();
+        return;
+    }
+    app.paused = !app.paused;
+}
+
+void setSpeed(App& app, int speed) {
+    if (s2::net::Lockstep* l = lockstepOf(app)) {
+        if (!app.net->isHost()) return;
+        l->setSpeed(speed);
+    }
+    app.speed = speed;
+}
+
+void showNotice(App& app, std::string gameLetters) {
+    app.notice = std::move(gameLetters);
+    app.noticeUntil = SDL_GetTicks() + 6000;
+}
+
+// What two devices must share to play together: the port's rules (the build
+// id) and the rules read from the game files (S2.EXE's tables, ROM_ANIM.DAT).
+s2::net::Identity netIdentity(const App& app) {
+    s2::net::Identity id;
+    id.build = S2_BUILD_ID;
+    std::uint64_t h = 1469598103934665603ull;
+    auto add = [&](s2::ByteSpan b) {
+        for (s2::u8 c : b) h = (h ^ c) * 1099511628211ull;
+    };
+    for (int t = 0; t < static_cast<int>(s2::ExeTable::Count); ++t) add(s2::exeTable(static_cast<s2::ExeTable>(t)));
+    if (auto d = app.vfs->tryRead("DATA/ANIMDAT/ROM_ANIM.DAT")) add(*d);
+    id.rules = h;
+    return id;
+}
+
+// Out of network play: the session ends; a game running goes on on this
+// device alone, the other people's players played by the computer.
+void leaveNetwork(App& app) {
+    if (!app.net) return;
+    const bool started = app.net->state() == s2::net::Session::State::Started;
+    app.net.reset();
+    app.lastLobby.clear();
+    app.waitingSince = 0;
+    app.start->setNetRole(s2::StartScreens::NetRole::None);
+    if (started && app.game)
+        for (int p = 0; p < 7; ++p)
+            if (p != app.me && app.humans[static_cast<std::size_t>(p)]) {
+                app.humans[static_cast<std::size_t>(p)] = false;
+                addComputer(app, p);
+            }
+}
+
+// A game alone: this device plays player 0.
+void playAlone(App& app) {
+    leaveNetwork(app);
+    app.me = 0;
+    app.humans = {true};
+}
+
+// The network game starts on this device: the host's map, seed and setup.
+bool startNetworkGame(App& app, const s2::net::StartInfo& info) {
+    const s2::net::Lobby& l = info.lobby;
+    app.me = info.me;
+    app.humans = l.humans();
+    std::array<bool, 7> players{};
+    for (std::size_t p = 0; p < 7; ++p) {
+        players[p] = l.slots[p].kind != s2::net::Slot::Out;
+        app.leaders[p] = l.slots[p].leader;
+    }
+    app.freeSetup = {l.alliances, l.startGoods, l.exploration, l.randomStart, info.shuffle};
+    app.classicAi = true;  // the game's own computer players: part of the game, the same everywhere
+    app.speed = 1, app.paused = false;
+    app.start->setNetRole(s2::StartScreens::NetRole::None);
+    if (!setupGame(app, l.map, {}, &players, &info.mapFile, info.seed)) {
+        leaveNetwork(app);
+        return false;
+    }
+    app.game->setObjective(static_cast<s2::Game::Objective>(l.objective));
+    app.net->lockstep()->onLeft = [&app](int p) {
+        // A device went away: its player goes on as a computer player, at the same step everywhere.
+        app.humans[static_cast<std::size_t>(p)] = false;
+        addComputer(app, p);
+    };
+    showLoading(app, false);
+    return true;
+}
+
+// Once a frame: the search for games, the session, the setup screen.
+void updateNetwork(App& app) {
+    using S = s2::net::Session::State;
+    const bool polish = s2::polishEdition(&app.names);
+    if (app.start->screen() == s2::StartScreens::Screen::Network && !app.net) {
+        if (!app.browser) app.browser = s2::net::browse();
+        if (app.addresses.empty() || app.frame % 300 == 0) app.addresses = s2::net::localAddresses();
+        app.start->setNetGames(app.browser->poll(), app.addresses);
+    } else {
+        app.browser.reset();
+    }
+    if (!app.net) return;
+    app.net->poll();
+    for (const auto& n : app.net->takeNotices())
+        showNotice(app, s2::portText(n.joined ? s2::PortText::PlayerJoined : s2::PortText::PlayerLeft, polish, s2::utf8ToGameText(n.name)));
+    switch (app.net->state()) {
+        case S::Connecting: app.start->setNetStatus(s2::portText(s2::PortText::Connecting, polish)); break;
+        case S::Lobby:
+            if (app.net->isHost() && app.netTestPlayers > 0) {
+                // A test: the setup made at the start; it starts once everyone joined.
+                int joined = 0;
+                for (const auto& sl : app.net->lobby().slots) joined += sl.kind == s2::net::Slot::Joined;
+                s2::Writer w;
+                s2::io(w, app.net->lobby());
+                if (w.out != app.lastLobby) app.lastLobby = w.out, app.net->publish();
+                if (joined == app.netTestPlayers - 1) {
+                    app.net->start(readMapFile(app, app.netTestMap), 12345, 0);
+                    if (auto info = app.net->takeStart()) startNetworkGame(app, *info);
+                }
+            } else if (app.net->isHost()) {
+                // The host's setup screen is the setup: published when it changes.
+                app.start->fillLobby(app.net->lobby(), app.netName);
+                for (int p = 0; p < 7; ++p)
+                    if (app.net->lobby().slots[static_cast<std::size_t>(p)].kind != s2::net::Slot::Joined) app.net->kick(p);
+                s2::Writer w;
+                s2::io(w, app.net->lobby());
+                if (w.out != app.lastLobby) app.lastLobby = w.out, app.net->publish();
+                app.start->setNetLobby(app.net->lobby(), 0);
+            } else {
+                if (app.start->netRole() != s2::StartScreens::NetRole::Guest) {
+                    app.start->setNetRole(s2::StartScreens::NetRole::Guest);
+                    app.start->show(s2::StartScreens::Screen::FreeGame);
+                }
+                app.start->setNetLobby(app.net->lobby(), app.net->mySlot());
+            }
+            app.start->setNetStatus({});
+            break;
+        case S::Started:
+            if (auto info = app.net->takeStart()) startNetworkGame(app, *info);
+            break;
+        case S::Closed: {
+            const bool inGame = lockstepOf(app) != nullptr || (app.game && app.start->screen() == s2::StartScreens::Screen::None);
+            std::string why = s2::utf8ToGameText(app.net->error());
+            if (inGame) showNotice(app, s2::portText(s2::PortText::HostLeft, polish));
+            leaveNetwork(app);
+            if (!inGame) {
+                app.start->setNetStatus(why);
+                app.start->show(s2::StartScreens::Screen::Network);
+            }
+            break;
+        }
+    }
+}
+
+// The start screens' network actions.
+void netAction(App& app, const s2::StartScreens::Action& a) {
+    using Kind = s2::StartScreens::Action::Kind;
+    switch (a.kind) {
+        case Kind::NetHost: {
+            playAlone(app);
+            app.netName = s2::net::deviceName();
+            std::string error;
+            app.net = s2::net::Session::host(app.netName, netIdentity(app), &error);
+            if (!app.net) {
+                app.start->setNetStatus(s2::utf8ToGameText(error));
+                return;
+            }
+            app.start->setNetRole(s2::StartScreens::NetRole::Host);
+            app.start->show(s2::StartScreens::Screen::FreeGame);
+            break;
+        }
+        case Kind::NetJoin:
+            playAlone(app);
+            app.netName = s2::net::deviceName();
+            app.net = s2::net::Session::join(a.address, a.port ? a.port : s2::net::kDefaultPort, app.netName, netIdentity(app));
+            break;
+        case Kind::NetLeave:
+            leaveNetwork(app);
+            app.start->show(s2::StartScreens::Screen::Network);
+            break;
+        case Kind::NetLeader:
+            if (app.net) app.net->chooseLeader(a.leader);
+            break;
+        default: break;
+    }
 }
 
 // The game's introduction video, if the installation has it.
@@ -1659,6 +1925,7 @@ bool saveGameTo(App& app, const std::string& path) {
 }
 
 bool loadGameFrom(App& app, const std::string& path) {
+    playAlone(app);  // a saved game is played alone (a network game ends here)
     std::size_t size = 0;
     if (void* m = SDL_LoadFile((path + ".map").c_str(), &size)) {
         std::string mapPath(static_cast<const char*>(m), size);
@@ -1906,9 +2173,17 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 saveOptions(*app);
             }
             break;
+        case SDL_EVENT_TEXT_INPUT:
+            if (app->start->typing()) app->start->typeText(ev->text.text);
+            break;
         case SDL_EVENT_KEY_DOWN:
             if (app->intro) {
                 endIntro(*app);  // any key ends the introduction
+                break;
+            }
+            if (app->start->typing()) {
+                if (auto a = app->start->typeKey(ev->key.key)) netAction(*app, *a);
+                if (!app->start->typing()) SDL_StopTextInput(app->window);
                 break;
             }
             if (app->start->screen() == s2::StartScreens::Screen::Title || app->start->screen() == s2::StartScreens::Screen::ChapterEnd) {
@@ -1960,7 +2235,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             }
             if (app->cheat && (ev->key.mod & SDL_KMOD_ALT) && ev->key.key >= SDLK_1 && ev->key.key <= SDLK_6) {
                 static constexpr int kSpeeds[6] = {1, 2, 5, 10, 25, 100};
-                if (!app->paused) app->speed = kSpeeds[ev->key.key - SDLK_1];
+                if (!gamePaused(*app)) setSpeed(*app, kSpeeds[ev->key.key - SDLK_1]);
                 break;
             }
             // A mission message: Return or Esc is Continue.
@@ -2005,7 +2280,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     break;
                 case SDLK_SPACE: app->showSites = !app->showSites; break;  // the building sites
                 case SDLK_P:
-                case SDLK_PAUSE: app->paused = !app->paused; break;
+                case SDLK_PAUSE: togglePause(*app); break;
                 case SDLK_N:
                     if (app->post.isOpen()) app->post.close();
                     else app->post.open();
@@ -2025,7 +2300,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     break;
                 }
                 case SDLK_V:  // acceleration: double speed on or off
-                    if (!app->paused) app->speed = app->speed == 1 ? 2 : 1;
+                    if (!gamePaused(*app)) setSpeed(*app, app->speed == 1 ? 2 : 1);
                     break;
                 case SDLK_C: app->showNames = !app->showNames; break;
                 case SDLK_S: app->showStatus = !app->showStatus; break;
@@ -2062,6 +2337,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (saveGameTo(*app, quickSavePath())) std::fprintf(stderr, "saved to %s\n", quickSavePath().c_str());
                     break;
                 case SDLK_F6:
+                    if (lockstepOf(*app)) break;  // not in a network game: it would end it
                     if (loadGameFrom(*app, quickSavePath())) std::fprintf(stderr, "loaded %s\n", quickSavePath().c_str());
                     break;
                 case SDLK_BACKSPACE:
@@ -2129,15 +2405,35 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case Kind::Fullscreen:
                         SDL_SetWindowFullscreen(app->window, (SDL_GetWindowFlags(app->window) & SDL_WINDOW_FULLSCREEN) == 0);
                         break;
-                    case Kind::Campaign: started = loadMission(*app, a->mission); break;
-                    case Kind::World: started = startContinent(*app, a->mission); break;
+                    case Kind::Campaign: playAlone(*app), started = loadMission(*app, a->mission); break;
+                    case Kind::World: playAlone(*app), started = startContinent(*app, a->mission); break;
                     case Kind::FreeGame:
+                        if (a->network && app->net) {
+                            // The host starts its network game: everyone gets the map, the seed and the setup.
+                            try {
+                                const s2::Bytes data = readMapFile(*app, a->map);
+                                std::mt19937 rng(static_cast<std::uint32_t>(SDL_GetTicks() ^ (SDL_GetTicksNS() << 7)));
+                                const std::uint32_t seed = rng() | 1, shuffle = rng();
+                                app->net->start(data, seed, shuffle);
+                                if (auto info = app->net->takeStart()) startNetworkGame(*app, *info);
+                            } catch (const std::exception& e) {
+                                std::fprintf(stderr, "network game: %s\n", e.what());
+                            }
+                            break;
+                        }
+                        playAlone(*app);
                         app->leaders = a->leaders;
-                        app->freeSetup = {a->alliances, a->startGoods, a->exploration, a->randomStart};
+                        app->freeSetup = {a->alliances, a->startGoods, a->exploration, a->randomStart, static_cast<std::uint32_t>(SDL_GetTicks())};
                         started = setupGame(*app, a->map, {}, &a->players);
                         if (started) app->game->setObjective(static_cast<s2::Game::Objective>(a->objective));
                         break;
+                    case Kind::NetHost:
+                    case Kind::NetJoin:
+                    case Kind::NetLeave:
+                    case Kind::NetLeader: netAction(*app, *a); break;
                 }
+                // Typing the host's address: the keyboard (on a phone or tablet the system's).
+                if (app->start->typing()) SDL_StartTextInput(app->window);
                 if (started) showLoading(*app, a->kind == Kind::Continue);
                 break;
             }
@@ -2175,9 +2471,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         }
                     for (int i = 0; touch && i < kTouchButtons; ++i)
                         if (in(mapWindowTouchButton(f, i))) switch (i) {
-                                case 0: app->paused = !app->paused; break;
+                                case 0: togglePause(*app); break;
                                 case 1:
-                                    if (!app->paused) app->speed = app->speed == 1 ? 2 : 1;
+                                    if (!gamePaused(*app)) setSpeed(*app, app->speed == 1 ? 2 : 1);
                                     break;
                                 case 2: goHome(*app); break;
                                 default: goBack(*app); break;
@@ -2296,7 +2592,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     if (c == C::Save) app->saveLoad.open(true, saveSlots(*app, true), autosaveChoice(*app));
                 } else if (app->confirm.building() < app->game->buildings().size()) {
                     const s2::Building& b = app->game->buildings()[app->confirm.building()];
-                    if (c == C::DoIt && b.used) app->game->submit(s2::cmd::DestroyBuilding{app->me, {b.pos[0], b.pos[1]}});
+                    if (c == C::DoIt && b.used) submitCommand(*app, s2::cmd::DestroyBuilding{app->me, {b.pos[0], b.pos[1]}});
                     if (c == C::GoTo && b.used) jumpTo(*app, static_cast<float>(b.pos[0]), static_cast<float>(b.pos[1]), cw, ch);
                 }
                 if (inside) break;
@@ -2480,13 +2776,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 if (app->shipList.isOpen()) {
                     if (auto a = app->shipList.click(ux, uy, *app->game, app->me, uw, uh, &inside)) {
-                        if (a->command) app->game->submit(*a->command);
+                        if (a->command) submitCommand(*app, *a->command);
                         if (a->goTo) jumpTo(*app, static_cast<float>(a->goTo->x), static_cast<float>(a->goTo->y), sw, sh);
                     }
                     if (inside) break;
                 }
                 if (app->attackWin.isOpen()) {
-                    if (auto a = app->attackWin.click(ux, uy, *app->game, app->me, uw, uh, &inside)) app->game->submit(*a);
+                    if (auto a = app->attackWin.click(ux, uy, *app->game, app->me, uw, uh, &inside)) submitCommand(*app, *a);
                     if (inside) break;
                 }
                 if (app->inventory.isOpen()) {
@@ -2512,7 +2808,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 float us = app->ui->scale();
                 bool inside = false;
                 for (auto& c : app->settings.click(sx / us, sy / us, *app->game, app->me, static_cast<float>(sw) / us, static_cast<float>(sh) / us, &inside))
-                    app->game->submit(std::move(c));
+                    submitCommand(*app, std::move(c));
                 if (inside) break;
             }
             if (app->info.isOpen()) {
@@ -2537,12 +2833,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::ReserveLess:
                         case s2::InfoWindow::Action::ReserveMore: {
                             const s2::Building& hq = app->game->buildings()[app->info.building()];
-                            app->game->submit(s2::cmd::SetReserve{app->me, {hq.pos[0], hq.pos[1]}, app->info.reserveRank(),
+                            submitCommand(*app, s2::cmd::SetReserve{app->me, {hq.pos[0], hq.pos[1]}, app->info.reserveRank(),
                                                                   *a == s2::InfoWindow::Action::ReserveMore ? 1 : -1});
                             break;
                         }
                         case s2::InfoWindow::Action::ShipMode:
-                            if (b) game.submit(s2::cmd::SetShipyardMode{app->me, {b->pos[0], b->pos[1]}, !b->shipMode});
+                            if (b) submitCommand(*app, s2::cmd::SetShipyardMode{app->me, {b->pos[0], b->pos[1]}, !b->shipMode});
                             break;
                         case s2::InfoWindow::Action::StoreItem:
                         case s2::InfoWindow::Action::StoreAll:
@@ -2556,7 +2852,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                                     if (*a == s2::InfoWindow::Action::StoreItem && i != app->info.storeItem()) continue;
                                     const s2::u8 now = people ? b->storePeople[static_cast<std::size_t>(i)] : b->storeWares[static_cast<std::size_t>(i)];
                                     const bool on = *a == s2::InfoWindow::Action::StoreItem ? !(now & bit) : app->info.storeAllOn();
-                                    game.submit(s2::cmd::SetStorehouse{app->me, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(on ? now | bit : now & ~bit)});
+                                    submitCommand(*app, s2::cmd::SetStorehouse{app->me, {b->pos[0], b->pos[1]}, people, i, static_cast<s2::u8>(on ? now | bit : now & ~bit)});
                                 }
                             }
                             break;
@@ -2571,10 +2867,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         case s2::InfoWindow::Action::StoreNot:
                         case s2::InfoWindow::Action::SelectAll: break;  // handled by the window
                         case s2::InfoWindow::Action::Production:
-                            if (b) game.submit(s2::cmd::SetProduction{app->me, {b->pos[0], b->pos[1]}, !b->stopped});
+                            if (b) submitCommand(*app, s2::cmd::SetProduction{app->me, {b->pos[0], b->pos[1]}, !b->stopped});
                             break;
                         case s2::InfoWindow::Action::Expedition:
-                            if (b) game.submit(s2::cmd::PrepareExpedition{app->me, {b->pos[0], b->pos[1]}});
+                            if (b) submitCommand(*app, s2::cmd::PrepareExpedition{app->me, {b->pos[0], b->pos[1]}});
                             break;
                     }
                 }
@@ -2584,7 +2880,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
             if (app->action.isOpen()) {
                 bool inside = false;
                 float us = app->ui->scale();
-                if (auto c = app->action.click(sx / us, sy / us, &inside)) app->game->submit(*c);
+                if (auto c = app->action.click(sx / us, sy / us, &inside)) submitCommand(*app, *c);
                 switch (app->action.takeDisplay()) {
                     case s2::ActionWindow::Display::Observe: {
                         const s2::NodePos n = app->action.node();
@@ -2610,7 +2906,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                     case s2::ActionWindow::Display::FinishRoad:  // a flag at the end: the road is built
                         if (app->roadPlan && !app->roadPlan->empty()) {
                             const s2::RoadPlan& plan = *app->roadPlan;
-                            app->game->submit(s2::cmd::BuildRoad{app->me, plan.start(), plan.end(), plan.type(), plan.steps()});
+                            submitCommand(*app, s2::cmd::BuildRoad{app->me, plan.start(), plan.end(), plan.type(), plan.steps()});
                         }
                         app->roadPlan.reset();
                         break;
@@ -2651,13 +2947,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                 }
                 const bool finish = plan.extendTo(*node) && plan.endsOnFlag();
                 if (finish) {
-                    game.submit(s2::cmd::BuildRoad{kPlayer, plan.start(), plan.end(), plan.type(), plan.steps()});
+                    submitCommand(*app, s2::cmd::BuildRoad{kPlayer, plan.start(), plan.end(), plan.type(), plan.steps()});
                     app->roadPlan.reset();
                 }
             } else if (SDL_GetModState() & SDL_KMOD_ALT) {
-                game.submit(s2::cmd::Attack{kPlayer, *node, 10});  // an enemy building
+                submitCommand(*app, s2::cmd::Attack{kPlayer, *node, 10});  // an enemy building
             } else if (app->buildMode) {
-                game.submit(s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
+                submitCommand(*app, s2::cmd::PlaceBuilding{kPlayer, *node, app->buildType});
             } else if (auto ship = [&]() -> int {
                            // No building there and one of the player's ships on the node or
                            // next to it (the game looks there, then west and round clockwise): the ship register at it.
@@ -2795,6 +3091,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
 
 SDL_AppResult SDL_AppIterate(void* appstate) {
     auto* app = static_cast<App*>(appstate);
+    updateNetwork(*app);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(app->renderer, &w, &h);
     if (app->editor) {
@@ -2838,15 +3135,31 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app->ui->beginFrame();  // the windows drawn below register their title bars
     // Advance the simulation at the original speed (60 Hz clock, ~8 steps/s).
     int steps = app->clock.stepsFor(SDL_GetTicks() * s2::StepClock::kClockHz / 1000);
-    if (app->paused) steps = 0;  // the clock runs on, the game does not
+    s2::net::Lockstep* lockstep = lockstepOf(*app);
+    // (A network game: the lockstep pauses everyone at the same step.)
+    if (app->paused && !lockstep) steps = 0;  // the clock runs on, the game does not
     // A mission message stops the game until it is closed, as in the game.
     if (app->messages.isOpen() || app->game->missionMessagePending()) steps = 0;
     // Faster: each step runs the game `speed` times; above 5 times the game
     // takes one step a frame.
-    if (steps > 0 && app->speed > 5) steps = 1;
-    steps *= app->speed;
+    const int speed = lockstep ? lockstep->speed() : app->speed;
+    if (steps > 0 && speed > 5) steps = 1;
+    steps *= speed;
+    // A network game: behind the others (more turns waiting than the delay
+    // holds back), this device catches up with a few more steps a frame.
+    if (lockstep && lockstep->turnsReady() > lockstep->config().delay + 1)
+        steps += std::min(8, 2 * (lockstep->turnsReady() - lockstep->config().delay - 1));
     if (steps > 0) app->played = true;
     for (int i = 0; i < steps; ++i) {
+        if (app->netTestTicks > 0 && app->game->currentTick() >= static_cast<std::uint64_t>(app->netTestTicks)) break;
+        if (lockstep && !lockstep->beginStep(*app->game)) break;  // waiting for the others' commands
+        if (lockstep && app->netTestFlags && app->game->currentTick() % 40 == 7) {
+            // A test: a flag near the headquarters, so commands travel.
+            static std::mt19937 rng(static_cast<std::uint32_t>(app->me) * 77 + 1);
+            for (const auto& hq : app->game->headquarters())
+                if (hq.player == app->me)
+                    submitCommand(*app, s2::cmd::PlaceFlag{app->me, app->game->world().wrap(hq.pos.x + static_cast<int>(rng() % 11) - 5, hq.pos.y + static_cast<int>(rng() % 11) - 5)});
+        }
         for (s2::ComputerPlayer& c : app->computers) c.update(*app->game);
         app->game->tick();
         if (app->game->missionMessagePending()) break;  // shown before the game goes on
@@ -2862,6 +3175,26 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
                 for (int k = 0; k < v.ships; ++k)
                     if (app->drawRng() % 30 == 0) app->sound->play(27);  // a ship creaks
             }
+        }
+    }
+    if (app->net) app->net->poll();  // this frame's commands go out at once
+    if (lockstep && app->netTestTicks > 0 && app->game->currentTick() >= static_cast<std::uint64_t>(app->netTestTicks) && !app->netTestDoneAt) {
+        app->netTestDoneAt = SDL_GetTicks();
+        std::fprintf(stderr, "network test: player %d at step %llu, hash %016llx, flags %zu\n", app->me,
+                     static_cast<unsigned long long>(app->game->currentTick()), static_cast<unsigned long long>(app->game->stateHash()),
+                     app->game->network().flagCount());
+    }
+    if (lockstep) {
+        if (lockstep->waiting()) {
+            if (!app->waitingSince) app->waitingSince = SDL_GetTicks();
+        } else {
+            app->waitingSince = 0;
+        }
+        // The games parted ways: every device keeps its game, to find the cause.
+        if (lockstep->desync() && !app->desyncSaved) {
+            app->desyncSaved = true;
+            saveGameTo(*app, userFile("desync.s2s"));
+            std::fprintf(stderr, "network game: the devices' games differ at turn %u; saved to %s\n", *lockstep->desync(), userFile("desync.s2s").c_str());
         }
     }
     if (app->cdImported.exchange(false)) {
@@ -2979,7 +3312,25 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         app->post.draw(*app->ui, &app->texts, &app->names, nation, app->game->mission().active, uw, uh);
         if (!app->notice.empty() && SDL_GetTicks() < app->noticeUntil)
             app->ui->text((uw - app->ui->textWidth(app->notice)) / 2, 40, app->notice);
-        if (app->paused) {
+        if (s2::net::Lockstep* l = lockstepOf(*app)) {
+            // A network game: whom it waits for (after a moment), or that it stopped.
+            const bool polish = s2::polishEdition(&app->names);
+            std::string line;
+            if (l->desync()) {
+                line = s2::portText(s2::PortText::Desync, polish, std::to_string(*l->desync() * static_cast<std::uint32_t>(l->config().turnSteps)));
+            } else if (app->waitingSince && SDL_GetTicks() - app->waitingSince > 1500) {
+                std::string who;
+                const auto& slots = app->net->lobby().slots;
+                for (std::size_t p = 0; p < 7; ++p) {
+                    const bool waited = app->net->isHost() ? std::find(l->waitingFor().begin(), l->waitingFor().end(), static_cast<int>(p)) != l->waitingFor().end()
+                                                          : slots[p].kind == s2::net::Slot::Host;
+                    if (waited && static_cast<int>(p) != app->me) who += (who.empty() ? "" : ", ") + s2::utf8ToGameText(slots[p].name);
+                }
+                line = s2::portText(s2::PortText::WaitingFor, polish, who);
+            }
+            if (!line.empty()) app->ui->text((uw - app->ui->textWidth(line)) / 2, 56, line);
+        }
+        if (gamePaused(*app)) {
             // Paused: two bars at the top, in the game's yellow.
             const float us = app->ui->scale(), cx = static_cast<float>(w) / 2, y = 60 * us;
             SDL_SetRenderDrawColor(app->renderer, 252, 232, 0, 255);
@@ -3057,7 +3408,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
             app->ui->ioIcon(i < 3 ? 85 + i : 108, mapWindowButton(f, i));
         }
         for (int i = 0; touch && i < kTouchButtons; ++i) {
-            const bool down = (i == 0 && app->paused) || (i == 1 && app->speed > 1);
+            const bool down = (i == 0 && gamePaused(*app)) || (i == 1 && app->speed > 1);
             app->ui->button(mapWindowTouchButton(f, i), 4, down);
             app->ui->ioIcon(kTouchIcons[i], mapWindowTouchButton(f, i));
         }
@@ -3071,6 +3422,11 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         bool ok = saveScreenshot(app->renderer, *app->screenshotPath);
         if (!ok) std::fprintf(stderr, "screenshot failed: %s\n", SDL_GetError());
         return ok ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
+    }
+    if (app->netTestDoneAt) {
+        // A network test at its end: the picture, then a moment for the others to finish.
+        if (!app->netTestShot.empty()) saveScreenshot(app->renderer, app->netTestShot), app->netTestShot.clear();
+        if (SDL_GetTicks() - app->netTestDoneAt > 3000) return SDL_APP_SUCCESS;
     }
     SDL_RenderPresent(app->renderer);
     return SDL_APP_CONTINUE;

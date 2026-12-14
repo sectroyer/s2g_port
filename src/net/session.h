@@ -44,12 +44,13 @@ struct Slot {
 struct Lobby {
     std::string map;        // the map's path at the host (for the record)
     std::string mapTitle;
+    u8 mapPlayers = 0;      // the map's players (rows of the setup)
     std::array<Slot, 7> slots{};
     u8 objective = 0, alliances = 0, startGoods = 2;
     bool exploration = true, randomStart = false;
     template <typename A>
     void serialize(A& a) {
-        io(a, map), io(a, mapTitle), io(a, slots), io(a, objective), io(a, alliances), io(a, startGoods), io(a, exploration), io(a, randomStart);
+        io(a, map), io(a, mapTitle), io(a, mapPlayers), io(a, slots), io(a, objective), io(a, alliances), io(a, startGoods), io(a, exploration), io(a, randomStart);
     }
     std::array<bool, 7> humans() const {
         std::array<bool, 7> h{};
@@ -94,6 +95,8 @@ public:
     int mySlot() const { return slot_; }
     // A joined device: its leader (the host sets it in the lobby).
     void chooseLeader(int leader);
+    // The host: lets the device of a slot go (the slot is no longer for it).
+    void kick(int slot);
 
     // The host starts the game: everyone (itself too) gets a StartInfo.
     void start(const Bytes& mapFile, u32 seed, u32 shuffle);
@@ -101,8 +104,12 @@ public:
 
     // While the game runs (after the start).
     Lockstep* lockstep() { return lockstep_.get(); }
-    // Short messages for the screen: who joined, who left.
-    std::vector<std::string> takeNotices() { return std::exchange(notices_, {}); }
+    // Who joined and who left, for a message on the screen.
+    struct Notice {
+        bool joined;
+        std::string name;
+    };
+    std::vector<Notice> takeNotices() { return std::exchange(notices_, {}); }
     // Leaves (a joined device) or ends (the host) the network game.
     void close();
 
@@ -123,7 +130,7 @@ private:
     int slot_ = -1;
     std::optional<StartInfo> start_;
     std::unique_ptr<Lockstep> lockstep_;
-    std::vector<std::string> notices_;
+    std::vector<Notice> notices_;
 
     // Host.
     std::unique_ptr<Listener> listener_;

@@ -110,9 +110,10 @@ if(S2_BUILD_GAME)
   render/editor_screen.cpp
   render/intro_player.cpp
   render/observation_window.cpp
+  render/port_texts.cpp
   )
   target_include_directories(s2render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-  target_link_libraries(s2render PUBLIC s2sim ${S2_SDL} PRIVATE s2_warnings)
+  target_link_libraries(s2render PUBLIC s2sim s2net ${S2_SDL} PRIVATE s2_warnings)
 
   # Music: the system synthesizer where there is one, else the port's own
   # (which Apple builds have too, for --soft-synth).
@@ -206,6 +207,23 @@ if(S2_BUILD_GAME)
     add_executable(s2g app/main.cpp)
   endif()
   target_link_libraries(s2g PRIVATE s2render s2platform s2audio s2_warnings)
+  # The rules' hash (build_id.h): network play lets only devices with the same rules play together.
+  file(GLOB S2_RULE_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/net/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/core/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/formats/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/formats/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/editor/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/editor/*.h)
+  string(REPLACE ";" "\n" S2_RULE_LIST "${S2_RULE_SOURCES}")
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/rule_sources.txt "${S2_RULE_LIST}\n")
+  add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/build_id.h
+    COMMAND ${CMAKE_COMMAND} -DLIST=${CMAKE_CURRENT_BINARY_DIR}/rule_sources.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/generated/build_id.h
+            -P ${PROJECT_SOURCE_DIR}/cmake/build_id.cmake
+    DEPENDS ${S2_RULE_SOURCES} ${PROJECT_SOURCE_DIR}/cmake/build_id.cmake
+    COMMENT "The rules' hash")
+  add_custom_target(s2_build_id DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/generated/build_id.h)
+  add_dependencies(s2g s2_build_id)
+  target_include_directories(s2g PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
   # On macOS also an application bundle to start from the Finder, with SDL3
   # inside it (the game folder is asked for on the first start).
@@ -215,6 +233,8 @@ if(S2_BUILD_GAME)
     foreach(app s2g_app s2g_editor_app)
       add_executable(${app} MACOSX_BUNDLE app/main.cpp)
       target_link_libraries(${app} PRIVATE s2render s2platform s2audio s2_warnings)
+      add_dependencies(${app} s2_build_id)
+      target_include_directories(${app} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
       set_target_properties(${app} PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"

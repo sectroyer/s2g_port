@@ -106,6 +106,8 @@ public:
     // Players whose commands the next turn waits for (host), for a message.
     std::vector<int> waitingFor() const;
     bool waiting() const { return waiting_; }
+    // Complete turns received and not yet started (more than the delay: this device is behind).
+    int turnsReady() const { return static_cast<int>(turns_.size()); }
     // Called with a player who left, before the step their computer player starts.
     std::function<void(int)> onLeft;
 
