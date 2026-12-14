@@ -604,9 +604,12 @@ std::vector<StartScreens::Button> StartScreens::layout(float sw, float sh) const
                 if (id == kContinue) bt.enabled = canContinue_;
                 b.push_back(bt);
                 y += 30;
+                if (id == kFreeGame) {
+                    // The port's: network play, after unlimited play (the rest one place lower).
+                    b.push_back({onPicture({60, y, 200, 20}, sw, sh), -1, portText(PortText::NetworkGame, polish_), kNetwork});
+                    y += 30;
+                }
             }
-            // The port's: network play, below the game's own.
-            b.push_back({onPicture({60, y, 200, 20}, sw, sh), -1, portText(PortText::NetworkGame, polish_), kNetwork});
             break;
         }
         case Screen::Options:

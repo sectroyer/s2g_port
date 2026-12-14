@@ -1025,6 +1025,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
         else if (opts->startScreen == 8) app->start->showMapChoice();
         else if (opts->startScreen == 10) app->start->showLoading(app->map.landscape, -1, 0, app->map.title);
         else if (opts->startScreen == 11) app->start->show(s2::StartScreens::Screen::Chapters);
+        else if (opts->startScreen == 12) app->start->show(s2::StartScreens::Screen::Network);
         else if (opts->startScreen == 12) app->start->showContinentWon(false);
         else app->start->show(static_cast<s2::StartScreens::Screen>(opts->startScreen == 9 ? 8 : std::clamp(opts->startScreen, 1, 6)));
     }
