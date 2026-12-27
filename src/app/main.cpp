@@ -3036,10 +3036,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* ev) {
                         break;
                     }
                     case s2::ActionWindow::Display::BuildRoad:
-                        app->roadPlan.emplace(app->game->world(), app->game->network(), 0, app->action.node());
+                        app->roadPlan.emplace(app->game->world(), app->game->network(), app->me, app->action.node());
                         break;
                     case s2::ActionWindow::Display::BuildWaterWay:  // a road over the water, for boats
-                        app->roadPlan.emplace(app->game->world(), app->game->network(), 0, app->action.node(), s2::RoadType::Sea);
+                        app->roadPlan.emplace(app->game->world(), app->game->network(), app->me, app->action.node(), s2::RoadType::Sea);
                         break;
                     case s2::ActionWindow::Display::FinishRoad:  // a flag at the end: the road is built
                         if (app->roadPlan && !app->roadPlan->empty()) {
